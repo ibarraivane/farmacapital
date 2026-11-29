@@ -267,7 +267,7 @@ export function KPI({label,value,sub,col,icon,trend}){
   );
 };
 
-export function Modal({open,onClose,title,children,ac,closeOnBackdrop=true}){
+export function Modal({open,onClose,title,children,ac,closeOnBackdrop=true,zIndex=1000}){
   const C = C_LIGHT;
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -302,7 +302,7 @@ export function Modal({open,onClose,title,children,ac,closeOnBackdrop=true}){
   return(
     <div
       role="presentation"
-      style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:"max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))",boxSizing:"border-box",overscrollBehavior:"contain"}}
+      style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex,display:"flex",alignItems:"center",justifyContent:"center",padding:"max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px))",boxSizing:"border-box",overscrollBehavior:"contain"}}
       onClick={closeOnBackdrop ? onClose : undefined}
     >
       <div
