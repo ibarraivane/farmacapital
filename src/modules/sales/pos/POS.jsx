@@ -3271,7 +3271,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         </div>
       </div>
       {modalCompraPersonal && (
-        <Modal open onClose={()=>setModalCompraPersonal(false)} title="Compra de personal">
+        <Modal open zIndex={1200} onClose={()=>setModalCompraPersonal(false)} title="Compra de personal">
           <div style={{display:"flex",flexDirection:"column",gap:12}}>
             <div style={{color:C.textMid,fontSize:13}}>
               El descuento se calcula automáticamente según el margen de cada producto. Esta cuenta
@@ -3571,7 +3571,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       </div>
 
       {/* Modal RX */}
-      <Modal open={!!rxM} onClose={()=>setRxM(null)} title="⚕ Medicamento controlado — receta obligatoria" ac={C.red}>
+      <Modal open={!!rxM} zIndex={1200} onClose={()=>setRxM(null)} title="⚕ Medicamento controlado — receta obligatoria" ac={C.red}>
         <div style={{color:C.textMid,fontSize:13,marginBottom:14}}><strong style={{color:C.text}}>{rxM?.nombre}</strong> — controlado: captura receta, médico, cédula y paciente para bitácora COFEPRIS/SICAD</div>
         {[["Número de receta","receta","RX-2024-XXX"],["Médico prescriptor","medico","Dr. Nombre Completo"],["Cédula profesional","cedula","Número cédula SEP"],["Nombre del paciente","paciente","Nombre completo"]].map(([l,k,ph])=>(
           <div key={k} style={{marginBottom:12}}>
@@ -3607,6 +3607,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       {/* Origen de receta (POS) — antes de registrar la venta */}
       <Modal
         open={modalRecetaVenta}
+        zIndex={1200}
         onClose={()=>{ setModalRecetaVenta(false); setModalRecetaModo(null); }}
         title="¿La receta es de un médico de FarmaCapital?"
         ac={C.blue}
@@ -3634,6 +3635,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
 
       <Modal
         open={modalConfirmEfectivo}
+        zIndex={1200}
         onClose={() => { if (!guardando) setModalConfirmEfectivo(false); }}
         title="¿Ya recibiste el efectivo?"
         ac={C.green}
