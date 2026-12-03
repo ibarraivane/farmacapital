@@ -2,7 +2,7 @@
 -- Cliente 20077 Palillero Ventura Luis Angel. Ref 2186227. Ruta Puebla. 1 caja.
 -- Subtotal 2577.68 + IVA 142.89 (solo Systane) = 2720.57 impreso. Costo = importe / cantidad, sin IVA.
 -- Lote de la factura. Caducidad null: MMAA de la caja. No inventar 0000.
--- Ya en catálogo: Doxiciclina Alpharma, Roxidolin, Agecaps, Systane CADP 4/3/1.9.
+-- Ya en catálogo según tickets previos: Doxiciclina Alpharma, Roxidolin, Agecaps, Systane CADP 4/3/1.9.
 -- Altas: Panoto-S, Endoestat, Espironolactona Randall, Eutirox, Systane Ultra 10 ml.
 -- 5 alta(s) stock 0. 4 ya estaban: solo costo / ficha vacía, no PVP.
 -- Nombres de ficha, no del ticket. Fotos en public/catalogo-propia/ (tras deploy).
@@ -41,14 +41,14 @@ insert into _fc_tn_3901106 (
   subcategoria, forma, marca, laboratorio, presentacion, principio_activo,
   concentracion, receta, ya, imagen, foto_file, lote
 ) values
-  (1, '7502226291857', 'FC-26291857', 'Doxiciclina Alpharma 100 mg C/10', 'DOXICICLINA 100MG TAB C/10 *ALP*', 5, 28.80, 47, 'generico', 'Antibiótico', null, 'Tableta', 'Alpharma', 'Alpharma', 'Caja con 10 tabletas', 'Doxiciclina', '100 mg', true, true, null, null, '2608472'),
+  (1, '7502226291857', 'FC-26291857', 'Doxiciclina Alpharma 100 mg', 'DOXICICLINA 100MG TAB C/10 *ALP*', 5, 28.80, 47, 'generico', 'Antibiótico', null, 'Tableta', 'Alpharma', 'Alpharma', 'Caja con 10 tabletas', 'Doxiciclina', '100 mg', true, true, null, null, '2608472'),
   (2, '7502227870259', 'FC-27870259', 'Roxidolin 100 mg', 'ROXIDOLIN 100MG CAP C/10 *RAM*', 2, 22.96, 37, 'generico', 'Antibiótico', null, 'Cápsulas', 'Roxidolin', null, 'Caja con 10 cápsulas', 'Doxiciclina', '100 mg', true, true, null, null, 'RRD236'),
   (3, '4104480706196', 'FC-80706196', 'Panoto-S jarabe', 'PANOTO-S 0.7GR/100ML JBE 200ML *SGF*', 1, 328.25, 411, 'marca', 'Herbolario', null, 'Jarabe', 'Panoto-S', 'Siegfried Rhein', 'Frasco con 200 ml', 'Hedera helix (extracto seco)', '0.7 g/100 ml', false, false, null, null, '26D118B'),
   (4, '7501109769063', 'EQ-QUI139', 'Agecaps minoxidil hombre 5%', 'AGECAPS HOMBRE 5% SOL 60ML *QYF*', 2, 99.81, 125, 'marca', 'Cuidado personal', null, 'Solución', 'Agecaps', null, 'Frasco con 60 ml', 'Minoxidil', '5%', false, true, null, null, '26C135'),
   (5, '7506353200287', 'FC-53200287', 'Endoestat levetiracetam 10 g/100 ml', 'ENDOESTAT 10GR/100ML SOLUC 300ML *NUC*', 1, 248.84, 312, 'marca', 'Otro', 'Neurológico', 'Solución', 'Endoestat', 'Nucitec', 'Frasco con 300 ml', 'Levetiracetam', '10 g/100 ml', true, false, null, null, 'J692036'),
   (6, '7501563381160', 'FC-63381160', 'Espironolactona 25 mg', 'ESPIRONOLACTONA 25MG TAB C/30 *RND*', 5, 27.08, 44, 'generico', 'Cardiovascular', 'Diurético', 'Tabletas', null, 'Randall', 'Caja con 30 tabletas', 'Espironolactona', '25 mg', true, false, null, null, '32519'),
   (7, '7501298234601', 'FC-98234601', 'Eutirox 100 mcg', 'EUTIROX 100MCG TAB C/50 *MRK*', 1, 582.56, 729, 'marca', 'Hormonales', 'Tiroides', 'Tabletas', 'Eutirox', 'Merck', 'Caja con 50 tabletas', 'Levotiroxina sódica', '100 mcg', true, false, null, null, 'M61089'),
-  (8, '300651431681', 'FC-51431681', 'Systane Ultra gotas 10 ml', 'SYSTANE ULTRA 1 GTS OFT 10ML *ALC*', 1, 403.75, 505, 'marca', 'Cuidado personal', 'Oftálmico', 'Gotas', 'Systane', 'Alcon', 'Frasco gotero con 10 ml', 'Polietilenglicol 400 / propilenglicol', null, false, false, null, null, '13CV1'),
+  (8, '300651431681', 'FC-51431681', 'Systane Ultra gotas', 'SYSTANE ULTRA 1 GTS OFT 10ML *ALC*', 1, 403.75, 505, 'marca', 'Cuidado personal', 'Oftálmico', 'Gotas', 'Systane', 'Alcon', 'Frasco gotero con 10 ml', 'Polietilenglicol 400 / propilenglicol', null, false, false, null, null, '13CV1'),
   (9, '300651429312', 'FC-51429312', 'Systane gotas lubricantes 4/3/1.9', 'SYSTANE 4/3-1.9MG GTS OFT CADP 12-2027', 2, 244.67, 306, 'marca', 'Cuidado personal', 'Oftálmico', 'Gotas', 'Systane', 'Alcon', 'Frasco gotero', 'Polietilenglicol 400 / propilenglicol / HP-guar', '4/3/1.9 mg/ml', false, true, null, null, '1389H');
 
 -- Una fila por EAN (mismo producto con 2 lotes no debe insertar 2 veces el SKU).
@@ -213,33 +213,6 @@ left join lateral (
   ) as pid
 ) v on true
 order by t.linea;
-
-insert into public.producto_imagenes
-  (producto_id, url, storage_path, posicion, es_principal, origen)
-select
-  p.id,
-  t.imagen,
-  t.foto_file,
-  coalesce((
-    select max(i.posicion) from public.producto_imagenes i
-    where i.producto_id = p.id
-  ), 0) + 1,
-  not exists (
-    select 1 from public.producto_imagenes i
-    where i.producto_id = p.id and coalesce(i.es_principal, false)
-  ),
-  'propia'
-from _fc_tn_3901106 t
-join public.productos p on p.id = coalesce(
-  public.fc_buscar_producto_escaneo(t.ean),
-  public.fc_buscar_producto_escaneo(t.sku)
-)
-where t.imagen is not null
-  and not exists (
-    select 1 from public.producto_imagenes i
-    where i.producto_id = p.id
-      and (i.url = t.imagen or i.storage_path = t.foto_file)
-  );
 
 -- Diagnóstico
 select
