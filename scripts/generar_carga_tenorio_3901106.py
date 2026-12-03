@@ -32,7 +32,7 @@ LINEAS = [
     dict(
         ean="7502226291857",
         sku="FC-26291857",
-        nombre="Doxiciclina Alpharma 100 mg C/10",
+        nombre="Doxiciclina Alpharma 100 mg",
         snap="DOXICICLINA 100MG TAB C/10 *ALP*",
         qty=5,
         importe=144.00,
@@ -172,7 +172,7 @@ LINEAS = [
     dict(
         ean="300651431681",
         sku="FC-51431681",
-        nombre="Systane Ultra gotas 10 ml",
+        nombre="Systane Ultra gotas",
         snap="SYSTANE ULTRA 1 GTS OFT 10ML *ALC*",
         qty=1,
         importe=403.75,
@@ -243,6 +243,7 @@ def fila(d: dict) -> dict:
 
 TICKET = {
     "key": "tenorio_3901106",
+    "sin_tabla_imagenes": True,
     "folio": "3901106",
     "proveedor": "Farmaceuticos Tenorio",
     "proveedor_ilike": "tenorio",
@@ -260,7 +261,7 @@ TICKET = {
         "-- Cliente 20077 Palillero Ventura Luis Angel. Ref 2186227. Ruta Puebla. 1 caja.\n"
         "-- Subtotal 2577.68 + IVA 142.89 (solo Systane) = 2720.57 impreso. Costo = importe / cantidad, sin IVA.\n"
         "-- Lote de la factura. Caducidad null: MMAA de la caja. No inventar 0000.\n"
-        "-- Ya en catálogo: Doxiciclina Alpharma, Roxidolin, Agecaps, Systane CADP 4/3/1.9.\n"
+        "-- Ya en catálogo según tickets previos: Doxiciclina Alpharma, Roxidolin, Agecaps, Systane CADP 4/3/1.9.\n"
         "-- Altas: Panoto-S, Endoestat, Espironolactona Randall, Eutirox, Systane Ultra 10 ml."
     ),
     "rows": [fila(d) for d in LINEAS],
@@ -293,10 +294,11 @@ def write_leerme(t: dict) -> None:
         "### Notas",
         "",
         "1. Costo unitario = importe ÷ cantidad, sin IVA. IVA $142.89 solo en los dos renglones Systane.",
+        "   Sin inserts en `producto_imagenes` en la misma transacción (regla de Recibir). Las fotos van en un patch aparte tras el deploy.",
         "2. Lote de la factura leído de la foto. Caducidad **null** → MMAA de la caja. No `0000`.",
         "3. `300651429312` (Systane 4/3/1.9) ya existe con nombre **Systane Ultra** (alta del 09-nov). "
         "La ficha es Systane 4/3/1.9 mg/ml, no Ultra. El SQL no renombra productos existentes; revisar a mano.",
-        "4. Roxidolin (`7502227870259`) y Doxiciclina Alpharma (`7502226291857`) ya tienen SKU en catálogo (`FC-27870259`, `FC-26291857`).",
+        "4. Roxidolin (`7502227870259`) y Doxiciclina Alpharma (`7502226291857`) ya tenían SKU en tickets previos (`FC-27870259`, `FC-26291857`). El SQL detecta el existente por EAN o SKU; no depende de la marca `ya`.",
         "5. Systane Ultra 10 ml (`300651431681`): 12 dígitos UPC, mismo formato que `300651429312`.",
         "",
         "## Fotos pendientes",
