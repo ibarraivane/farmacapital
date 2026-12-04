@@ -4,12 +4,21 @@
  */
 
 import {
-  normalizeForSearch,
   someFieldIncludesNormalizedQuery,
   isNormalizedDoseUnitToken,
   tokenMatchesInNormalizedHaystack,
 } from "../utils";
 import { coincidenciaIntencionMostrador } from "./intencionMostrador";
+import {
+  normalizarCampo,
+  normalizarConsulta,
+  sinonimosDeBusqueda,
+  alCambiarAliasBusqueda,
+  esTokenTipoSku,
+  palabrasConPartes,
+  tokensDeConsulta,
+} from "../lib/busqueda/normalizar";
+import { CATALOG_NAME_LIKE_KINDS, getProductoIndexado, tieneStockPositivo } from "../lib/busqueda/indice";
 
 const AMBIGUOUS_SHORT_SUBSTRING_TOKENS = new Set(["para"]);
 
@@ -33,19 +42,7 @@ function requiredCatalogQueryTokens(tokens) {
 const CATALOG_UNIT_TOKENS = new Set([
   "cm", "mm", "m", "ml", "mg", "mcg", "g", "kg", "l", "lt", "iu", "ui",
   "tab", "tabs", "tableta", "tabletas", "cap", "caps", "capsula", "capsulas",
-  "comprimido", "comprimidos", "pza", "pieza",
-]);
-
-const CATALOG_NAME_LIKE_KINDS = new Set([
-  "nombre",
-  "marca",
-  "principio_activo",
-  "denominacion_generica",
-  "denominacion_distintiva",
-  "concentracion",
-  "presentacion",
-  "forma_farmaceutica",
-  "subcategoria",
+  "comprimido", "comprimidos", "pza", "pieza", "piezas",
 ]);
 
 function isPureNumericSearchToken(tok) {
@@ -62,9 +59,20 @@ function catalogQueryAnchorToken(tokens) {
       !isWeakQueryToken(t) &&
       t.length >= 5 &&
       /[a-z]/.test(t) &&
-      !/^fc-[0-9a-f-]+$/i.test(t) &&
+      !esTokenTipoSku(t) &&
       !/^\d{8,}$/.test(t)
   );
+}
+
+const regexCache = new Map();
+function cachedRegex(source) {
+  let re = regexCache.get(source);
+  if (!re) {
+    if (regexCache.size > 500) regexCache.clear();
+    re = new RegExp(source, "i");
+    regexCache.set(source, re);
+  }
+  return re;
 }
 
 function unitTokenAdjacentToNumber(numTok, tokens) {
@@ -81,7 +89,7 @@ function catalogNumericTokenMatchesField(numTok, fieldNorm, unitTok) {
   if (!n || !f) return false;
   if (unitTok) {
     const u = String(unitTok).toLowerCase();
-    return new RegExp(`(^|[^\\d])${n}\\s*${u}(?=\\s|$|x)`, "i").test(` ${f} `);
+    return cachedRegex(`(^|[^\\d])${n.replace(/\./g, "\\.")}\\s*${u}(?=\\s|$|x)`).test(` ${f} `);
   }
   let i = 0;
   while ((i = f.indexOf(n, i)) !== -1) {
@@ -105,43 +113,34 @@ function catalogUnitTokenMatchesField(unitTok, fieldNorm) {
   const u = String(unitTok || "").toLowerCase();
   const f = String(fieldNorm || "");
   if (!u || !f) return false;
-  return new RegExp(`(^|[^a-z])\\d+(?:\\.\\d+)?\\s*${u}(?=\\s|$|x)`, "i").test(` ${f} `);
+  return cachedRegex(`(^|[^a-z])\\d+(?:\\.\\d+)?\\s*${u}(?=\\s|$|x)`).test(` ${f} `);
 }
 
-function catalogSearchFieldEntries(product, { inventario = false } = {}) {
-  const pairs = [
-    ["nombre", product?.nombre],
-    ["principio_activo", product?.principio_activo],
-    ["denominacion_generica", product?.denominacion_generica],
-    ["denominacion_distintiva", product?.denominacion_distintiva],
-    ["marca", product?.marca],
-    ["concentracion", product?.concentracion],
-    ["presentacion", product?.presentacion],
-    ["forma_farmaceutica", product?.forma_farmaceutica],
-    ["sku", product?.sku],
-    ["codigo_barras", product?.codigo_barras],
-    ["categoria", product?.categoria],
-    ["subcategoria", product?.subcategoria],
-  ];
-  if (inventario) {
-    pairs.push(
-      ["ubicacion", product?.ubicacion_texto || product?.ubicacion],
-      ["zona", product?.zona],
-      ["anaquel", product?.anaquel],
-      ["cajon", product?.cajon],
-      ["proveedor", product?.proveedor]
-    );
+const tokenClaseCache = new Map();
+
+/** Clasificación del token (una vez por token, no por producto × campo). */
+function claseDeToken(t) {
+  let c = tokenClaseCache.get(t);
+  if (!c) {
+    c = {
+      numerico: isPureNumericSearchToken(t),
+      unidad: isCatalogUnitToken(t),
+      ambiguo: AMBIGUOUS_SHORT_SUBSTRING_TOKENS.has(t),
+      // Dosis y medidas (500mg, 7cm) son exactas: 400iu no es una errata de 1000iu.
+      fuzzy: t.length >= 5 && !/[\d\s]/.test(t) && !esTokenTipoSku(t),
+    };
+    if (tokenClaseCache.size > 500) tokenClaseCache.clear();
+    tokenClaseCache.set(t, c);
   }
-  return pairs
-    .map(([kind, raw]) => ({ kind, norm: normalizeForSearch(raw) }))
-    .filter((e) => e.norm);
+  return c;
 }
 
 function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [] } = {}) {
   if (!tok || !fieldNorm) return false;
-  const t = String(tok).toLowerCase();
+  const t = typeof tok === "string" && tok === tok.toLowerCase() ? tok : String(tok).toLowerCase();
+  const clase = claseDeToken(t);
 
-  if (isPureNumericSearchToken(t)) {
+  if (clase.numerico) {
     if (kind === "sku" || kind === "codigo_barras") {
       return t.length >= 6 && fieldNorm.includes(t);
     }
@@ -149,42 +148,108 @@ function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [] } = {
     return catalogNumericTokenMatchesField(t, fieldNorm, unitTokenAdjacentToNumber(t, queryTokens));
   }
 
-  if (isCatalogUnitToken(t)) {
+  if (clase.unidad) {
     if (!CATALOG_NAME_LIKE_KINDS.has(kind)) return false;
     return catalogUnitTokenMatchesField(t, fieldNorm);
   }
 
-  if ((kind === "sku" || kind === "codigo_barras") && t.length <= 4) {
+  const esCodigo = kind === "sku" || kind === "codigo_barras";
+  if (esCodigo && t.length <= 4) {
     return false;
   }
 
-  if (AMBIGUOUS_SHORT_SUBSTRING_TOKENS.has(t)) {
+  if (clase.ambiguo) {
     return matchesAmbiguousShortCatalogToken(t, fieldNorm);
   }
   if (tokenMatchesInNormalizedHaystack(t, fieldNorm)) return true;
-  if (t.length >= 5 && normalizedTextFuzzyMatch(t, fieldNorm)) return true;
+  if (coincideSinGuion(t, fieldNorm)) return true;
+  // Un código no se corrige por typo: "paracetmol" contra un SKU solo gasta tiempo.
+  if (clase.fuzzy && !esCodigo && normalizedTextFuzzyMatch(t, fieldNorm)) return true;
   return false;
 }
 
-function catalogFieldsMatchAllTokens(product, queryRaw, { inventario = false } = {}) {
-  const q = normalizeCatalogSearchQuery(queryRaw);
-  if (!q) return true;
-  const tokens = q.split(/\s+/).filter(Boolean);
-  if (!tokens.length) return true;
-
-  const entries = catalogSearchFieldEntries(product, { inventario });
-  const required = requiredCatalogQueryTokens(tokens);
-  const anchor = catalogQueryAnchorToken(required);
-  if (anchor) {
-    const nameEntries = entries.filter((e) => CATALOG_NAME_LIKE_KINDS.has(e.kind));
-    if (!nameEntries.some((e) => catalogTokenOrVernacularMatches(anchor, e.kind, e.norm, required))) {
-      return false;
-    }
+const sinGuionCache = new Map();
+function sinGuion(fieldNorm) {
+  let v = sinGuionCache.get(fieldNorm);
+  if (v === undefined) {
+    v = fieldNorm.replace(/-/g, "");
+    if (sinGuionCache.size > 30000) sinGuionCache.clear();
+    sinGuionCache.set(fieldNorm, v);
   }
+  return v;
+}
 
-  return required.every((tok) =>
-    entries.some((e) => catalogTokenOrVernacularMatches(tok, e.kind, e.norm, required))
-  );
+/** Códigos de marca con guion: "xl3" encuentra "XL-3" y "xl-3" encuentra "XL3". */
+function coincideSinGuion(tok, fieldNorm) {
+  if (tok.includes("-")) return tokenMatchesInNormalizedHaystack(tok.replace(/-/g, ""), fieldNorm);
+  return fieldNorm.includes("-") && tokenMatchesInNormalizedHaystack(tok, sinGuion(fieldNorm));
+}
+
+const prepCache = new Map();
+
+/** Consulta ya normalizada y partida en tokens (memorizada: se pide por cada producto). */
+function prepararConsulta(queryRaw) {
+  const key = queryRaw == null ? "" : String(queryRaw);
+  const hit = prepCache.get(key);
+  if (hit) return hit;
+  const q = normalizeCatalogSearchQuery(key);
+  const tokens = tokensDeConsulta(q);
+  const required = requiredCatalogQueryTokens(tokens);
+  const prep = {
+    raw: key,
+    q,
+    directQ: normalizarConsulta(key),
+    tokens,
+    required,
+    anchor: catalogQueryAnchorToken(required),
+  };
+  if (prepCache.size > 200) prepCache.clear();
+  prepCache.set(key, prep);
+  return prep;
+}
+
+function catalogFieldsMatchAllTokens(product, queryRaw, { inventario = false } = {}) {
+  const prep = prepararConsulta(queryRaw);
+  if (!prep.q || !prep.tokens.length) return true;
+
+  const ix = getProductoIndexado(product);
+  const entries = inventario ? ix.entriesInv : ix.entries;
+  const { required, anchor } = prep;
+  const modos = required.map((tok) => modoDeCoincidencia(tok, ix.hay));
+  if (modos.includes(MODO_NINGUNA)) return false;
+
+  const coincideEn = (tok, modo, lista) => {
+    if (modo === MODO_SOLO_TYPO) {
+      return lista.some(
+        (e) => e.kind !== "sku" && e.kind !== "codigo_barras" && normalizedTextFuzzyMatch(tok, e.norm)
+      );
+    }
+    return lista.some((e) => catalogTokenOrVernacularMatches(tok, e.kind, e.norm, required));
+  };
+
+  if (anchor && !coincideEn(anchor, modos[required.indexOf(anchor)], ix.nameLike)) return false;
+  return required.every((tok, i) => coincideEn(tok, modos[i], entries));
+}
+
+const MODO_NINGUNA = 0;
+const MODO_COMPLETO = 1;
+const MODO_SOLO_TYPO = 2;
+
+/**
+ * Descarte barato antes de recorrer campo por campo. Un token exacto (número,
+ * unidad, palabra corta, SKU) o una alternativa de mostrador solo puede
+ * coincidir si su texto existe en algún campo; una palabra larga que no está
+ * escrita tal cual en ningún campo solo puede coincidir por typo.
+ */
+function modoDeCoincidencia(tok, hay) {
+  if (hay.includes(tok)) return MODO_COMPLETO;
+  if (tok.includes("-") && hay.includes(tok.replace(/-/g, ""))) return MODO_COMPLETO;
+  const clase = claseDeToken(tok);
+  for (const alt of vernacularAltsForToken(tok)) {
+    if (alt !== tok && hay.includes(alt)) return MODO_COMPLETO;
+  }
+  if (clase.fuzzy && !clase.ambiguo) return MODO_SOLO_TYPO;
+  return clase.ambiguo ? MODO_COMPLETO : MODO_NINGUNA;
 }
 
 /**
@@ -323,9 +388,23 @@ const CATALOG_VERNACULAR_GROUPS = [
   },
 ];
 
+const vernacularCache = new Map();
+
 function vernacularAltsForToken(tok) {
   const t = String(tok || "").toLowerCase();
   if (!t) return [];
+  let alts = vernacularCache.get(t);
+  if (!alts) {
+    alts = computeVernacularAlts(t);
+    const extra = sinonimosDeBusqueda(t);
+    if (extra.length) alts = [...new Set([...alts, ...extra])];
+    if (vernacularCache.size > 500) vernacularCache.clear();
+    vernacularCache.set(t, alts);
+  }
+  return alts;
+}
+
+function computeVernacularAlts(t) {
   for (const g of CATALOG_VERNACULAR_GROUPS) {
     const query = g.query || [];
     const catalog = g.catalog || [];
@@ -387,12 +466,26 @@ const CATALOG_QUERY_REPLACEMENTS = [
   [/\bviagras?\b/g, "sildenafil"],
 ];
 
+const queryNormCache = new Map();
+
+alCambiarAliasBusqueda(() => {
+  queryNormCache.clear();
+  prepCache.clear();
+  vernacularCache.clear();
+});
+
 export function normalizeCatalogSearchQuery(raw) {
-  let q = normalizeForSearch(raw);
-  if (!q) return q;
-  for (const [re, rep] of CATALOG_QUERY_REPLACEMENTS) {
-    q = q.replace(re, rep);
+  const key = raw == null ? "" : String(raw);
+  const hit = queryNormCache.get(key);
+  if (hit !== undefined) return hit;
+  let q = normalizarConsulta(key);
+  if (q) {
+    for (const [re, rep] of CATALOG_QUERY_REPLACEMENTS) {
+      q = q.replace(re, rep);
+    }
   }
+  if (queryNormCache.size > 400) queryNormCache.clear();
+  queryNormCache.set(key, q);
   return q;
 }
 
@@ -432,7 +525,7 @@ function catalogTokenMatchRank(tok, fieldNorm) {
   if (!tok || !fieldNorm) return null;
   if (fieldNorm === tok) return 0;
   if (fieldNorm.startsWith(tok)) return 1;
-  for (const word of fieldNorm.split(/\s+/)) {
+  for (const word of palabrasConPartes(fieldNorm)) {
     if (word.startsWith(tok)) return 2;
   }
   if (fieldNorm.includes(` ${tok}`)) return 3;
@@ -441,9 +534,12 @@ function catalogTokenMatchRank(tok, fieldNorm) {
 }
 
 function catalogPhraseMatchRank(qn, tokens, ...fields) {
+  return catalogPhraseMatchRankNorm(qn, tokens, ...fields.map((f) => normalizarCampo(f)));
+}
+
+function catalogPhraseMatchRankNorm(qn, tokens, ...normFields) {
   let best = null;
-  for (const f of fields) {
-    const nf = normalizeForSearch(f);
+  for (const nf of normFields) {
     if (!nf) continue;
     if (tokens.length >= 2 && nf.includes(qn)) {
       best = best == null ? 2 : Math.min(best, 2);
@@ -462,16 +558,14 @@ function tiendaFieldsMatchNormalizedTokens(fieldsRaw, queryRaw) {
   if (!q) return true;
   const tokens = q.split(/\s+/).filter(Boolean);
   if (!tokens.length) return true;
-  const normalizedFields = fieldsRaw.map((f) => normalizeForSearch(f)).filter((nf) => nf !== "");
+  const normalizedFields = fieldsRaw.map((f) => normalizarCampo(f)).filter((nf) => nf !== "");
   return tokens.every((tok) =>
     normalizedFields.some((nf) => shortCatalogTokenMatchesNormalizedField(tok, nf))
   );
 }
 
 function catalogTokensMatchNameLikeFields(tokens, product) {
-  const entries = catalogSearchFieldEntries(product, { inventario: false }).filter((e) =>
-    CATALOG_NAME_LIKE_KINDS.has(e.kind)
-  );
+  const entries = getProductoIndexado(product).nameLike;
   return tokens.every((tok) =>
     entries.some((e) => catalogTokenMatchesField(tok, e.kind, e.norm, { queryTokens: tokens }))
   );
@@ -513,14 +607,79 @@ export function isAffixedSubstanceCollision(a, b) {
   return a.includes(b) || b.includes(a);
 }
 
+const wordsCache = new Map();
+
+/** Palabras del campo (≥2 letras) y sus partes separadas por guion o diagonal. */
+function palabrasFuzzy(textNorm) {
+  let ws = wordsCache.get(textNorm);
+  if (!ws) {
+    ws = palabrasConPartes(textNorm)
+      .filter((w) => w.length >= 2)
+      .map((w) => ({ w, m: maskLetras(w) }));
+    if (wordsCache.size > 30000) wordsCache.clear();
+    wordsCache.set(textNorm, ws);
+  }
+  return ws;
+}
+
+/**
+ * Máscara de caracteres distintos (hash a 31 bits). Cota inferior barata de la
+ * distancia de edición: cada carácter de uno que el otro no tiene cuesta ≥ 1.
+ */
+function maskLetras(w) {
+  let m = 0;
+  for (let i = 0; i < w.length; i += 1) m |= 1 << (w.charCodeAt(i) % 31);
+  return m;
+}
+
+function popcount(x) {
+  let v = x - ((x >>> 1) & 0x55555555);
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+}
+
+function cotaMascaras(mq, mw) {
+  const a = popcount(mq & ~mw);
+  const b = popcount(mw & ~mq);
+  return a > b ? a : b;
+}
+
+/** Levenshtein con tope: si la distancia supera `max` devuelve max + 1 sin terminar la tabla. */
+function levenshteinTope(a, b, max) {
+  const n = a.length;
+  const m = b.length;
+  if (Math.abs(n - m) > max) return max + 1;
+  if (a === b) return 0;
+  if (!n) return m;
+  if (!m) return n;
+  let prev = new Array(m + 1);
+  let cur = new Array(m + 1);
+  for (let j = 0; j <= m; j += 1) prev[j] = j;
+  for (let i = 1; i <= n; i += 1) {
+    cur[0] = i;
+    let minFila = cur[0];
+    const ai = a.charCodeAt(i - 1);
+    for (let j = 1; j <= m; j += 1) {
+      const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
+      const v = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+      cur[j] = v;
+      if (v < minFila) minFila = v;
+    }
+    if (minFila > max) return max + 1;
+    const t = prev;
+    prev = cur;
+    cur = t;
+  }
+  return prev[m];
+}
+
 export function minEditDistanceQueryToText(queryNorm, textNorm) {
   if (!queryNorm || !textNorm) return Infinity;
   const full = isAffixedSubstanceCollision(queryNorm, textNorm)
     ? Infinity
     : levenshtein(queryNorm, textNorm);
-  const words = textNorm.split(/\s+/).filter((w) => w.length >= 2);
   let m = full;
-  for (const w of words) {
+  for (const { w } of palabrasFuzzy(textNorm)) {
     if (Math.abs(w.length - queryNorm.length) > 6) continue;
     if (isAffixedSubstanceCollision(queryNorm, w)) continue;
     const d = levenshtein(queryNorm, w);
@@ -537,73 +696,61 @@ function maxTypoForLength(len) {
   return Math.min(4, Math.floor(len * 0.35));
 }
 
-function fuzzyMatchRatio(queryNorm, textNorm) {
-  const dist = minEditDistanceQueryToText(queryNorm, textNorm);
-  if (!queryNorm || !textNorm) return { dist, ratio: 1 };
-  const words = textNorm.split(/\s+/).filter((word) => word.length >= 2);
-  if (!words.length) {
-    if (isAffixedSubstanceCollision(queryNorm, textNorm)) return { dist, ratio: 1 };
-    const denom = Math.max(queryNorm.length, textNorm.length);
-    return { dist, ratio: denom ? dist / denom : 1 };
-  }
-  let bestRatio = 1;
-  for (const w of words) {
-    if (Math.abs(w.length - queryNorm.length) > 6) continue;
-    if (isAffixedSubstanceCollision(queryNorm, w)) continue;
-    const d = levenshtein(queryNorm, w);
-    const denom = Math.max(queryNorm.length, w.length);
-    if (denom) bestRatio = Math.min(bestRatio, d / denom);
-  }
-  return { dist, ratio: bestRatio };
-}
+const RATIO_FUZZY_MAX = 0.34;
+
+/**
+ * Typo tolerado contra el campo completo o contra cada palabra (y cada parte
+ * separada por guion/diagonal: "band-aid" → "band", "aid").
+ * Mismo criterio que antes (distancia ≤ tope por longitud, o ratio ≤ 0.34),
+ * pero con Levenshtein acotado: casi todas las palabras se descartan por longitud.
+ */
+const fuzzyMemo = new Map();
 
 export function normalizedTextFuzzyMatch(queryNorm, textNorm) {
   if (!queryNorm || queryNorm.length < 2 || !textNorm) return false;
-  if (tokenMatchesInNormalizedHaystack(queryNorm, textNorm)) return true;
-  const { dist, ratio } = fuzzyMatchRatio(queryNorm, textNorm);
-  const maxTypo = maxTypoForLength(queryNorm.length);
-  return dist <= maxTypo || ratio <= 0.34;
-}
-
-function catalogPrimaryRawFields(product, { inventario = false } = {}) {
-  const fields = [
-    product?.nombre,
-    product?.principio_activo,
-    product?.denominacion_generica,
-    product?.denominacion_distintiva,
-    product?.marca,
-    product?.concentracion,
-    product?.presentacion,
-    product?.forma_farmaceutica,
-    product?.sku,
-    product?.codigo_barras,
-    product?.categoria,
-    product?.subcategoria,
-  ];
-  if (inventario) {
-    fields.push(
-      product?.ubicacion_texto,
-      product?.ubicacion,
-      product?.zona,
-      product?.anaquel,
-      product?.cajon,
-      product?.proveedor
-    );
+  // Marca, forma, categoría y laboratorio se repiten en cientos de productos:
+  // el veredicto de (consulta, texto) se calcula una sola vez.
+  let porTexto = fuzzyMemo.get(queryNorm);
+  if (!porTexto) {
+    if (fuzzyMemo.size >= 64) fuzzyMemo.clear();
+    porTexto = new Map();
+    fuzzyMemo.set(queryNorm, porTexto);
   }
-  return fields;
+  const previo = porTexto.get(textNorm);
+  if (previo !== undefined) return previo;
+  const veredicto = calcularFuzzyMatch(queryNorm, textNorm);
+  if (porTexto.size > 60000) porTexto.clear();
+  porTexto.set(textNorm, veredicto);
+  return veredicto;
 }
 
-function catalogNameLikeNormFields(product) {
-  return [
-    normalizeForSearch(product?.nombre || ""),
-    normalizeForSearch(product?.principio_activo || ""),
-    normalizeForSearch(product?.denominacion_generica || ""),
-    normalizeForSearch(product?.denominacion_distintiva || ""),
-    normalizeForSearch(product?.marca || ""),
-    normalizeForSearch(product?.concentracion || ""),
-    normalizeForSearch(product?.presentacion || ""),
-    normalizeForSearch(product?.forma_farmaceutica || ""),
-  ].filter(Boolean);
+function calcularFuzzyMatch(queryNorm, textNorm) {
+  if (tokenMatchesInNormalizedHaystack(queryNorm, textNorm)) return true;
+  const maxTypo = maxTypoForLength(queryNorm.length);
+  const words = palabrasFuzzy(textNorm);
+
+  if (!isAffixedSubstanceCollision(queryNorm, textNorm)) {
+    if (levenshteinTope(queryNorm, textNorm, maxTypo) <= maxTypo) return true;
+    if (!words.length) {
+      const denom = Math.max(queryNorm.length, textNorm.length);
+      const tope = Math.floor(RATIO_FUZZY_MAX * denom + 1e-9);
+      const d = levenshteinTope(queryNorm, textNorm, tope);
+      return denom > 0 && d / denom <= RATIO_FUZZY_MAX;
+    }
+  }
+
+  const mq = maskLetras(queryNorm);
+  for (const { w, m } of words) {
+    if (Math.abs(w.length - queryNorm.length) > 6) continue;
+    const denom = Math.max(queryNorm.length, w.length);
+    const tope = Math.max(maxTypo, Math.floor(RATIO_FUZZY_MAX * denom + 1e-9));
+    if (Math.abs(w.length - queryNorm.length) > tope) continue;
+    if (cotaMascaras(mq, m) > tope) continue;
+    if (isAffixedSubstanceCollision(queryNorm, w)) continue;
+    const d = levenshteinTope(queryNorm, w, tope);
+    if (d <= maxTypo || d / denom <= RATIO_FUZZY_MAX) return true;
+  }
+  return false;
 }
 
 /**
@@ -615,32 +762,38 @@ export function catalogProductMatchesBusqueda(product, queryRaw, options = {}) {
   const raw = String(queryRaw || "").trim();
   if (!raw) return true;
 
-  const q = normalizeCatalogSearchQuery(raw);
-  const directQ = normalizeForSearch(raw);
-  const tokens = q.split(/\s+/).filter(Boolean);
+  const prep = prepararConsulta(raw);
+  const { q, directQ, tokens } = prep;
   if (!tokens.length) return true;
 
   // El texto persistido completo siempre se encuentra a sí mismo. Esto evita
   // que unidades/conectores de nombres largos rompan el AND por tokens.
+  const nm = getProductoIndexado(product).norm;
   const directIdentityFields = [
-    product?.nombre,
-    product?.marca,
-    product?.denominacion_distintiva,
-    product?.principio_activo,
-    product?.denominacion_generica,
-  ].map((value) => normalizeForSearch(value)).filter(Boolean);
-  if (directIdentityFields.some((field) => {
+    nm.nombre,
+    nm.marca,
+    nm.denominacion_distintiva,
+    nm.principio_activo,
+    nm.denominacion_generica,
+  ];
+  for (const field of directIdentityFields) {
+    if (!field) continue;
     if (field === directQ) return true;
     // Evita desloratadina al buscar loratadina; permite "loratadina ambroxol".
-    if (isAffixedSubstanceCollision(field, directQ)) return false;
-    return field.includes(directQ);
-  })) return true;
+    if (isAffixedSubstanceCollision(field, directQ)) continue;
+    if (directQ.length <= 3 && /^[a-z]+$/.test(directQ)) {
+      // "tos" no es "ricitos": las palabras cortas solo al inicio de palabra.
+      if (field === directQ || field.startsWith(`${directQ}`) || field.includes(` ${directQ}`) || field.includes(`-${directQ}`) || field.includes(`/${directQ}`)) return true;
+      continue;
+    }
+    if (field.includes(directQ)) return true;
+  }
 
   if (catalogFieldsMatchAllTokens(product, raw, { inventario })) return true;
 
   if (!allowDescripcion) return false;
 
-  const desc = normalizeForSearch(product?.descripcion || "");
+  const desc = normalizarCampo(product?.descripcion || "");
   if (desc && tokens.length >= 2 && desc.includes(q)) return true;
   if (desc && q.length >= 8 && tokens.every((t) => t.length >= 5 && shortCatalogTokenMatchesNormalizedField(t, desc))) {
     return true;
@@ -652,43 +805,50 @@ export function catalogProductMatchesBusqueda(product, queryRaw, options = {}) {
 function catalogSearchRelevanceRank(product, queryRaw, { inventario = false } = {}) {
   const raw = String(queryRaw ?? "").trim();
   if (!raw) return 0;
-  const qn = normalizeCatalogSearchQuery(raw);
-  const directQn = normalizeForSearch(raw);
+  const prep = prepararConsulta(raw);
+  const qn = prep.q;
+  const directQn = prep.directQ;
   if (!qn) return 40;
-  const tokens = requiredCatalogQueryTokens(qn.split(/\s+/).filter(Boolean));
-  const n = normalizeForSearch(product?.nombre || "");
-  const pa = normalizeForSearch(product?.principio_activo || "");
-  const dg = normalizeForSearch(product?.denominacion_generica || "");
-  const dd = normalizeForSearch(product?.denominacion_distintiva || "");
-  const marca = normalizeForSearch(product?.marca || "");
-  const conc = normalizeForSearch(product?.concentracion || "");
-  const pres = normalizeForSearch(product?.presentacion || "");
-  const forma = normalizeForSearch(product?.forma_farmaceutica || "");
-  const sku = normalizeForSearch(String(product?.sku ?? ""));
-  const cb = normalizeForSearch(String(product?.codigo_barras ?? ""));
-  const cat = normalizeForSearch(product?.categoria || "");
-  const sub = normalizeForSearch(product?.subcategoria || "");
-  const ubic = normalizeForSearch(product?.ubicacion_texto || product?.ubicacion || "");
+  const tokens = prep.required;
+  const nm = getProductoIndexado(product).norm;
+  const n = nm.nombre;
+  const pa = nm.principio_activo;
+  const dg = nm.denominacion_generica;
+  const dd = nm.denominacion_distintiva;
+  const marca = nm.marca;
+  const lab = nm.laboratorio;
+  const conc = nm.concentracion;
+  const pres = nm.presentacion;
+  const forma = nm.forma_farmaceutica;
+  const sku = nm.sku;
+  const cb = nm.codigo_barras;
+  const cat = nm.categoria;
+  const sub = nm.subcategoria;
+  const ubic = nm.ubicacion;
   const everyIn = (hay) =>
     tokens.length > 0 && tokens.every((t) => shortCatalogTokenMatchesNormalizedField(t, hay));
-  const everyInNameLike = catalogTokensMatchNameLikeFields(tokens, product);
+  const everyInNameLike = () => catalogTokensMatchNameLikeFields(tokens, product);
 
   // Identidad exacta antes de cualquier coincidencia fuzzy en otro campo.
   if (sku === directQn || cb === directQn) return 0;
   if (n === directQn) return 0;
   if (marca === directQn) return 1;
   if (dd === directQn) return 1;
+  // Laboratorio: mismo criterio que marca, un escalón abajo.
+  if (lab && lab === directQn) return 2;
 
   if (normalizedHaystackMatchesPhrase(n, qn, tokens)) {
-    const pr = catalogPhraseMatchRank(qn, tokens, product?.nombre);
+    const pr = catalogPhraseMatchRankNorm(qn, tokens, n);
     return pr != null ? pr : 0;
   }
   if (everyIn(n)) {
-    const pr = catalogPhraseMatchRank(qn, tokens, product?.nombre);
+    const pr = catalogPhraseMatchRankNorm(qn, tokens, n);
     return pr != null ? pr + 1 : 2;
   }
   if (normalizedHaystackMatchesPhrase(marca, qn, tokens)) return 1;
   if (everyIn(marca)) return 2;
+  if (lab && normalizedHaystackMatchesPhrase(lab, qn, tokens)) return 2;
+  if (lab && everyIn(lab)) return 3;
   const boostPatenteSiAplica = (rank) => {
     const tipo = String(product?.tipo || "").toLowerCase();
     // Buscar "loratadina" no debe hundir Clarityne debajo de todos los genéricos.
@@ -702,7 +862,7 @@ function catalogSearchRelevanceRank(product, queryRaw, { inventario = false } = 
   if (everyIn(dg)) return boostPatenteSiAplica(5);
   if (everyIn(dd)) return 6;
   if (qn.length >= 2 && (sku.startsWith(qn) || cb.startsWith(qn))) return 5;
-  if (everyInNameLike) return 5;
+  if (everyInNameLike()) return 5;
   if (conc.includes(qn) || pres.includes(qn) || forma.includes(qn)) return 6;
   if (inventario && everyIn(ubic)) return 8;
   if (everyIn(sub)) return 10;
@@ -723,10 +883,10 @@ export function catalogSearchSuggestions(products, queryRaw, { limit = 8, invent
     if (!p || p.activo === false) continue;
     if (!catalogProductMatchesBusqueda(p, q, { inventario, allowDescripcion: inventario })) continue;
 
-    const sku = p.sku != null && String(p.sku).trim() !== "" ? normalizeForSearch(String(p.sku)) : "";
+    const sku = p.sku != null && String(p.sku).trim() !== "" ? normalizarCampo(String(p.sku)) : "";
     const cb =
       p.codigo_barras != null && String(p.codigo_barras).trim() !== ""
-        ? normalizeForSearch(String(p.codigo_barras))
+        ? normalizarCampo(String(p.codigo_barras))
         : "";
     let rank = catalogSearchRelevanceRank(p, q, { inventario });
 
@@ -757,7 +917,12 @@ export function catalogSearchSuggestions(products, queryRaw, { limit = 8, invent
     });
   }
 
-  out.sort((a, b) => a.rank - b.rank || String(a.nombre).localeCompare(String(b.nombre), "es"));
+  out.sort(
+    (a, b) =>
+      a.rank - b.rank ||
+      Number(tieneStockPositivo(b)) - Number(tieneStockPositivo(a)) ||
+      String(a.nombre).localeCompare(String(b.nombre), "es")
+  );
   return out.slice(0, limit);
 }
 
@@ -767,7 +932,7 @@ export function catalogSearchSuggestions(products, queryRaw, { limit = 8, invent
 export function productMatchesSearchQuery(product, queryRaw, valueGetters) {
   if (!String(queryRaw || "").trim()) return true;
   const values = valueGetters.map((fn) => fn(product)).filter((v) => v != null && String(v).trim() !== "");
-  const normalizedValues = values.map((v) => normalizeForSearch(v));
+  const normalizedValues = values.map((v) => normalizarCampo(v));
   const qPhrase = normalizeCatalogSearchQuery(queryRaw);
   if (qPhrase.length >= 2) {
     if (normalizedValues.some((nv) => nv.includes(qPhrase))) return true;
@@ -842,7 +1007,7 @@ export function spellSuggestFromProducts(products, queryRaw, { limit = 4, minQue
   for (const p of products) {
     const name = p.nombre;
     if (!name || !String(name).trim()) continue;
-    const nn = normalizeForSearch(name);
+    const nn = normalizarCampo(name);
     const qTokens = q.split(/\s+/).filter(Boolean);
     if (qTokens.length && qTokens.every((t) => nn.includes(t))) continue;
     const dist = minEditDistanceQueryToText(q, nn);
@@ -857,7 +1022,7 @@ export function spellSuggestFromProducts(products, queryRaw, { limit = 4, minQue
   const out = [];
   const seen = new Set();
   for (const s of scored) {
-    const key = normalizeForSearch(s.label);
+    const key = normalizarCampo(s.label);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ label: s.label, productId: s.id });
