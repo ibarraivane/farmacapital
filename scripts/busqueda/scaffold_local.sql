@@ -10,7 +10,15 @@ drop table if exists public.productos cascade;
 create table public.productos (
   id bigserial primary key,
   nombre text, sku text, codigo_barras text, marca text, categoria text,
-  precio numeric, stock numeric, activo boolean default true, imagen_url text
+  precio numeric, stock numeric, activo boolean default true, imagen_url text,
+  costo numeric, bajo_pedido boolean default false, updated_at timestamptz default now()
+);
+
+drop table if exists public.lotes cascade;
+create table public.lotes (
+  id bigserial primary key,
+  producto_id bigint references public.productos(id) on delete cascade,
+  numero_lote text, fecha_caducidad date, cantidad_actual numeric, activo boolean default true
 );
 
 drop table if exists public.usuarios cascade;

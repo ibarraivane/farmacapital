@@ -3,7 +3,7 @@
 -- NO lo corre Cursor en producción: lo aplica Iván (primero en un branch/staging).
 --
 -- Qué crea
---   1. Extensiones unaccent y pg_trgm (schema extensions).
+--   1. Extensiones unaccent, pg_trgm y fuzzystrmatch (schema extensions).
 --   2. fc_norm_busqueda(text): MISMA normalización que src/lib/busqueda/normalizar.js
 --      (minúsculas, sin acentos, unidades pegadas al número, abreviaturas…).
 --   3. productos.busqueda_texto + trigger que lo mantiene + índice gin trigram.
@@ -21,10 +21,15 @@
 
 begin;
 
+-- ALTER TABLE y DISABLE TRIGGER piden bloqueo exclusivo sobre productos. Si hay una
+-- venta abierta, mejor fallar a los 5 s que dejar todo formado detrás del ALTER.
+-- Aplicar fuera del horario de mostrador (con ~6,500 filas tarda unos segundos).
+set local lock_timeout = '5s';
 set local search_path = public, extensions, pg_temp;
 
 create extension if not exists unaccent with schema extensions;
 create extension if not exists pg_trgm with schema extensions;
+create extension if not exists fuzzystrmatch with schema extensions;
 
 -- ────────────────────────────────────────────────────────────────
 -- Columnas que lee la búsqueda (si ya existen no pasa nada)
@@ -428,8 +433,8 @@ begin
   );
 
   -- Pasada 1: coincidencia escrita tal cual (rápida). Pasada 2: además tolera
-  -- errores de dedo (word_similarity ≥ 0.6, ~15 µs por producto); solo corre si
-  -- la primera trae menos de 3 resultados, que es cuando hace falta.
+  -- errores de dedo (distancia de Levenshtein por palabra, mismo tope que el front);
+  -- solo corre si la primera trae menos de 3 resultados, que es cuando hace falta.
   for v_pasada in 1 .. 2 loop
     v_typo := (v_pasada = 2);
 
@@ -440,6 +445,13 @@ begin
       (t.tok ~ '^\d+(\.\d+)?(mg|mcg|g|kg|ml|l|iu|cm|mm|m|%)$') as es_dosis,
       (t.tok ~ '^\d+(\.\d+)?$') as es_numero,
       (length(t.tok) >= 5 and t.tok !~ '[\d/-]') as permite_typo,
+      -- Mismo tope de errores que el front (distanciaMaxima): 1 hasta 6 letras, 2 con 7, ~35 % después.
+      greatest(
+        case when length(t.tok) <= 6 then 1
+             when length(t.tok) = 7 then 2
+             else least(4, floor(length(t.tok) * 0.35)::int) end,
+        floor(length(t.tok) * 0.34)::int
+      ) as tope,
       '(^|[^0-9.])' || regexp_replace(t.tok, '([.%+*?()\[\]{}|\\^$])', '\\\1', 'g') as rx_pre,
       array_prepend(
         t.tok,
@@ -466,7 +478,7 @@ begin
         v_ancla is null
         or position(v_ancla in p.busqueda_texto) > 0
         or exists (select 1 from unnest(v_ancla_alts) as aa(x) where position(aa.x in p.busqueda_texto) > 0)
-        or (v_typo and v_ancla <% p.busqueda_texto)
+        or v_typo
       )
       and not exists (
         select 1
@@ -481,7 +493,12 @@ begin
               else position(op in p.busqueda_texto) > 0
             end
           )
-          or (v_typo and al.permite_typo and word_similarity(al.tok, p.busqueda_texto) >= 0.6)
+          or (v_typo and al.permite_typo and exists (
+            select 1
+            from regexp_split_to_table(p.busqueda_texto, '[\s|/-]+') as w(x)
+            where abs(length(w.x) - length(al.tok)) <= 2
+              and levenshtein_less_equal(al.tok, w.x, al.tope) <= al.tope
+          ))
         )
       )
   ),
@@ -564,7 +581,6 @@ language plpgsql
 volatile
 security definer
 set search_path = public, extensions, pg_temp
-set statement_timeout = '4s'
 as $$
 declare
   v_uid bigint;
@@ -591,7 +607,6 @@ language plpgsql
 volatile
 security definer
 set search_path = public, extensions, pg_temp
-set statement_timeout = '4s'
 as $$
 declare
   v_uid bigint;
@@ -629,7 +644,6 @@ language plpgsql
 volatile
 security definer
 set search_path = public, extensions, pg_temp
-set statement_timeout = '4s'
 as $$
 declare
   v_uid bigint;
@@ -645,6 +659,98 @@ end;
 $$;
 
 grant execute on function public.admin_buscar_productos_cotizacion(uuid, text, int) to anon, authenticated;
+
+-- ────────────────────────────────────────────────────────────────
+-- Lecturas del catálogo: no mandar busqueda_texto al front
+-- La columna nueva pesa ~100 caracteres por producto (≈ +16 % por fila) y nadie
+-- en el front la usa. Mismas funciones que sql/patch_catalogo_anaquel_sin_vitrina_20260928.sql
+-- (con_lotes_pos y pos_delta), solo con "- 'busqueda_texto'".
+-- OJO: empleado_listar_productos_staff (o la RPC que arme el catálogo de Inventario con
+-- pr.*) no está versionada en sql/. Si existe en producción, agregarle lo mismo:
+--   (to_jsonb(pr) - 'busqueda_texto')   en lugar de   pr.*
+-- ────────────────────────────────────────────────────────────────
+create or replace function public.empleado_listar_productos_con_lotes_pos(p_session_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_dummy bigint;
+begin
+  v_dummy := public.fn_require_empleado(p_session_token);
+  return coalesce((
+    select jsonb_agg(((to_jsonb(pr) - 'costo' - 'busqueda_texto') || jsonb_build_object('lotes', lt.js)) order by pr.nombre nulls last)
+    from public.productos pr
+    left join lateral (
+      select
+        coalesce(
+          jsonb_agg(
+            jsonb_build_object(
+              'fecha_caducidad', l.fecha_caducidad,
+              'cantidad_actual', l.cantidad_actual,
+              'activo', l.activo
+            )
+            order by l.id
+          ),
+          '[]'::jsonb
+        ) as js
+      from public.lotes l
+      where l.producto_id = pr.id
+    ) lt on true
+    where coalesce(pr.activo, true) is true
+      and coalesce(pr.bajo_pedido, false) = false
+  ), '[]'::jsonb);
+end;
+$$;
+
+create or replace function public.empleado_listar_productos_pos_delta(
+  p_session_token uuid,
+  p_desde timestamptz
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_dummy bigint;
+begin
+  v_dummy := public.fn_require_empleado(p_session_token);
+
+  return jsonb_build_object(
+    'ahora', clock_timestamp(),
+    'productos', coalesce((
+      select jsonb_agg(((to_jsonb(pr) - 'costo' - 'busqueda_texto') || jsonb_build_object('lotes', lt.js)) order by pr.nombre nulls last)
+      from public.productos pr
+      left join lateral (
+        select coalesce(
+          jsonb_agg(
+            jsonb_build_object(
+              'id', l.id,
+              'numero_lote', l.numero_lote,
+              'fecha_caducidad', l.fecha_caducidad,
+              'cantidad_actual', l.cantidad_actual,
+              'activo', l.activo
+            )
+            order by l.id
+          ),
+          '[]'::jsonb
+        ) as js
+        from public.lotes l
+        where l.producto_id = pr.id
+      ) lt on true
+      where pr.updated_at >= p_desde
+        and coalesce(pr.bajo_pedido, false) = false
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+revoke all on function public.empleado_listar_productos_con_lotes_pos(uuid) from public;
+grant execute on function public.empleado_listar_productos_con_lotes_pos(uuid) to anon, authenticated;
+revoke all on function public.empleado_listar_productos_pos_delta(uuid, timestamptz) from public;
+grant execute on function public.empleado_listar_productos_pos_delta(uuid, timestamptz) to anon, authenticated;
 
 -- ────────────────────────────────────────────────────────────────
 -- Sinónimos: lectura (empleado) y escritura (admin)
@@ -817,6 +923,11 @@ commit;
 -- ════════════════════════════════════════════════════════════════
 -- ROLLBACK (descomentar y correr SOLO si hay que deshacer; no borra datos de productos)
 -- Restaura las dos RPCs a su versión anterior (ilike) y quita lo nuevo.
+-- Conservan la guarda length(v_digits) >= 4 (sin ella, una búsqueda sin dígitos
+-- queda como like '%%' y devuelve el catálogo entero: bug corregido el 25-oct).
+-- Las dos lecturas del POS (con_lotes_pos y pos_delta) se dejan SIN busqueda_texto:
+-- el front no la usa; si hace falta volver a la versión anterior, ver
+-- sql/patch_catalogo_anaquel_sin_vitrina_20260928.sql.
 -- ════════════════════════════════════════════════════════════════
 -- begin;
 --
@@ -824,10 +935,11 @@ commit;
 --   p_session_token uuid, p_busqueda text, p_limite int default 12)
 -- returns jsonb language plpgsql security definer set search_path = public, pg_temp
 -- as $rb1$
--- declare v_dummy bigint; v_q text; v_lim int;
+-- declare v_dummy bigint; v_q text; v_digits text; v_lim int;
 -- begin
 --   v_dummy := public.fn_require_empleado(p_session_token);
 --   v_q := trim(coalesce(p_busqueda, ''));
+--   v_digits := regexp_replace(v_q, '\D', '', 'g');
 --   v_lim := greatest(1, least(coalesce(p_limite, 12), 30));
 --   if length(v_q) < 2 then return '[]'::jsonb; end if;
 --   return coalesce((
@@ -839,8 +951,8 @@ commit;
 --       where coalesce(p.activo, true) = true
 --         and (p.nombre ilike '%' || v_q || '%'
 --              or coalesce(p.sku, '') ilike '%' || v_q || '%'
---              or regexp_replace(coalesce(p.codigo_barras, ''), '\D', '', 'g')
---                 like '%' || regexp_replace(v_q, '\D', '', 'g') || '%')
+--              or (length(v_digits) >= 4
+--                  and regexp_replace(coalesce(p.codigo_barras, ''), '\D', '', 'g') like '%' || v_digits || '%'))
 --       order by p.nombre limit v_lim
 --     ) r
 --   ), '[]'::jsonb);
@@ -851,10 +963,11 @@ commit;
 --   p_session_token uuid, p_busqueda text, p_limite int default 8)
 -- returns jsonb language plpgsql security definer set search_path = public, pg_temp
 -- as $rb2$
--- declare v_dummy bigint; v_q text; v_lim int;
+-- declare v_dummy bigint; v_q text; v_digits text; v_lim int;
 -- begin
 --   v_dummy := public.fn_require_admin(p_session_token);
 --   v_q := trim(coalesce(p_busqueda, ''));
+--   v_digits := regexp_replace(v_q, '\D', '', 'g');
 --   v_lim := greatest(1, least(coalesce(p_limite, 8), 20));
 --   if length(v_q) < 2 then return '[]'::jsonb; end if;
 --   return coalesce((
@@ -867,8 +980,8 @@ commit;
 --         and (p.nombre ilike '%' || v_q || '%'
 --              or coalesce(p.marca, '') ilike '%' || v_q || '%'
 --              or coalesce(p.sku, '') ilike '%' || v_q || '%'
---              or regexp_replace(coalesce(p.codigo_barras, ''), '\D', '', 'g')
---                 like '%' || regexp_replace(v_q, '\D', '', 'g') || '%')
+--              or (length(v_digits) >= 4
+--                  and regexp_replace(coalesce(p.codigo_barras, ''), '\D', '', 'g') like '%' || v_digits || '%'))
 --       order by p.nombre limit v_lim
 --     ) r
 --   ), '[]'::jsonb);
