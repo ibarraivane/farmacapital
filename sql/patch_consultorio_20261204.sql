@@ -151,6 +151,19 @@ $$;
 alter table public.medicos
   add column if not exists porcentaje_procedimientos numeric not null default 50;
 
+alter table public.procedimientos_medicos
+  add column if not exists plantilla_consumibles jsonb default '[]'::jsonb;
+
+-- Hasta hoy la UI llamaba «Sueldo fijo» a 'fijo'. Solo en la primera corrida
+-- (antes de existir medicos_modelo_pago_chk) esos médicos pasan a 'salario'.
+update public.medicos
+set modelo_pago = 'salario'
+where modelo_pago = 'fijo'
+  and not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.medicos'::regclass and conname = 'medicos_modelo_pago_chk'
+  );
+
 do $$
 declare
   r record;
@@ -401,11 +414,11 @@ begin
     now(), v_actor
   )
   on conflict (cliente_id) do update set
-    fecha_nacimiento = excluded.fecha_nacimiento,
-    sexo             = excluded.sexo,
-    alergias         = excluded.alergias,
-    antecedentes     = excluded.antecedentes,
-    tipo_sangre      = excluded.tipo_sangre,
+    fecha_nacimiento = case when p_payload ? 'fecha_nacimiento' then excluded.fecha_nacimiento else public.paciente_ficha.fecha_nacimiento end,
+    sexo             = case when p_payload ? 'sexo'             then excluded.sexo             else public.paciente_ficha.sexo end,
+    alergias         = case when p_payload ? 'alergias'         then excluded.alergias         else public.paciente_ficha.alergias end,
+    antecedentes     = case when p_payload ? 'antecedentes'     then excluded.antecedentes     else public.paciente_ficha.antecedentes end,
+    tipo_sangre      = case when p_payload ? 'tipo_sangre'      then excluded.tipo_sangre      else public.paciente_ficha.tipo_sangre end,
     updated_at       = now(),
     updated_by       = v_actor;
 
@@ -1469,7 +1482,7 @@ begin
   exception when others then
     v_cfg := null;
   end;
-  v_precio := coalesce(v_cfg, nullif(p_precio_consulta, 0), 80);
+  v_precio := coalesce(nullif(p_precio_consulta, 0), v_cfg, 80);
   if v_precio <= 0 then
     raise exception 'No hay monto por cobrar';
   end if;
@@ -1527,12 +1540,20 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
+declare
+  v_cfg numeric;
 begin
+  begin
+    select nullif(trim(valor), '')::numeric into v_cfg
+      from public.configuracion where clave = 'precio_consulta' limit 1;
+  exception when others then
+    v_cfg := null;
+  end;
   return public.cobrar_consulta(
     p_session_token    => p_session_token,
     p_cita_id          => p_cita_id,
     p_metodo_pago      => p_metodo_pago,
-    p_precio_consulta  => 80,
+    p_precio_consulta  => coalesce(v_cfg, 80),
     p_ya_pago_consulta => false,
     p_parte_doctor     => 0,
     p_parte_farmacia   => 0
