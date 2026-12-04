@@ -403,6 +403,34 @@ def write_carga_sql(ticket: dict) -> Path:
 
     n_alta = sum(1 for r in rows if not r["ya"])
     n_ya = sum(1 for r in rows if r["ya"])
+    bloque_fotos = "" if ticket.get("sin_tabla_imagenes") else f"""insert into public.producto_imagenes
+  (producto_id, url, storage_path, posicion, es_principal, origen)
+select
+  p.id,
+  t.imagen,
+  t.foto_file,
+  coalesce((
+    select max(i.posicion) from public.producto_imagenes i
+    where i.producto_id = p.id
+  ), 0) + 1,
+  not exists (
+    select 1 from public.producto_imagenes i
+    where i.producto_id = p.id and coalesce(i.es_principal, false)
+  ),
+  'propia'
+from {tmp} t
+join public.productos p on p.id = coalesce(
+  public.fc_buscar_producto_escaneo(t.ean),
+  public.fc_buscar_producto_escaneo(t.sku)
+)
+where t.imagen is not null
+  and not exists (
+    select 1 from public.producto_imagenes i
+    where i.producto_id = p.id
+      and (i.url = t.imagen or i.storage_path = t.foto_file)
+  );
+
+"""
     body = f"""-- {ticket['header']}
 -- {n_alta} alta(s) stock 0. {n_ya} ya estaban: solo costo / ficha vacía, no PVP.
 -- Nombres de ficha, no del ticket. Fotos en public/catalogo-propia/ (tras deploy).
@@ -606,34 +634,7 @@ left join lateral (
 ) v on true
 order by t.linea;
 
-insert into public.producto_imagenes
-  (producto_id, url, storage_path, posicion, es_principal, origen)
-select
-  p.id,
-  t.imagen,
-  t.foto_file,
-  coalesce((
-    select max(i.posicion) from public.producto_imagenes i
-    where i.producto_id = p.id
-  ), 0) + 1,
-  not exists (
-    select 1 from public.producto_imagenes i
-    where i.producto_id = p.id and coalesce(i.es_principal, false)
-  ),
-  'propia'
-from {tmp} t
-join public.productos p on p.id = coalesce(
-  public.fc_buscar_producto_escaneo(t.ean),
-  public.fc_buscar_producto_escaneo(t.sku)
-)
-where t.imagen is not null
-  and not exists (
-    select 1 from public.producto_imagenes i
-    where i.producto_id = p.id
-      and (i.url = t.imagen or i.storage_path = t.foto_file)
-  );
-
--- Diagnóstico
+{bloque_fotos}-- Diagnóstico
 select
   r.folio,
   r.proveedor,
