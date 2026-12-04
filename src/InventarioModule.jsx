@@ -9,6 +9,7 @@ import {
 } from "./utils/fuzzySearch";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
 import { buscarProductos } from "./lib/busqueda/buscar";
+import { cargarAliasBusqueda } from "./lib/busqueda/alias";
 import { SkeletonTable, Paginador, SearchDropdown, HorizontalScrollSync } from "./ui";
 import FiltroCategoriasCheck from "./components/FiltroCategoriasCheck";
 import { showToast } from "./ui";
@@ -3599,6 +3600,15 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
     return lista;
   }, [verInactivos, modoConsulta, incluirVitrinaConsulta]);
 
+  const [aliasVer, setAliasVer] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    cargarAliasBusqueda(supabase, sessionStorage.getItem("farmacapital_session_token")).then((filas) => {
+      if (vivo && filas) setAliasVer((v) => v + 1);
+    });
+    return () => { vivo = false; };
+  }, []);
+
   const catalogoListoRef = useRef(false);
   useEffect(() => {
     let vivo = true;
@@ -3657,7 +3667,9 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
       soloActivos: false,
       desempateNombre: true,
     });
-  }, [poolSinBusqueda, busqueda]);
+    // aliasVer: repite la búsqueda cuando llegan los sinónimos (se cargan aparte del catálogo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poolSinBusqueda, busqueda, aliasVer]);
 
   const spellHintsInv = useMemo(
     () => (busqueda.trim().length >= 3 && filtradosTodosInv.length === 0

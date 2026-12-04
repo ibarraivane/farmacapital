@@ -753,12 +753,15 @@ grant execute on function public.empleado_listar_productos_pos_delta(uuid, times
 
 -- ────────────────────────────────────────────────────────────────
 -- Sinónimos: lectura (empleado) y escritura (admin)
+-- Las tres lecturas son VOLATILE a propósito: fn_require_empleado / fn_require_admin
+-- renuevan la sesión con un UPDATE, y PostgREST corre las funciones STABLE en una
+-- transacción de solo lectura (HTTP 405, y el front se tragaba el error).
 -- ────────────────────────────────────────────────────────────────
 
 create or replace function public.empleado_listar_busqueda_alias(p_session_token uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public, extensions, pg_temp
 as $$
@@ -778,7 +781,7 @@ $$;
 create or replace function public.admin_listar_busqueda_alias(p_session_token uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public, extensions, pg_temp
 as $$
@@ -882,7 +885,7 @@ create or replace function public.admin_listar_busquedas_sin_resultado(
 )
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = public, extensions, pg_temp
 as $$
@@ -950,6 +953,8 @@ begin
   ), '[]'::jsonb);
 end;
 $$;
+
+notify pgrst, 'reload schema';
 
 -- Verificación
 select

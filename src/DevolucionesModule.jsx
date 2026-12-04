@@ -231,7 +231,7 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
       const { data } = await supabase.rpc("empleado_buscar_productos_venta", {
         p_session_token: tok,
         p_busqueda: q,
-        p_limite: 12,
+        p_limite: 30,
       });
       setHitsProd(Array.isArray(data) ? data : []);
     }, 280);

@@ -461,6 +461,43 @@ async function rendimiento(c, tok) {
   ok(ms <= 30, `promedio ${ms.toFixed(1)} ms > 30 ms`);
 }
 
+// PostgREST abre una transacción de SOLO LECTURA para las funciones STABLE/IMMUTABLE.
+// fn_validar_token_empleado renueva la sesión con un UPDATE, así que cualquier función
+// que la llame (vía fn_require_*) debe ser VOLATILE. Un SELECT directo no lo detecta.
+async function comoPostgrest(tok) {
+  const c2 = new Client({ connectionString: URL });
+  await c2.connect();
+  try {
+    const stables = await c2.query(
+      `select p.oid::regprocedure::text as f
+         from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.provolatile in ('s', 'i')
+          and p.prosrc ~ 'fn_require_(empleado|admin)|fn_validar_token_empleado'`
+    );
+    ok(
+      stables.rows.length === 0,
+      `funciones STABLE/IMMUTABLE que validan sesión (PostgREST: 405 en solo lectura): ${stables.rows.map((r) => r.f).join(", ")}`
+    );
+    const llamadas = [
+      ["empleado_listar_busqueda_alias", "select public.empleado_listar_busqueda_alias($1::uuid)", [tok.empleado]],
+      ["admin_listar_busqueda_alias", "select public.admin_listar_busqueda_alias($1::uuid)", [tok.admin]],
+      ["admin_listar_busquedas_sin_resultado", "select public.admin_listar_busquedas_sin_resultado($1::uuid, 30, 40)", [tok.admin]],
+    ];
+    for (const [nombre, sql, params] of llamadas) {
+      await c2.query("begin");
+      try {
+        await c2.query(sql, params);
+        ok(true, nombre);
+      } catch (e) {
+        ok(false, `${nombre} falla: ${e.message}`);
+      }
+      await c2.query("rollback");
+    }
+  } finally {
+    await c2.end();
+  }
+}
+
 async function main() {
   const c = new Client({ connectionString: URL });
   await c.connect();
@@ -499,6 +536,7 @@ async function main() {
     await rollbackSeguro(c, tok);
     if (args.has("--perf")) await rendimiento(c, tok.empleado);
     await c.query("rollback");
+    await comoPostgrest(tok);
   } finally {
     await c.end();
   }
