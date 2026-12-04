@@ -69,3 +69,59 @@ describe("indicaciones rápidas", () => {
     expect(filas[0]).toMatchObject({ producto_id: 5, surtido: "pendiente", stock_snapshot: null, cantidad: 2 });
   });
 });
+
+import {
+  avisoCaducidadVsDuracion,
+  etiquetaCaducidad,
+  etiquetaGrupo,
+  textoContenido,
+} from "./recetaBuscador";
+
+describe("recetaBuscador v2 (caducidad y grupos)", () => {
+  test("USAR PRIMERO ≤180 días, normal >180, sin fecha en ámbar", () => {
+    const a = etiquetaCaducidad({ caducidad_proxima: "2026-12-31", dias_para_vencer: 27 });
+    expect(a.tipo).toBe("usar_primero");
+    expect(a.etiqueta).toBe("USAR PRIMERO");
+    expect(a.texto).toBe("Vence 31 dic 2026 · en 27 días");
+    const b = etiquetaCaducidad({ caducidad_proxima: "2027-08-15", dias_para_vencer: 254 });
+    expect(b).toEqual({ tipo: "normal", texto: "Vence ago 2027", etiqueta: null });
+    expect(etiquetaCaducidad({}).tipo).toBe("sin_fecha");
+    expect(etiquetaCaducidad({}).texto).toBe("Sin fecha de caducidad");
+  });
+
+  test("contenido sin capturar", () => {
+    expect(textoContenido({ contenido: "Caja con 8 tabletas" })).toBe("Caja con 8 tabletas");
+    expect(textoContenido({})).toBe("Contenido sin capturar");
+  });
+
+  test("etiqueta del grupo: primera forma bien escrita, con acentos y en oración", () => {
+    expect(
+      etiquetaGrupo([
+        { principio_activo: "AMOXICILINA / ACIDO CLAVULANICO" },
+        { principio_activo: "Amoxicilina / Ácido clavulánico" },
+      ])
+    ).toBe("Amoxicilina / ácido clavulánico");
+    expect(etiquetaGrupo([{ principio_activo: "NAPROXENO SODICO" }])).toBe("Naproxeno sodico");
+  });
+
+  test("agrupa por `grupo` del servidor y cuenta presentaciones y vencimientos", () => {
+    const g = agruparPorPrincipio([
+      { id: 1, grupo: "naproxeno sodico", principio_activo: "Naproxeno sódico", forma_farmaceutica: "Tabletas", caducidad_proxima: "2026-12-31", dias_para_vencer: 27, existencia: 5 },
+      { id: 2, grupo: "naproxeno sodico", principio_activo: "NAPROXENO SODICO", forma_farmaceutica: "Cápsulas", caducidad_proxima: null, existencia: 3 },
+      { id: 3, grupo: "paracetamol", principio_activo: "Paracetamol", existencia: 4 },
+    ]);
+    expect(g.map((x) => x.presentaciones)).toEqual([2, 1]);
+    expect(g[0].vencenPronto).toBe(1);
+    expect(g[0].formas).toEqual(["Tabletas", "Cápsulas"]);
+    expect(g[0].items.map((i) => i.id)).toEqual([1, 2]);
+  });
+
+  test("aviso: lote que vence antes de terminar el tratamiento + 7 días (30 días vs lote en 27)", () => {
+    const hoy = new Date(2026, 11, 4);
+    const msg = avisoCaducidadVsDuracion({ caducidad_proxima: "2026-12-31" }, 30, hoy);
+    expect(msg).toBe("Este lote vence el 31 dic, antes de terminar el tratamiento. Elige otra presentación.");
+    expect(avisoCaducidadVsDuracion({ caducidad_proxima: "2027-08-15" }, 30, hoy)).toBe("");
+    expect(avisoCaducidadVsDuracion({ caducidad_proxima: "2026-12-31" }, null, hoy)).toBe("");
+    expect(avisoCaducidadVsDuracion({}, 30, hoy)).toBe("");
+  });
+});

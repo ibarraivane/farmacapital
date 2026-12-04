@@ -4,11 +4,17 @@
  * Reglamento de Insumos para la Salud, art. 29: nombre del médico, domicilio
  * del consultorio, cédula profesional, fecha y firma. Formato carta (letter).
  * Marca de consultorio, no ticket de farmacia.
+ *
+ * Receta A: se imprime en la Brother DCP-L2660DW (solo negro). Nada de rellenos de color,
+ * líneas de 1 px o más y ningún gris más claro que #767676. Máximo 6 medicamentos por hoja;
+ * todas las hojas comparten folio y llevan firma.
  * Estupefacientes (grupo I) requieren recetario oficial COFEPRIS — fuera de alcance.
  */
 
-import { jsPDF } from "jspdf";
 import { FARMACIA_FISCAL } from "../constants/farmaciaFiscal";
+import { code128SvgString } from "./code128";
+import { fraseFila } from "./recetaFilas";
+import { formatTelefonoMx } from "./telefonoMx";
 
 const LOGO_SRC = "/brand/farmacapital-icon.png?v=6";
 
@@ -88,7 +94,7 @@ export function validarRecetaMx({ medico, medicamentos, diagnostico, firmaModo, 
     const dosis = String(m.dosis || "").trim();
     const frec = String(m.frecuencia || "").trim();
     const ind = String(m.indicaciones || "").trim();
-    if (!dosis && !frec && !ind) {
+    if (!dosis && !frec && !ind && !fraseFila(m)) {
       errores.push(`Medicamento ${i + 1}: indica dosis, frecuencia o indicaciones.`);
     }
   });
@@ -131,330 +137,231 @@ function recetaCampos(opts = {}) {
     web: FARMACIA_FISCAL.sitio_web || "farmacapital.mx",
     firmaDataUrl: opts.firmaDataUrl || "",
     seguimiento: String(opts.seguimiento || "").trim(),
+    indicacionesGenerales: String(opts.indicacionesGenerales || "").trim(),
+    peso: String((opts.pacienteExtra || {}).peso || "").trim(),
   };
 }
 
+export const MAX_MEDS_HOJA = 6;
+
+/** Reparte los medicamentos en hojas de a 6 (siempre al menos una hoja). */
+export function paginarMedicamentos(meds, porHoja = MAX_MEDS_HOJA) {
+  const lista = Array.isArray(meds) ? meds : [];
+  if (!lista.length) return [[]];
+  const hojas = [];
+  for (let i = 0; i < lista.length; i += porHoja) hojas.push(lista.slice(i, i + porHoja));
+  return hojas;
+}
+
+function generico(m) {
+  const g = String(m.principio_activo || "").trim() || String(m.medicamento || m.nombre || "").trim();
+  return g.toLocaleUpperCase("es-MX");
+}
+
+function concForma(m) {
+  return [m.concentracion, m.forma_farmaceutica]
+    .map((x) => String(x || "").trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function lineaSurtir(m) {
+  if (m.producto_id == null) return "No disponible en FarmaCapital";
+  const n = Math.max(1, Number(m.cantidad) || 1);
+  return `Surtir: ${n} ${n === 1 ? "caja" : "cajas"}`;
+}
+
+function medHtml(m, num) {
+  const cf = concForma(m);
+  const marcaContenido = [m.marca, m.contenido]
+    .map((x) => String(x || "").trim())
+    .filter((x) => x && !/^contenido sin capturar$/i.test(x));
+  const sub = [...marcaContenido, lineaSurtir(m)].join(" · ");
+  const frase = fraseFila(m) || "—";
+  return `<li class="med">
+    <div class="med-num">${num}.</div>
+    <div class="med-body">
+      <div class="med-nombre">${esc(generico(m))}${cf ? ` <span class="med-conc">${esc(cf)}</span>` : ""}</div>
+      <div class="med-sub">${esc(sub)}</div>
+      <div class="med-frase">${esc(frase)}</div>
+    </div>
+  </li>`;
+}
+
+const CSS_RECETA = `
+    @page { size: letter; margin: 10mm; }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body { background:#fff; color:#000; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.35; }
+    .hoja { width:100%; height:255mm; display:flex; flex-direction:column; page-break-after:always; break-after:page; overflow:hidden; }
+    .hoja:last-child { page-break-after:auto; break-after:auto; }
+    .enc { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding-bottom:8px; border-bottom:2px solid #000; }
+    .marca { display:flex; align-items:center; gap:10px; }
+    .marca img { height:44px; width:44px; object-fit:contain; display:block; filter:grayscale(1) contrast(1.4); }
+    .marca-nombre { font-size:16px; font-weight:800; letter-spacing:0.01em; }
+    .marca-sub { font-size:11px; color:#333; }
+    .medica { text-align:right; font-size:11px; color:#222; line-height:1.4; }
+    .medica .nombre { font-size:14px; font-weight:800; color:#000; }
+    .enc-c { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:6px; border-bottom:2px solid #000; font-size:11px; }
+    .enc-c .hoja-n { border:1.5px solid #000; padding:3px 9px; font-weight:800; font-size:12px; white-space:nowrap; }
+    .franja { display:grid; grid-template-columns: 2.4fr 0.7fr 0.7fr 0.8fr 1.2fr 1.5fr; border:1px solid #000; margin-top:8px; }
+    .franja div { padding:4px 7px; border-right:1px solid #000; min-width:0; }
+    .franja div:last-child { border-right:none; }
+    .franja label { display:block; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#333; }
+    .franja p { font-size:12px; font-weight:700; overflow-wrap:anywhere; }
+    .franja-c { display:flex; flex-wrap:wrap; gap:4px 18px; border:1px solid #000; margin-top:6px; padding:4px 8px; font-size:11.5px; }
+    .linea-dx { margin-top:6px; font-size:12px; }
+    .rp { margin-top:8px; font-size:20px; font-weight:800; font-style:italic; font-family: Georgia, "Times New Roman", serif; }
+    ol.meds { list-style:none; margin-top:4px; }
+    .med { display:flex; gap:8px; padding:7px 0; border-bottom:1px solid #000; page-break-inside:avoid; break-inside:avoid; }
+    .med-num { width:22px; font-size:15px; font-weight:800; }
+    .med-body { flex:1; min-width:0; }
+    .med-nombre { font-size:15px; font-weight:800; }
+    .med-conc { font-weight:700; }
+    .med-sub { font-size:12px; color:#222; margin-top:1px; }
+    .med-frase { font-size:14px; margin-top:3px; }
+    .gen { border:1px solid #000; padding:6px 9px; margin-top:8px; font-size:12.5px; }
+    .gen b { font-size:10px; text-transform:uppercase; letter-spacing:0.05em; display:block; margin-bottom:2px; }
+    .fin { margin-top:8px; text-align:center; font-size:11.5px; font-weight:800; letter-spacing:0.04em; text-transform:uppercase; }
+    .vacio { flex:1; min-height:8mm; margin-top:4px; position:relative; }
+    .vacio svg { position:absolute; inset:0; width:100%; height:100%; }
+    .relleno { flex:1; }
+    .pie { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; border-top:2px solid #000; padding-top:8px; margin-top:6px; }
+    .pie-cb { min-width:0; }
+    .pie-cb svg { display:block; max-width:100%; height:40px; }
+    .pie-cb .folio { font-size:10.5px; font-weight:700; letter-spacing:0.04em; margin-top:2px; }
+    .pie-hoja { font-size:11px; font-weight:700; white-space:nowrap; padding-bottom:2px; }
+    .firma { width:62mm; text-align:center; font-size:11px; }
+    .firma .espacio { height:46px; display:flex; align-items:flex-end; justify-content:center; }
+    .firma .espacio img { max-height:44px; max-width:100%; display:block; }
+    .firma .raya { border-top:1px solid #000; padding-top:3px; }
+    .firma .raya strong { font-size:12px; }
+    .aviso { font-size:9.5px; color:#444; margin-top:5px; line-height:1.35; }
+    @media print { .no-print { display:none !important; } }
+`;
+
+function franjaPaciente(c) {
+  const fecha = fechaLarga(c.cita.fecha || undefined);
+  return `<div class="franja">
+      <div><label>Paciente</label><p>${esc(c.cita.nombre || "—")}</p></div>
+      <div><label>Edad</label><p>${esc(c.edad || "—")}</p></div>
+      <div><label>Sexo</label><p>${esc(c.sexo || "—")}</p></div>
+      <div><label>Peso</label><p>${esc(c.peso ? `${c.peso} kg` : "—")}</p></div>
+      <div><label>Fecha</label><p>${esc(fecha)}</p></div>
+      <div><label>Folio</label><p>${esc(c.folio)}</p></div>
+    </div>`;
+}
+
+function encabezadoCompleto(c) {
+  return `<div class="enc">
+      <div class="marca">
+        <img src="${LOGO_SRC}" alt=""/>
+        <div>
+          <div class="marca-nombre">FarmaCapital · Consultorio médico</div>
+          <div class="marca-sub">${esc(c.web)}</div>
+        </div>
+      </div>
+      <div class="medica">
+        <div class="nombre">${esc(c.nombreMed)}</div>
+        <div>${esc(c.esp)}</div>
+        <div>${c.ced ? `Cédula profesional: <strong>${esc(c.ced)}</strong>` : "Cédula profesional: ________________"}</div>
+        ${c.institucion ? `<div>Título: ${esc(c.institucion)}</div>` : ""}
+        <div>${esc(c.domicilio)}</div>
+        ${c.tel ? `<div>Tel. ${esc(formatTelefonoMx(c.tel))}</div>` : ""}
+      </div>
+    </div>`;
+}
+
+function encabezadoCompacto(c, n, total) {
+  return `<div class="enc-c">
+      <div>
+        <strong>FarmaCapital · Consultorio médico</strong> · ${esc(c.nombreMed)}${c.ced ? ` · Céd. ${esc(c.ced)}` : ""}<br/>
+        Paciente: <strong>${esc(c.cita.nombre || "—")}</strong> · ${esc(fechaLarga(c.cita.fecha || undefined))} · Folio ${esc(c.folio)}
+      </div>
+      <div class="hoja-n">Hoja ${n} de ${total}</div>
+    </div>`;
+}
+
+function pieHoja(c, n, total) {
+  const firma =
+    c.firmaModo === "digital" && c.firmaDataUrl
+      ? `<img src="${esc(c.firmaDataUrl)}" alt="Firma"/>`
+      : "";
+  let barras = "";
+  try {
+    barras = code128SvgString(c.folio, { modulo: 1.5, alto: 40 });
+  } catch {
+    barras = "";
+  }
+  return `<div class="pie">
+      <div class="pie-cb">${barras}<div class="folio">${esc(c.folio)}</div></div>
+      <div class="pie-hoja">Hoja ${n} de ${total}</div>
+      <div class="firma">
+        <div class="espacio">${firma}</div>
+        <div class="raya"><strong>${esc(c.nombreMed)}</strong><br/>${c.ced ? `Cédula profesional ${esc(c.ced)}` : "Cédula ________________"}<br/>${c.firmaModo === "digital" && c.firmaDataUrl ? "Firma (copia de expediente)" : "Firma autógrafa"}</div>
+      </div>
+    </div>`;
+}
+
 /**
- * HTML carta para window.print (misma familia que tickets).
+ * HTML carta (Receta A) para window.print: solo negro, 6 medicamentos por hoja, folio y firma en cada hoja.
  */
 export function buildRecetaHtml(opts = {}) {
   const c = recetaCampos(opts);
-  const medsHTML = c.meds
-    .map((m, idx) => {
-      const nom = esc(m.medicamento || m.nombre);
-      const cant = Math.max(1, Number(m.cantidad) || 1);
-      const detalle = esc(detallePosologia(m) || "—");
-      return `<tr>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;width:28px;color:#64748b;font-size:11px">${idx + 1}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-weight:600;vertical-align:top">${nom}${cant > 1 ? ` <span style="color:#64748b;font-weight:500">×${cant}</span>` : ""}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;vertical-align:top;font-size:12px;line-height:1.45">${detalle}</td>
-      </tr>`;
-    })
-    .join("");
+  const hojas = paginarMedicamentos(c.meds);
+  const total = hojas.length;
+  let numero = 0;
 
-  const firmaBlock =
-    c.firmaModo === "digital" && c.firmaDataUrl
-      ? `<div class="firma-box">
-          <img src="${esc(c.firmaDataUrl)}" alt="Firma" style="max-height:72px;max-width:220px;display:block;margin:0 auto 6px"/>
-          <div style="border-top:1px solid #0f172a;padding-top:8px">Firma del médico<br/><strong>${esc(c.nombreMed)}</strong>${c.ced ? `<br/>Céd. ${esc(c.ced)}` : ""}</div>
-        </div>`
-      : `<div class="firma-box">
-          <div style="height:56px"></div>
-          <div style="border-top:1px solid #0f172a;padding-top:8px">Firma autógrafa y sello del médico<br/><strong>${esc(c.nombreMed)}</strong>${c.ced ? `<br/>Céd. ${esc(c.ced)}` : "<br/>Céd. ________________"}</div>
-        </div>`;
+  const hojasHtml = hojas
+    .map((grupo, idx) => {
+      const n = idx + 1;
+      const esUltima = n === total;
+      const items = grupo.map((m) => medHtml(m, ++numero)).join("");
+
+      const cabecera = n === 1 ? encabezadoCompleto(c) : encabezadoCompacto(c, n, total);
+      const clinica =
+        n === 1
+          ? `${franjaPaciente(c)}
+    <div class="linea-dx"><strong>Alergias:</strong> ${esc(c.alergias || "ninguna referida")} &nbsp;·&nbsp; <strong>Dx:</strong> ${esc(c.dx || "—")}</div>`
+          : "";
+
+      const generales =
+        esUltima && (c.indicacionesGenerales || c.seguimiento)
+          ? `<div class="gen">
+        ${c.indicacionesGenerales ? `<b>Indicaciones generales</b>${esc(c.indicacionesGenerales)}` : ""}
+        ${c.seguimiento ? `<div${c.indicacionesGenerales ? ' style="margin-top:4px"' : ""}><strong>Próxima cita:</strong> ${esc(c.seguimiento)}</div>` : ""}
+      </div>`
+          : "";
+
+      const cierre = esUltima
+        ? `<div class="fin">Fin de la prescripción · ${c.meds.length} ${c.meds.length === 1 ? "medicamento" : "medicamentos"}</div>
+      <div class="vacio"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" stroke="#000" stroke-width="1" vector-effect="non-scaling-stroke"/></svg></div>`
+        : `<div class="relleno"></div>`;
+
+      return `<section class="hoja">
+    ${cabecera}
+    ${clinica}
+    <div class="rp">Rp.</div>
+    <ol class="meds">${items}</ol>
+    ${generales}
+    ${cierre}
+    ${n === 1 && esUltima ? `<p class="aviso">Receta ordinaria del consultorio FarmaCapital. Antibióticos: sello de farmacia al surtir. Presentar en mostrador FarmaCapital para surtir.</p>` : ""}
+    ${pieHoja(c, n, total)}
+  </section>`;
+    })
+    .join("\n");
 
   return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8"/>
   <title>Receta médica — ${esc(c.folio)}</title>
-  <style>
-    @page { size: letter; margin: 14mm; }
-    * { margin:0; padding:0; box-sizing:border-box; }
-    body { font-family: Georgia, "Times New Roman", serif; font-size: 13px; color: #0f172a; padding: 28px; max-width: 720px; margin: 0 auto; background:#fff; }
-    .header { display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2.5px solid #0D1B2A; padding-bottom: 14px; margin-bottom: 18px; gap:16px; }
-    .brand-name { font-family: Arial, Helvetica, sans-serif; font-size: 18px; font-weight: 800; color:#0D1B2A; letter-spacing:0.02em; margin-top:6px; }
-    .brand-sub { font-family: Arial, Helvetica, sans-serif; font-size:11px; color:#475569; margin-top:2px; }
-    .logo img { height: 40px; width: 40px; display:block; object-fit:contain; }
-    .clinic { text-align:right; font-size:11px; color:#475569; font-family: Arial, Helvetica, sans-serif; line-height:1.45; }
-    .medico { background:#f0f4f9; border-radius:8px; padding:12px 16px; margin-bottom:16px; font-family: Arial, Helvetica, sans-serif; }
-    .medico h3 { color:#0D1B2A; font-size:11px; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.06em; }
-    .paciente { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; padding:12px 16px; border:1px solid #e2e8f0; border-radius:8px; font-family: Arial, Helvetica, sans-serif; }
-    .field label { font-size:10px; color:#94a3b8; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; }
-    .field p { font-size:13px; color:#0f172a; font-weight:600; margin-top:2px; }
-    h4 { font-family: Arial, Helvetica, sans-serif; color:#0D1B2A; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; }
-    table { width:100%; border-collapse:collapse; margin-bottom:16px; font-family: Arial, Helvetica, sans-serif; }
-    thead tr { background:#f8fafc; }
-    th { padding:8px 12px; text-align:left; font-size:11px; color:#475569; font-weight:700; border-bottom:1px solid #e2e8f0; }
-    .dx { background:#f8fafc; border-radius:8px; padding:12px 16px; margin-bottom:16px; font-family: Arial, Helvetica, sans-serif; }
-    .notas { border:1px solid #e2e8f0; border-radius:8px; padding:12px 16px; margin-bottom:16px; font-family: Arial, Helvetica, sans-serif; }
-    .aviso { font-family: Arial, Helvetica, sans-serif; font-size:10px; color:#64748b; margin:12px 0 0; line-height:1.45; }
-    .firma { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:36px; font-family: Arial, Helvetica, sans-serif; }
-    .firma-box { text-align:center; font-size:11px; color:#475569; }
-    .footer { text-align:center; font-size:10px; color:#94a3b8; border-top:1px solid #e2e8f0; padding-top:12px; margin-top:20px; font-family: Arial, Helvetica, sans-serif; line-height:1.5; }
-    @media print { body { padding:12px; } .no-print { display:none !important; } }
-  </style>
+  <style>${CSS_RECETA}</style>
 </head>
 <body>
-  <div class="header">
-    <div>
-      <div class="logo"><img src="${LOGO_SRC}" alt="FarmaCapital"/></div>
-      <div class="brand-name">FarmaCapital</div>
-      <div class="brand-sub">Consultorio médico</div>
-    </div>
-    <div class="clinic">
-      <div>${esc(c.domicilio)}</div>
-      ${c.tel ? `<div>Tel. ${esc(c.tel)}</div>` : ""}
-      <div style="margin-top:6px"><strong>Fecha:</strong> ${esc(fechaLarga(c.cita.fecha || undefined))}</div>
-      <div><strong>Folio:</strong> ${esc(c.folio)}</div>
-    </div>
-  </div>
-
-  <div class="medico">
-    <h3>Médico que prescribe</h3>
-    <div style="font-weight:700;font-size:15px">${esc(c.nombreMed)}</div>
-    <div style="color:#475569;font-size:12px;margin-top:4px">
-      ${esc(c.esp)}
-      ${c.ced ? ` · Cédula profesional: <strong>${esc(c.ced)}</strong>` : " · Cédula profesional: <strong style='color:#b91c1c'>NO CAPTURADA</strong>"}
-    </div>
-    ${c.institucion ? `<div style="color:#475569;font-size:11px;margin-top:4px">Institución que expidió el título: ${esc(c.institucion)}</div>` : ""}
-    <div style="color:#475569;font-size:11px;margin-top:4px">Domicilio del consultorio: ${esc(c.domicilio)}</div>
-  </div>
-
-  <div class="paciente">
-    <div class="field"><label>Paciente</label><p>${esc(c.cita.nombre || "—")}</p></div>
-    <div class="field"><label>Teléfono</label><p>${esc(c.cita.telefono || "—")}</p></div>
-    <div class="field"><label>Edad</label><p>${esc(c.edad || "—")}</p></div>
-    <div class="field"><label>Sexo</label><p>${esc(c.sexo || "—")}</p></div>
-    <div class="field"><label>Fecha consulta</label><p>${esc(c.cita.fecha || "—")}</p></div>
-    <div class="field"><label>Hora</label><p>${esc(horaVista(c.cita.hora))}</p></div>
-    <div class="field" style="grid-column:1/-1"><label>Motivo de consulta</label><p>${esc(c.cita.motivo || "Consulta general")}</p></div>
-  </div>
-
-  ${c.alergias ? `<div class="notas" style="border-color:#fecaca;background:#fef2f2"><h4 style="color:#b91c1c">Alergias declaradas</h4><p style="line-height:1.6;margin-top:8px">${esc(c.alergias)}</p></div>` : ""}
-
-  <div class="dx">
-    <h4>Diagnóstico</h4>
-    <p style="line-height:1.6">${esc(c.dx || "—")}</p>
-  </div>
-
-  ${medsHTML ? `
-  <h4>Prescripción (Rp.)</h4>
-  <table>
-    <thead><tr><th>#</th><th>Medicamento (genérico / presentación)</th><th>Dosis · vía · frecuencia · duración</th></tr></thead>
-    <tbody>${medsHTML}</tbody>
-  </table>` : ""}
-
-  ${c.notas ? `
-  <div class="notas">
-    <h4>Indicaciones adicionales</h4>
-    <p style="line-height:1.6;margin-top:8px">${esc(c.notas)}</p>
-  </div>` : ""}
-
-  ${c.seguimiento ? `
-  <div class="notas">
-    <h4>Seguimiento sugerido</h4>
-    <p style="line-height:1.6;margin-top:8px">${esc(c.seguimiento)}</p>
-  </div>` : ""}
-
-  <p class="aviso">
-    Receta ordinaria del consultorio médico FarmaCapital. Los antibióticos requieren sello de farmacia al surtir.
-    Estupefacientes y psicotrópicos de control especial requieren recetario oficial COFEPRIS (no usar esta plantilla).
-  </p>
-
-  <div class="firma">
-    ${firmaBlock}
-    <div class="firma-box">
-      <div style="height:56px"></div>
-      <div style="border-top:1px solid #0f172a;padding-top:8px">Sello del consultorio<br/><strong>FarmaCapital · Consultorio médico</strong></div>
-    </div>
-  </div>
-
-  <div class="footer">
-    Presentar en mostrador FarmaCapital (planta baja) para surtir.<br/>
-    ${esc(c.domicilio)}${c.tel ? ` · ${esc(c.tel)}` : ""} · ${esc(c.web)}
-  </div>
+${hojasHtml}
 </body>
 </html>`;
-}
-
-/** PDF carta (letter, 215.9 × 279.4 mm). */
-export function buildRecetaPdf(opts = {}) {
-  const c = recetaCampos(opts);
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "letter" });
-  const W = 215.9;
-  const M = 16;
-  const AZUL = [13, 27, 42];
-  const GRIS = [71, 85, 105];
-  const NEGRO = [15, 23, 42];
-  let y = 16;
-
-  doc.setFillColor(...AZUL);
-  doc.roundedRect(M, y, 42, 12, 2, 2, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text("FarmaCapital", M + 21, y + 7.5, { align: "center" });
-
-  doc.setTextColor(...NEGRO);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text("RECETA MÉDICA", W - M, y + 5, { align: "right" });
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...GRIS);
-  doc.text(`Folio ${c.folio}`, W - M, y + 11, { align: "right" });
-  doc.text(fechaLarga(c.cita.fecha || undefined), W - M, y + 15, { align: "right" });
-
-  y += 20;
-  doc.setDrawColor(...AZUL);
-  doc.setLineWidth(0.6);
-  doc.line(M, y, W - M, y);
-  y += 6;
-
-  doc.setFontSize(8);
-  doc.setTextColor(...GRIS);
-  const dirLines = doc.splitTextToSize(`${c.domicilio}${c.tel ? ` · Tel. ${c.tel}` : ""}`, W - M * 2);
-  doc.text(dirLines, M, y);
-  y += dirLines.length * 4 + 4;
-
-  doc.setFillColor(240, 244, 249);
-  doc.roundedRect(M, y, W - M * 2, 22, 2, 2, "F");
-  doc.setTextColor(...AZUL);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("MÉDICO QUE PRESCRIBE", M + 4, y + 5);
-  doc.setTextColor(...NEGRO);
-  doc.setFontSize(11);
-  doc.text(c.nombreMed, M + 4, y + 11);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(...GRIS);
-  doc.text(
-    `${c.esp} · Cédula profesional: ${c.ced || "NO CAPTURADA"}${c.institucion ? ` · ${c.institucion}` : ""}`,
-    M + 4,
-    y + 17
-  );
-  y += 28;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(...AZUL);
-  doc.text("PACIENTE", M, y);
-  y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(...NEGRO);
-  doc.text(String(c.cita.nombre || "—"), M, y);
-  doc.setFontSize(8);
-  doc.setTextColor(...GRIS);
-  doc.text(
-    `Tel. ${c.cita.telefono || "—"} · Edad ${c.edad || "—"} · Sexo ${c.sexo || "—"} · ${c.cita.fecha || ""} ${horaVista(c.cita.hora)}`,
-    M,
-    y + 5
-  );
-  y += 12;
-
-  if (c.alergias) {
-    doc.setTextColor(185, 28, 28);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.text("ALERGIAS DECLARADAS", M, y);
-    doc.setFont("helvetica", "normal");
-    const al = doc.splitTextToSize(c.alergias, W - M * 2);
-    doc.text(al, M, y + 4);
-    y += 4 + al.length * 4 + 3;
-  }
-
-  doc.setTextColor(...AZUL);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("DIAGNÓSTICO", M, y);
-  y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.setTextColor(...NEGRO);
-  doc.setFontSize(10);
-  const dxLines = doc.splitTextToSize(c.dx || "—", W - M * 2);
-  doc.text(dxLines, M, y);
-  y += dxLines.length * 5 + 6;
-
-  doc.setTextColor(...AZUL);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.text("PRESCRIPCIÓN (Rp.)", M, y);
-  y += 6;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  c.meds.forEach((m, idx) => {
-    if (y > 240) {
-      doc.addPage();
-      y = 18;
-    }
-    const nom = String(m.medicamento || m.nombre);
-    const cant = Math.max(1, Number(m.cantidad) || 1);
-    doc.setTextColor(...NEGRO);
-    doc.setFont("helvetica", "bold");
-    doc.text(`${idx + 1}. ${nom}${cant > 1 ? `  ×${cant}` : ""}`, M, y);
-    y += 4;
-    const det = detallePosologia(m) || "—";
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...GRIS);
-    const detLines = doc.splitTextToSize(det, W - M * 2 - 4);
-    doc.text(detLines, M + 4, y);
-    y += detLines.length * 4 + 3;
-  });
-
-  if (c.notas) {
-    y += 2;
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...AZUL);
-    doc.setFontSize(8);
-    doc.text("INDICACIONES ADICIONALES", M, y);
-    y += 5;
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...NEGRO);
-    doc.setFontSize(9);
-    const nLines = doc.splitTextToSize(c.notas, W - M * 2);
-    doc.text(nLines, M, y);
-    y += nLines.length * 4 + 4;
-  }
-
-  if (c.seguimiento) {
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...AZUL);
-    doc.setFontSize(8);
-    doc.text("SEGUIMIENTO SUGERIDO", M, y);
-    y += 5;
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...NEGRO);
-    doc.setFontSize(9);
-    doc.text(c.seguimiento, M, y);
-    y += 8;
-  }
-
-  y = Math.max(y + 10, 230);
-  doc.setDrawColor(...NEGRO);
-  doc.setLineWidth(0.3);
-  doc.line(M + 8, y, M + 78, y);
-  doc.line(W - M - 78, y, W - M - 8, y);
-  doc.setFontSize(8);
-  doc.setTextColor(...GRIS);
-  doc.text(c.firmaModo === "digital" ? "Firma del médico" : "Firma autógrafa y sello", M + 43, y + 5, { align: "center" });
-  doc.text(c.nombreMed, M + 43, y + 9, { align: "center" });
-  if (c.ced) doc.text(`Céd. ${c.ced}`, M + 43, y + 13, { align: "center" });
-  doc.text("Sello del consultorio", W - M - 43, y + 5, { align: "center" });
-  doc.text("FarmaCapital · Consultorio médico", W - M - 43, y + 9, { align: "center" });
-
-  y += 20;
-  doc.setFontSize(7);
-  doc.setTextColor(148, 163, 184);
-  const foot = doc.splitTextToSize(
-    "Receta ordinaria. Antibióticos: sello de farmacia al surtir. Controlados grupo I: recetario oficial COFEPRIS. Presentar en mostrador FarmaCapital (planta baja).",
-    W - M * 2
-  );
-  doc.text(foot, W / 2, y, { align: "center" });
-
-  return doc;
 }
 
 export function openRecetaPrint(html) {
@@ -514,20 +421,6 @@ export function imprimirRecetaDirecto(html) {
   return true;
 }
 
-/** Abre el PDF carta en una pestaña (imprimir / guardar). */
-export function openRecetaPdf(opts = {}) {
-  if (typeof window === "undefined") return false;
-  const doc = buildRecetaPdf(opts);
-  const blob = doc.output("blob");
-  const url = URL.createObjectURL(blob);
-  const win = window.open(url, "_blank");
-  if (!win) {
-    doc.save(`${opts.folio || "receta"}.pdf`);
-    return true;
-  }
-  return true;
-}
-
 export function recetaOptsDesdeFila(receta, extra = {}) {
   if (!receta) return extra;
   return {
@@ -550,10 +443,11 @@ export function recetaOptsDesdeFila(receta, extra = {}) {
     diagnostico: receta.diagnostico,
     notas: receta.notas,
     alergias: receta.alergias_snapshot,
-    pacienteExtra: { edad: receta.paciente_edad, sexo: receta.paciente_sexo },
+    pacienteExtra: { edad: receta.paciente_edad, sexo: receta.paciente_sexo, peso: extra.peso || "" },
     firmaModo: receta.firma_modo,
     firmaDataUrl: receta.firma_data_url,
     seguimiento: extra.seguimiento || "",
+    indicacionesGenerales: receta.indicaciones_generales || "",
     ...extra,
   };
 }
