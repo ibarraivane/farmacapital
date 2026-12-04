@@ -1,4 +1,13 @@
-import { folioFromCita, esFolioReceta, validarRecetaMx, stockBadgeLabel, buildRecetaHtml, detallePosologia } from "./recetaPrint";
+import {
+  folioFromCita,
+  esFolioReceta,
+  validarRecetaMx,
+  stockBadgeLabel,
+  buildRecetaHtml,
+  detallePosologia,
+  paginarMedicamentos,
+  recetaOptsDesdeFila,
+} from "./recetaPrint";
 
 describe("recetaPrint", () => {
   test("folio local de respaldo", () => {
@@ -44,7 +53,7 @@ describe("recetaPrint", () => {
     expect(html).toContain("FC-RX-2026-000001");
     expect(html).toContain("1234567");
     expect(html).toContain("Consultorio médico");
-    expect(html).toContain("Amoxicilina 500");
+    expect(html).toContain("AMOXICILINA 500");
     expect(html).not.toContain("Punto de Venta");
   });
 
@@ -57,8 +66,115 @@ describe("recetaPrint", () => {
       firmaModo: "digital",
       firmaDataUrl: "data:image/png;base64,AAAA",
     };
-    expect(buildRecetaHtml(base)).toContain("Firma autógrafa y sello del médico");
+    expect(buildRecetaHtml(base)).toContain("Firma autógrafa");
     expect(buildRecetaHtml(base)).not.toContain("data:image/png;base64,AAAA");
     expect(buildRecetaHtml({ ...base, copiaExpediente: true })).toContain("data:image/png;base64,AAAA");
+  });
+
+  describe("Receta A", () => {
+    const med = (i, extra = {}) => ({
+      producto_id: i,
+      medicamento: `Producto ${i}`,
+      principio_activo: `Principio ${i}`,
+      concentracion: "500 mg",
+      forma_farmaceutica: "Tabletas",
+      marca: `Marca ${i}`,
+      contenido: "Caja con 8 tabletas",
+      cantidad: 2,
+      dosis: "1 tableta",
+      frecuencia: "c/8 h",
+      duracion: "7 días",
+      ...extra,
+    });
+    const base = (n, extra = {}) => ({
+      folio: "FC-RX-2026-000001",
+      cita: { nombre: "Ana Pérez", telefono: "525512345678", fecha: "2026-12-04" },
+      medico: { nombre: "Dra. Lucio", cedula: "1234567", especialidad: "Medicina general", institucion: "UNAM" },
+      diagnostico: "Faringitis",
+      alergias: "Penicilina",
+      pacienteExtra: { edad: "34", sexo: "F", peso: "62" },
+      medicamentos: Array.from({ length: n }, (_, i) => med(i + 1)),
+      ...extra,
+    });
+
+    test("paginación: 6 por hoja, nunca cero hojas", () => {
+      expect(paginarMedicamentos([]).length).toBe(1);
+      expect(paginarMedicamentos(Array(6).fill(0)).map((h) => h.length)).toEqual([6]);
+      expect(paginarMedicamentos(Array(7).fill(0)).map((h) => h.length)).toEqual([6, 1]);
+      expect(paginarMedicamentos(Array(8).fill(0)).map((h) => h.length)).toEqual([6, 2]);
+    });
+
+    test("estructura: genérico en mayúsculas, marca, contenido, surtir y frase", () => {
+      const html = buildRecetaHtml(base(1));
+      expect(html).toContain("PRINCIPIO 1");
+      expect(html).toContain("500 mg · Tabletas");
+      expect(html).toContain("Marca 1 · Caja con 8 tabletas · Surtir: 2 cajas");
+      expect(html).toContain("Tomar 1 tableta cada 8 horas durante 7 días.");
+      expect(html).toContain("FarmaCapital · Consultorio médico");
+      expect(html).toContain("Título: UNAM");
+      expect(html).toContain("<strong>Alergias:</strong> Penicilina");
+      expect(html).toContain("62 kg");
+      expect(html).toContain("Hoja 1 de 1");
+      expect(html).toContain("Fin de la prescripción · 1 medicamento");
+      expect(html).toContain("<svg");
+    });
+
+    test("renglón escrito a mano dice «No disponible en FarmaCapital»", () => {
+      const html = buildRecetaHtml(base(0, { medicamentos: [{ medicamento: "Algo externo", dosis: "1", frecuencia: "c/12 h" }] }));
+      expect(html).toContain("No disponible en FarmaCapital");
+      expect(html).toContain("ALGO EXTERNO");
+    });
+
+    test("8 medicamentos → 2 hojas, mismo folio, firma en cada una, numeración continua y Fin en la última", () => {
+      const html = buildRecetaHtml(base(8));
+      expect((html.match(/<section class="hoja">/g) || []).length).toBe(2);
+      expect(html).toContain("Hoja 1 de 2");
+      expect(html).toContain("Hoja 2 de 2");
+      expect((html.match(/Firma autógrafa/g) || []).length).toBe(2);
+      expect((html.match(/FC-RX-2026-000001/g) || []).length).toBeGreaterThanOrEqual(6);
+      expect(html).toContain("<div class=\"med-num\">7.</div>");
+      expect(html).toContain("<div class=\"med-num\">8.</div>");
+      expect((html.match(/Fin de la prescripción · 8 medicamentos/g) || []).length).toBe(1);
+      expect(html.indexOf("Fin de la prescripción")).toBeGreaterThan(html.indexOf("Hoja 2 de 2"));
+      expect((html.match(/<line /g) || []).length).toBe(1);
+    });
+
+    test("hoja 2 lleva encabezado compacto (sin domicilio completo)", () => {
+      const html = buildRecetaHtml(base(7));
+      const hoja2 = html.split('<section class="hoja">')[2];
+      expect(hoja2).toContain("enc-c");
+      expect(hoja2).toContain("Ana Pérez");
+      expect(hoja2).not.toContain("Radiodifusora");
+    });
+
+    test("indicaciones generales y próxima cita solo en la última hoja", () => {
+      const html = buildRecetaHtml(base(7, { indicacionesGenerales: "Reposo e hidratación", seguimiento: "en 7 días" }));
+      expect((html.match(/Reposo e hidratación/g) || []).length).toBe(1);
+      expect(html.indexOf("Reposo e hidratación")).toBeGreaterThan(html.indexOf("Hoja 2 de 2"));
+      expect(html).toContain("Próxima cita:");
+    });
+
+    test("solo negro: sin colores ni grises más claros que #767676", () => {
+      const html = buildRecetaHtml(base(8, { indicacionesGenerales: "x" }));
+      const colores = [...html.matchAll(/#[0-9a-fA-F]{3,6}\b/g)].map((m) => m[0].toLowerCase());
+      const permitido = (h) => {
+        const hex = h.length === 4 ? "#" + [...h.slice(1)].map((x) => x + x).join("") : h;
+        const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+        return r === g && g === b && r <= 0x76 || hex === "#ffffff";
+      };
+      expect(colores.filter((h) => !permitido(h))).toEqual([]);
+      expect(html).not.toMatch(/background(-color)?\s*:\s*#(?!fff)/i);
+      expect(html).not.toMatch(/border[^;]*0\.\d+px/);
+    });
+
+    test("el teléfono del consultorio sale con formato", () => {
+      expect(buildRecetaHtml(base(1))).toContain("Tel. 55 6253 0631");
+    });
+
+    test("recetaOptsDesdeFila conserva indicaciones generales (reimpresión con el mismo folio)", () => {
+      const o = recetaOptsDesdeFila({ folio: "FC-RX-2026-000009", medicamentos: [], indicaciones_generales: "Reposo", cita_id: 1 });
+      expect(o.folio).toBe("FC-RX-2026-000009");
+      expect(o.indicacionesGenerales).toBe("Reposo");
+    });
   });
 });
