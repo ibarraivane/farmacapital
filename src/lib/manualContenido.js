@@ -190,7 +190,7 @@ export const TEMAS = [
     pasos: [
       "Abre Sinónimos de búsqueda en Inventario (solo admin/gerente).",
       "Revisa «Búsquedas sin resultado»: es lo que se tecleó y no apareció nada.",
-      "Agrega el término (una palabra) y a qué apunta. Sinónimo: busca las dos cosas. Abreviatura o errata: cambia la palabra.",
+      "Agrega el término (una palabra o una frase corta, como agua oxigenada) y a qué apunta. Sinónimo: busca las dos cosas. Abreviatura o errata: cambia la palabra.",
       "Desactiva con la casilla o quita la fila si estorba. Se aplica al POS, Cotizaciones, Devoluciones y Lo que buscan.",
     ],
     dudas: [

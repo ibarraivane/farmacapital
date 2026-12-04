@@ -1,4 +1,4 @@
-import { normalizarConsulta, setAliasBusqueda, sinonimosDeBusqueda } from "./normalizar";
+import { normalizarConsulta, setAliasBusqueda, sinonimosDeBusqueda, tokensDeConsulta } from "./normalizar";
 import { buscarProductos } from "./buscar";
 import { cargarAliasBusqueda } from "./alias";
 
@@ -41,13 +41,53 @@ describe("alias de búsqueda (busqueda_alias)", () => {
     expect(buscarProductos(catalogo, "tiritas")).toHaveLength(0);
   });
 
-  test("ignora términos de varias palabras y filas inválidas", () => {
+  test("ignora filas inválidas", () => {
     setAliasBusqueda([
-      { termino: "dos palabras", apunta_a: "aposito", tipo: "sinonimo", activo: true },
       { termino: "", apunta_a: "x", tipo: "errata" },
+      { termino: "igual", apunta_a: "igual", tipo: "errata" },
       null,
     ]);
-    expect(sinonimosDeBusqueda("dos")).toEqual([]);
+    expect(sinonimosDeBusqueda("igual")).toEqual([]);
+    expect(normalizarConsulta("igual")).toBe("igual");
+  });
+});
+
+describe("alias de varias palabras (3.6)", () => {
+  const productos = [
+    P(10, { nombre: "Agua Oxigenada", marca: "Genérico", sku: "FC-00000010", codigo_barras: "7501000000103" }),
+    P(11, { nombre: "Peróxido de Hidrógeno 3 %", marca: "Genérico", sku: "FC-00000011", codigo_barras: "7501000000110" }),
+    P(12, { nombre: "Postday", marca: "Genérico", principio_activo: "Levonorgestrel", sku: "FC-00000012", codigo_barras: "7501000000127" }),
+    P(13, { nombre: "Pastilla Masticable de Vitamina C", marca: "Genérico", sku: "FC-00000013", codigo_barras: "7501000000134" }),
+  ];
+
+  test("sinónimo de frase: la frase tal cual O sus equivalentes", () => {
+    setAliasBusqueda([{ termino: "Agua oxigenada", apunta_a: "peroxido de hidrogeno", tipo: "sinonimo", activo: true }]);
+    expect(tokensDeConsulta("agua oxigenada")).toEqual(["agua oxigenada"]);
+    expect(buscarProductos(productos, "agua oxigenada").map((p) => p.id).sort()).toEqual([10, 11]);
+  });
+
+  test("sinónimo de frase con otra palabra alrededor", () => {
+    setAliasBusqueda([{ termino: "pastilla del dia siguiente", apunta_a: "levonorgestrel", tipo: "sinonimo", activo: true }]);
+    expect(tokensDeConsulta("pastilla del dia siguiente")).toEqual(["pastilla del dia siguiente"]);
+    expect(buscarProductos(productos, "pastilla del día siguiente").map((p) => p.id)).toEqual([12]);
+  });
+
+  test("errata de frase: se sustituye entera antes de partir en palabras", () => {
+    setAliasBusqueda([{ termino: "pastilla de emergencia", apunta_a: "levonorgestrel", tipo: "errata", activo: true }]);
+    expect(normalizarConsulta("Pastilla de emergencia")).toBe("levonorgestrel");
+    expect(normalizarConsulta("comprar pastilla de emergencia hoy")).toBe("comprar levonorgestrel hoy");
+    expect(buscarProductos(productos, "pastilla de emergencia").map((p) => p.id)).toEqual([12]);
+  });
+
+  test("gana la frase más larga y una frase inactiva no se usa", () => {
+    setAliasBusqueda([
+      { termino: "agua oxigenada", apunta_a: "peroxido de hidrogeno", tipo: "sinonimo", activo: true },
+      { termino: "agua oxigenada grande", apunta_a: "peroxido de hidrogeno", tipo: "sinonimo", activo: true },
+    ]);
+    expect(tokensDeConsulta("agua oxigenada grande")).toEqual(["agua oxigenada grande"]);
+    setAliasBusqueda([{ termino: "agua oxigenada", apunta_a: "peroxido de hidrogeno", tipo: "sinonimo", activo: false }]);
+    expect(tokensDeConsulta("agua oxigenada")).toEqual(["agua", "oxigenada"]);
+    expect(buscarProductos(productos, "agua oxigenada").map((p) => p.id)).toEqual([10]);
   });
 });
 

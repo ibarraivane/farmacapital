@@ -156,7 +156,7 @@ export default function SinonimosBusquedaModule() {
         <Inp
           value={nuevo.termino}
           onChange={(e) => setNuevo((n) => ({ ...n, termino: e.target.value }))}
-          placeholder="Término (una palabra): curita"
+          placeholder="Término o frase: curita, agua oxigenada"
         />
         <Inp
           value={nuevo.apunta_a}
