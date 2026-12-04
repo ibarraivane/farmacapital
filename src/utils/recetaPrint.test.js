@@ -47,4 +47,18 @@ describe("recetaPrint", () => {
     expect(html).toContain("Amoxicilina 500");
     expect(html).not.toContain("Punto de Venta");
   });
+
+  test("en papel la firma es siempre autógrafa; la digital solo en la copia del expediente", () => {
+    const base = {
+      folio: "FC-RX-2026-000002",
+      cita: { nombre: "Ana", telefono: "1", fecha: "2026-09-01" },
+      medico: { nombre: "Dra. Lucio", cedula: "1234567" },
+      medicamentos: [{ medicamento: "X", dosis: "1" }],
+      firmaModo: "digital",
+      firmaDataUrl: "data:image/png;base64,AAAA",
+    };
+    expect(buildRecetaHtml(base)).toContain("Firma autógrafa y sello del médico");
+    expect(buildRecetaHtml(base)).not.toContain("data:image/png;base64,AAAA");
+    expect(buildRecetaHtml({ ...base, copiaExpediente: true })).toContain("data:image/png;base64,AAAA");
+  });
 });

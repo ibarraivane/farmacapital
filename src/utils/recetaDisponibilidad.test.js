@@ -10,10 +10,10 @@ describe("recetaDisponibilidad", () => {
     expect(disponibilidadDeStock(0).hay).toBe(false);
   });
 
-  test("línea libre = no está en catálogo", () => {
+  test("línea libre = no disponible en farmacia", () => {
     const d = disponibilidadLineaReceta({ medicamento: "Algo de fuera", producto_id: null });
     expect(d.vendemos).toBe(false);
-    expect(d.label).toMatch(/catálogo/i);
+    expect(d.label).toMatch(/no disponible en farmacia/i);
   });
 
   test("línea de catálogo usa stock vivo o snapshot", () => {

@@ -56,7 +56,6 @@ import GaleriaProducto from "../../../components/GaleriaProducto";
 import { useProductoImagenes, productoTieneFotoInventario, fotoGuardadaMandaEnTienda } from "../../../hooks/useProductoImagenes";
 import {
   CONSULTA_PRECIO_DEFAULT,
-  CONSULTA_PARTE_DOCTOR,
   citaPagoPendiente,
   citaEstaPagada,
   labelCanal,
@@ -74,7 +73,7 @@ import {
 import { desgloseCambioMN, sugerenciasPagoCliente } from "../../../utils/cambioCaja";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
 import { marcarMedicamentosRecetaFarmaCapitalSurtidos } from "../../../utils/recetaCitaSync";
-import { openRecetaPdf, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
+import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
 import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador";
 import OnboardingTour from "../../../components/OnboardingTour";
@@ -997,6 +996,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [modalDev, setModalDev] = useState(false);
   const [devQuery, setDevQuery] = useState("");
   const [ticket,setTicket]   = useState(null);
+  /** Procedimientos del consultorio por cobrar del paciente identificado (cita_cargos pendientes). */
+  const [cargosConsultorio, setCargosConsultorio] = useState([]);
   const ticketRef = useRef(null);
   const [rxM,setRxM]         = useState(null);
   const [rx,setRx]           = useState({receta:"",medico:"",cedula:"",paciente:"",indicaciones:""});
@@ -1005,7 +1006,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const surtirLockRef = useRef(false);
   /** Todas las citas en ventana (para resumen de estado de pago). */
   const [citasVentana, setCitasVentana] = useState([]);
-  /** Citas con consulta o consumibles pendientes de cobro en caja (agendadas en línea o en Agenda de consultas). */
+  /** Citas con la consulta pendiente de cobro en caja (agendadas en línea o en Agenda de consultas). */
   const [consxCobrar,setConsCobrar] = useState([]);
   /** Recetas del consultorio en cola para imprimir / surtir (planta baja). */
   const [recetasPorSurtir, setRecetasPorSurtir] = useState([]);
@@ -1169,9 +1170,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       citas.filter((c) => {
         const est = String(c.estado || "").toLowerCase();
         if (est === "cancelada" || est === "no_asistio") return false;
-        const pendientePago = citaPagoPendiente(c);
-        const consumiblesPend = (c.consumibles_consulta || []).some((x) => !x.cobrado);
-        return pendientePago || consumiblesPend;
+        return citaPagoPendiente(c);
       })
     );
     }
@@ -1671,13 +1670,54 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     mixto:          "Mixto",
   }[method] || "Otro");
 
+  useEffect(() => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!cli?.id || !tok) {
+      setCargosConsultorio([]);
+      return undefined;
+    }
+    let vivo = true;
+    supabase
+      .rpc("empleado_listar_cargos_pendientes_cliente", { p_session_token: tok, p_cliente_id: cli.id })
+      .then(({ data, error }) => {
+        if (vivo) setCargosConsultorio(!error && Array.isArray(data) ? data : []);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [cli?.id, ticket]);
+
+  useEffect(() => {
+    setCart((p) => (p.some((c) => c.esCargo) ? p.filter((c) => !c.esCargo) : p));
+  }, [cli?.id]);
+
+  const agregarCargoConsultorio = (g) => {
+    setCart((p) =>
+      p.some((c) => c.cargo_id === g.id)
+        ? p
+        : [
+            ...p,
+            {
+              id: `cargo_${g.id}`,
+              cargo_id: g.id,
+              esCargo: true,
+              producto_id: null,
+              nombre: g.nombre,
+              precio: Number(g.precio) || 0,
+              qty: 1,
+              rxI: null,
+              esUnidad: false,
+              esBlister: false,
+            },
+          ]
+    );
+  };
+
   const totalCobroConsulta = (cita) => {
     const precioBase = parseFloat(config?.precio_consulta) || CONSULTA_PRECIO_DEFAULT;
     const yaPagoConsulta =
       cita.pago_estado === "pagada" || cita.estado === "pagada" || !!cita.pedido_consulta_id;
-    const consumibles = (cita.consumibles_consulta || []).filter((c) => !c.cobrado);
-    const totalCons = consumibles.reduce((a, c) => a + c.precio * c.cantidad, 0);
-    return (yaPagoConsulta ? 0 : precioBase) + totalCons;
+    return yaPagoConsulta ? 0 : precioBase;
   };
 
   const add = (item, modo=false) => {
@@ -1833,7 +1873,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     if (!rxRow?.id) return;
     setImprimiendoRecetaId(rxRow.id);
     try {
-      openRecetaPdf(recetaOptsDesdeFila(rxRow));
+      imprimirRecetaDirecto(buildRecetaHtml(recetaOptsDesdeFila(rxRow)));
       const tokRx = sessionStorage.getItem("farmacapital_session_token");
       if (tokRx) {
         const { error: mErr } = await supabase.rpc("empleado_marcar_receta_impresa", {
@@ -2376,12 +2416,14 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         return;
       }
 
-      const cartItemsMapped = cart.map(c=>({
+      const cartItemsMapped = cart.map(c=> c.esCargo
+        ? { cargo_id: c.cargo_id, cantidad: 1, precio_unitario: Number(c.precio) || 0 }
+        : {
         producto_id: c.producto_id ?? c.id,
         cantidad: c.qty,
         precio_unitario: modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, 1) : cobroLinea(c.precio, 1),
         modo_venta: modoVentaDeLinea(c),
-      }));
+      });
 
       const usaMixtoOCredito = creditoNum > 0 || metodoPagoFinal === "mixto";
       const rpcName = usaMixtoOCredito ? "empleado_cobrar_venta_pos" : "create_sale_transaction_secure";
@@ -2458,7 +2500,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             telefonoCliente: cli?.telefono,
             clienteId: cli?.id ?? null,
             pedidoId,
-            items: cart.map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
+            items: cart.filter((c) => !c.esCargo).map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
           });
         } catch (e) {
           console.warn("[POS] sync receta-cita:", e);
@@ -2596,6 +2638,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
 
   const abrirModalCompraPersonal = async () => {
     if (!cart.length) return;
+    if (cart.some((c) => c.esCargo)) {
+      showToast("Compra de personal no aplica a procedimientos del consultorio. Quita el cargo del carrito.", "warning");
+      return;
+    }
     if (cart.some((c) => c.esUnidad || c.esBlister)) {
       showToast("Compra de personal por ahora solo aplica a cajas. Quita la pieza suelta o el blister del carrito.", "warning");
       return;
@@ -2812,20 +2858,15 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       const precioBase = parseFloat(config?.precio_consulta) || CONSULTA_PRECIO_DEFAULT;
       const yaPagoConsulta =
         cita.pago_estado === "pagada" || cita.estado === "pagada" || !!cita.pedido_consulta_id;
-      const parteDoctor = Number(((yaPagoConsulta ? 0 : precioBase) * CONSULTA_PARTE_DOCTOR).toFixed(2));
-      const parteFarmacia = Number(((yaPagoConsulta ? 0 : precioBase) - parteDoctor).toFixed(2));
       const { data: resp, error } = await supabase.rpc("cobrar_consulta", {
         p_session_token: tok,
         p_cita_id:       cita.id,
         p_metodo_pago:   metodoPago,
         p_precio_consulta: precioBase,
         p_ya_pago_consulta: yaPagoConsulta,
-        p_parte_doctor: parteDoctor,
-        p_parte_farmacia: parteFarmacia,
       });
       if (error) throw error;
       if (!resp?.success) throw new Error(resp?.error || "No se pudo cobrar");
-      const consumibles = (cita.consumibles_consulta || []).filter((c) => !c.cobrado);
       const baseCobrar = yaPagoConsulta ? 0 : precioBase;
       const totalFinal = Number(resp.total_final ?? resp.total ?? 0);
       const recEf =
@@ -2850,14 +2891,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       setTicket({
         id: pedidoId,
         folio: `VTA-${String(pedidoId).padStart(8, "0")}`,
-        items: [
-          ...itemsConsulta,
-          ...consumibles.map((c) => ({
-            nombre: c.productos?.nombre || c.nombre || "Consumible",
-            qty: c.cantidad,
-            precio: c.precio,
-          })),
-        ],
+        items: itemsConsulta,
         sub: totalFinal,
         total: totalFinal,
         pay: paymentLabel(metodoPagoRaw),
@@ -2959,6 +2993,29 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           <div style={{color:C.textMid,fontSize:10}}>⭐ {cli.puntos||0} puntos FarmaCapital</div>
           {saldoCredito>0&&<div style={{color:C.green,fontSize:11,fontWeight:700,marginTop:2}}>Crédito: {$(saldoCredito)}</div>}
         </div>}
+        {cli && cargosConsultorio.length > 0 && (
+          <div style={{background:C.amberDim,border:`1px solid ${C.amber}55`,borderRadius:8,padding:"8px 10px",marginBottom:10}}>
+            <div style={{color:C.amber,fontWeight:800,fontSize:12,marginBottom:6}}>
+              Por cobrar del consultorio: {cargosConsultorio.map((g) => `${g.nombre} ${$(g.precio)}`).join(" · ")}
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
+              {cargosConsultorio.map((g) => {
+                const enCarrito = cart.some((c) => c.cargo_id === g.id);
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    disabled={enCarrito}
+                    onClick={() => agregarCargoConsultorio(g)}
+                    style={{padding:"5px 10px",borderRadius:8,border:`1px solid ${C.amber}`,background:enCarrito?C.bg:"#ffffff",color:enCarrito?C.textDim:C.amber,fontSize:11,fontWeight:800,cursor:enCarrito?"default":"pointer"}}
+                  >
+                    {enCarrito ? "En el ticket" : `Agregar al ticket · ${g.nombre}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {!cart.length?<div style={{color:C.textMid,fontSize:13,textAlign:"center",padding:"24px 0"}}>Agrega productos</div>:
          cart.map(item=>(
           <div key={item.id} style={{marginBottom:12,paddingBottom:12,borderBottom:`1px solid ${C.border}`}}>
@@ -2971,6 +3028,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                       <div style={{color:C.amber,fontSize:11,fontWeight:700,marginTop:2}}>Precio especial por caducar</div>
                     ) : null;
                   }
+                  if (item.esCargo) return <div style={{color:C.amber,fontSize:11,fontWeight:700,marginTop:2}}>Procedimiento del consultorio · por cobrar</div>;
                   if (esServicio(item)) return null;
                   const prod = productos.find((x) => String(x.id) === String(item.producto_id ?? item.id)) || item;
                   if (esServicio(prod)) return null;
@@ -2991,6 +3049,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               <button onClick={()=>setCart(p=>p.filter(c=>c.id!==item.id))} style={{background:"none",border:"none",color:C.red,cursor:"pointer",fontSize:18,lineHeight:1,padding:"0 2px",flexShrink:0}}>×</button>
             </div>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+              {item.esCargo ? <div /> : (
               <div style={{display:"flex",alignItems:"center",gap:8}}>
                 <button onClick={()=>setCart(p=>p.map(c=>{
                   if(c.id!==item.id) return c;
@@ -3022,6 +3081,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               return {...c,qty,...precioCajaDesdeProducto(prod || c, qty, especialesRef.current)};
             }))} style={{width:28,height:28,borderRadius:6,border:`1px solid ${C.border}`,background:"none",color:C.text,cursor:"pointer",fontSize:16,fontWeight:700}}>+</button>
               </div>
+              )}
               <span style={{color:C.blue,fontWeight:800,fontSize:16}}>{$(modoVentaDeLinea(item) === "unidad" ? cobroUnidad(item.precio, item.qty) : cobroLinea(item.precio, item.qty))}</span>
             </div>
           </div>
@@ -4520,7 +4580,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           />
 
           <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:10}}>💳 Cobrar en caja</div>
-          <div style={{color:C.textMid,fontSize:12,marginBottom:14}}>Citas con consulta o consumibles pendientes de cobro. Al pagar, el estado cambia a <strong style={{color:C.green}}>Pagada</strong>. Si no vinieron o hay que anular, usa <em>No se presentó</em> o <em>Cancelar cita</em>.</div>
+          <div style={{color:C.textMid,fontSize:12,marginBottom:14}}>Citas con la consulta pendiente de cobro. Al pagar, el estado cambia a <strong style={{color:C.green}}>Pagada</strong>. Si no vinieron o hay que anular, usa <em>No se presentó</em> o <em>Cancelar cita</em>.</div>
 
           {!consxCobrar.length?<div style={{color:C.textMid,padding:24,textAlign:"center",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:20}}>✓ Nada pendiente de cobro en caja</div>:
            consxCobrar.map(cita=>{
@@ -4528,9 +4588,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             const precioBase = parseFloat(config?.precio_consulta) || CONSULTA_PRECIO_DEFAULT;
             const yaPagoConsulta =
               cita.pago_estado === "pagada" || cita.estado === "pagada" || !!cita.pedido_consulta_id;
-            const consumibles=(cita.consumibles_consulta||[]).filter(c=>!c.cobrado);
-            const totalCons=consumibles.reduce((a,c)=>a+c.precio*c.cantidad,0);
-            const totalCobro = (yaPagoConsulta ? 0 : precioBase) + totalCons;
+            const totalCobro = yaPagoConsulta ? 0 : precioBase;
             const telConsulta = consultaTelById[citaKey] ?? "";
             const cliConsulta = consultaCliById[citaKey] ?? null;
             const payConsulta = consultaPayById[citaKey] ?? "efectivo";
@@ -4562,22 +4620,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                   <div style={{textAlign: isNarrow ? "left" : "right",minWidth:0,flex:"1 1 140px"}}>
                     <div style={{color:C.green,fontWeight:900,fontSize:18}}>{$(totalCobro)}</div>
                     <div style={{color:C.textDim,fontSize:10}}>
-                      {yaPagoConsulta ? `Solo consumibles · ` : `Consulta ${$(precioBase)} + consumibles · `}
-                      {totalCons>0?$(totalCons):"$0.00"}
+                      {yaPagoConsulta ? "Consulta ya cobrada" : `Consulta ${$(precioBase)} · insumos incluidos`}
                     </div>
                   </div>
                 </div>
-                {consumibles.length>0&&(
-                  <div style={{background:C.bg,borderRadius:8,padding:"10px 14px",marginBottom:12}}>
-                    <div style={{color:C.textDim,fontSize:10,letterSpacing:1,marginBottom:6}}>CONSUMIBLES USADOS</div>
-                    {consumibles.map((c,i)=>(
-                      <div key={i} style={{display:"flex",justifyContent:"space-between",marginBottom:3}}>
-                        <span style={{color:C.text,fontSize:12}}>{c.productos?.nombre || c.nombre} ×{c.cantidad}</span>
-                        <span style={{color:C.amber,fontSize:12,fontWeight:700}}>{$(c.precio*c.cantidad)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
                 {String(cita.telefono || "").trim() ? (
                   <div
                     style={{

@@ -61,8 +61,8 @@ export function disponibilidadLineaReceta(row, catalogById) {
     return {
       tone: "mid",
       col: TONE_COL.mid,
-      label: "No está en catálogo",
-      short: "Libre",
+      label: "No disponible en farmacia",
+      short: "No disponible",
       vendemos: false,
       hay: false,
     };

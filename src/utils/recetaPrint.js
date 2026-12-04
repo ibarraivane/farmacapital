@@ -105,7 +105,8 @@ function recetaCampos(opts = {}) {
   const cita = opts.cita || {};
   const medico = opts.medico || {};
   const meds = lineasMed(opts.medicamentos);
-  const firmaModo = opts.firmaModo === "digital" ? "digital" : "fisica";
+  // Papel: firma autógrafa (RIS art. 29). La firma digital solo va en la copia del expediente.
+  const firmaModo = opts.copiaExpediente === true && opts.firmaModo === "digital" ? "digital" : "fisica";
   const folio = opts.folio || folioFromCita(cita.id);
   return {
     cita,
@@ -478,6 +479,38 @@ export function openRecetaPrint(html) {
       console.error("[recetaPrint]", e);
     }
   }, 450);
+  return true;
+}
+
+/**
+ * Impresión directa del navegador (hoja carta, `@page { size: letter }`), sin pestaña ni PDF.
+ * Usa un iframe oculto para no depender de ventanas emergentes.
+ */
+export function imprimirRecetaDirecto(html) {
+  if (typeof window === "undefined" || typeof document === "undefined") return false;
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+  document.body.appendChild(frame);
+  const doc = frame.contentWindow?.document;
+  if (!doc) {
+    frame.remove();
+    return false;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  const limpiar = () => setTimeout(() => frame.remove(), 1500);
+  setTimeout(() => {
+    try {
+      frame.contentWindow.focus();
+      frame.contentWindow.onafterprint = limpiar;
+      frame.contentWindow.print();
+    } catch (e) {
+      console.error("[recetaPrint]", e);
+    }
+    setTimeout(limpiar, 60000);
+  }, 350);
   return true;
 }
 
