@@ -74,6 +74,7 @@ import { desgloseCambioMN, sugerenciasPagoCliente } from "../../../utils/cambioC
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
 import { marcarMedicamentosRecetaFarmaCapitalSurtidos } from "../../../utils/recetaCitaSync";
 import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
+import { formatTelefonoMx } from "../../../utils/telefonoMx";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
 import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador";
 import OnboardingTour from "../../../components/OnboardingTour";
@@ -998,6 +999,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [ticket,setTicket]   = useState(null);
   /** Procedimientos del consultorio por cobrar del paciente identificado (cita_cargos pendientes). */
   const [cargosConsultorio, setCargosConsultorio] = useState([]);
+  const [citasCargos, setCitasCargos] = useState([]);
+  const cargosPorAgregarRef = useRef(null);
   const ticketRef = useRef(null);
   const [rxM,setRxM]         = useState(null);
   const [rx,setRx]           = useState({receta:"",medico:"",cedula:"",paciente:"",indicaciones:""});
@@ -1173,6 +1176,15 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         return citaPagoPendiente(c);
       })
     );
+    }
+    try {
+      const { data: cc, error: ccErr } = await supabase.rpc("empleado_listar_citas_cargos_pendientes", {
+        p_session_token: tok,
+      });
+      setCitasCargos(!ccErr && Array.isArray(cc) ? cc : []);
+    } catch (e) {
+      console.warn("[POS] citas con cargos:", e);
+      setCitasCargos([]);
     }
     try {
       const { data: recs, error: recErr } = await supabase.rpc("empleado_listar_recetas_por_surtir", {
@@ -1713,6 +1725,37 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     );
   };
 
+  useEffect(() => {
+    const pend = cargosPorAgregarRef.current;
+    if (!pend || !cli?.id || String(cli.id) !== String(pend.clienteId)) return;
+    const ids = new Set(pend.cargoIds.map(String));
+    const hallados = cargosConsultorio.filter((g) => ids.has(String(g.id)));
+    if (!hallados.length) return;
+    cargosPorAgregarRef.current = null;
+    hallados.forEach((g) => agregarCargoConsultorio(g));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cargosConsultorio, cli?.id]);
+
+  const cobrarCargosDeCita = (c) => {
+    const cliente = c.cliente;
+    if (!cliente?.id) {
+      showToast("Esta cita no tiene cliente ligado. Busca al paciente por teléfono en la venta.", "warning");
+      setTel(c.telefono || "");
+      setTab("venta");
+      return;
+    }
+    cargosPorAgregarRef.current = { clienteId: cliente.id, cargoIds: (c.cargos || []).map((g) => g.id) };
+    setTel(cliente.telefono || c.telefono || "");
+    setCli(cliente);
+    setTab("venta");
+    if (String(cli?.id) === String(cliente.id)) {
+      (cargosConsultorio || [])
+        .filter((g) => cargosPorAgregarRef.current.cargoIds.map(String).includes(String(g.id)))
+        .forEach((g) => agregarCargoConsultorio(g));
+      cargosPorAgregarRef.current = null;
+    }
+  };
+
   const totalCobroConsulta = (cita) => {
     const precioBase = parseFloat(config?.precio_consulta) || CONSULTA_PRECIO_DEFAULT;
     const yaPagoConsulta =
@@ -2112,7 +2155,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     const enCarrito = getCantidadEnCarrito(cartActual, item.id, false);
 
     if (disponibleFifo <= 0) {
-      showToast("Stock 0: no se puede cobrar. Entrá las piezas en Recibir (pistola + caducidad MMAA), no lo des de alta otra vez.", "warning");
+      showToast("Stock 0: no se puede cobrar. Entra las piezas en Recibir (pistola + caducidad MMAA), no lo des de alta otra vez.", "warning");
       return false;
     }
 
@@ -4548,11 +4591,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           <div style={{background:C.blueDim,border:`1px solid ${C.blue}30`,borderRadius:10,padding:"12px 16px",marginBottom:16}}>
             <div style={{color:C.blue,fontSize:13,fontWeight:700,lineHeight:1.45}}>
               ℹ <strong>Solo cobro en caja.</strong> Las citas se crean en <strong>Agenda de consultas</strong> o en la <strong>tienda en línea</strong>. Las reservas web quedan <strong>pendientes de pago</strong> hasta cobrar aquí; al pagar, la doctora ve <strong>Pagado</strong>. Consulta {$(parseFloat(config?.precio_consulta)||CONSULTA_PRECIO_DEFAULT)}.
-              {usuario?.rol==="admin" && (
-                <span style={{display:"block",marginTop:8,fontSize:11,color:C.textMid,fontWeight:600}}>
-                  Reparto interno (solo admin): 70% médico / 30% farmacia sobre el monto de la consulta.
-                </span>
-              )}
             </div>
           </div>
 
@@ -4578,6 +4616,34 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             onImprimir={imprimirRecetaBrother}
             onSurtir={surtirRecetaEnMostrador}
           />
+
+          {citasCargos.length > 0 && (
+            <div style={{marginBottom:20}}>
+              <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:6}}>🩺 Citas por cobrar (procedimientos del consultorio)</div>
+              <div style={{color:C.textMid,fontSize:12,marginBottom:10}}>
+                Procedimientos agregados en la consulta que aún no se cobran. El botón elige al paciente y los pasa al ticket.
+              </div>
+              {citasCargos.map((c) => (
+                <Box key={c.cita_id} style={{padding: isNarrow ? 12 : 16,marginBottom:10,minWidth:0}}>
+                  <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+                    <div style={{minWidth:0,flex:"1 1 220px"}}>
+                      <div style={{color:C.text,fontWeight:800,fontSize:14}}>{c.nombre}</div>
+                      <div style={{color:C.textMid,fontSize:12,marginTop:2}}>
+                        {c.fecha ? `${c.fecha} · ` : ""}{c.hora ? `${String(c.hora).slice(0,5)} hrs · ` : ""}{formatTelefonoMx(c.telefono)}{c.motivo ? ` · ${c.motivo}` : ""}
+                      </div>
+                      <div style={{color:C.textMid,fontSize:12,marginTop:4}}>
+                        {(c.cargos || []).map((g) => `${g.nombre} ${$(g.precio)}`).join(" · ")}
+                      </div>
+                    </div>
+                    <div style={{display:"flex",alignItems:"center",gap:12}}>
+                      <div style={{color:C.green,fontWeight:900,fontSize:18}}>{$(c.total)}</div>
+                      <Btn sm col={BRAND.primary} onClick={() => cobrarCargosDeCita(c)}>Cobrar en el ticket</Btn>
+                    </div>
+                  </div>
+                </Box>
+              ))}
+            </div>
+          )}
 
           <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:10}}>💳 Cobrar en caja</div>
           <div style={{color:C.textMid,fontSize:12,marginBottom:14}}>Citas con la consulta pendiente de cobro. Al pagar, el estado cambia a <strong style={{color:C.green}}>Pagada</strong>. Si no vinieron o hay que anular, usa <em>No se presentó</em> o <em>Cancelar cita</em>.</div>

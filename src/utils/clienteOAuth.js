@@ -97,7 +97,7 @@ export function humanizeOAuthRedirectError(description, code) {
   const text = String(description || "").toLowerCase();
   const err = String(code || "").toLowerCase();
   if (text.includes("database error saving new user")) {
-    return "Google te reconoció, pero no pudimos crear la cuenta. Intentá de nuevo o inscribite con correo y teléfono.";
+    return "Google te reconoció, pero no pudimos crear la cuenta. Intenta de nuevo o inscríbete con correo y teléfono.";
   }
   if (err === "access_denied") return "Cancelaste el acceso con Google.";
   return null;
@@ -138,7 +138,7 @@ export async function startClienteOAuth(supabase, provider) {
       ok: false,
       error:
         error.message ||
-        "No se pudo abrir el inicio de sesión social. Revisá que el proveedor esté activo en Supabase.",
+        "No se pudo abrir el inicio de sesión social. Revisa que el proveedor esté activo en Supabase.",
     };
   }
   return { ok: true, url: data?.url || null };
@@ -234,7 +234,7 @@ export async function completeClienteOAuth(supabase) {
           ok: false,
           error:
             exchangeErr.message ||
-            "No se pudo validar el acceso de Google. Intentá de nuevo desde Iniciar sesión.",
+            "No se pudo validar el acceso de Google. Intenta de nuevo desde Iniciar sesión.",
         };
       }
     }
@@ -250,7 +250,7 @@ export async function completeClienteOAuth(supabase) {
     return {
       ok: false,
       error:
-        "No recibimos la sesión del proveedor. Cerrá la ventana e intentá de nuevo desde Iniciar sesión.",
+        "No recibimos la sesión del proveedor. Cierra la ventana e intenta de nuevo desde Iniciar sesión.",
     };
   }
 
@@ -279,7 +279,7 @@ export async function completeClienteOAuth(supabase) {
       error:
         payload?.message ||
         payload?.error ||
-        "No se pudo vincular tu cuenta social. Intentá de nuevo o usá correo/teléfono.",
+        "No se pudo vincular tu cuenta social. Intenta de nuevo o usa correo/teléfono.",
     };
   }
 

@@ -203,7 +203,7 @@ function LoginScreen({onLogin}){
         let msg = "No pudimos conectar con el servidor de datos.";
         if (isSupabaseLocalMisconfigured) {
           msg =
-            "Supabase no está configurado para desarrollo: en la carpeta del proyecto (donde está package.json) editá el archivo .env y poné REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase → Settings → API. Guardá, detené el servidor (Ctrl+C) y ejecutá npm start de nuevo.";
+            "Supabase no está configurado para desarrollo: en la carpeta del proyecto (donde está package.json) edita el archivo .env y pon REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase → Settings → API. Guarda, detén el servidor (Ctrl+C) y ejecuta npm start de nuevo.";
         } else if (low.includes("failed to fetch") || low.includes("network")) {
           msg = "No se pudo llegar al servidor. Revisa tu conexión a internet.";
         } else if (rpcErr.code === "PGRST202" || low.includes("could not find the function")) {
@@ -266,7 +266,7 @@ function LoginScreen({onLogin}){
         isTimeout
           ? "El servidor tardó demasiado en responder. Espera 30 s y vuelve a intentar."
           : isSupabaseLocalMisconfigured
-            ? "Revisá el archivo .env en la raíz del proyecto: URL y anon key desde Supabase → Settings → API, guardá y volvé a ejecutar npm start."
+            ? "Revisa el archivo .env en la raíz del proyecto: URL y anon key desde Supabase → Settings → API, guarda y vuelve a ejecutar npm start."
             : "No pudimos conectar. Revisa tu internet o vuelve a intentar en unos segundos."
       );
       setErrorDetail(!isTimeout && e?.message ? String(e.message) : "");
@@ -854,7 +854,7 @@ function BannersAdmin(){
       <div style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:10,padding:"10px 16px",marginBottom:16,fontSize:12,color:"#1d4ed8",lineHeight:1.55}}>
         💡 <strong>Zona:</strong> <em>Carrusel</em> (arriba, rotación automática) · <em>Franja</em> (tarjetas anchas bajo la barra de servicios) · <em>Mosaico</em> (rejilla bajo la búsqueda) · <em>Popup</em> (ventana de bienvenida al entrar).
         {" "}Elige la <strong>página destino</strong> del botón (catálogo, citas, puntos…). Un valor viejo inválido se corrige a Catálogo al guardar.
-        {" "}Si no ves el campo <strong>Zona</strong> en Supabase, ejecutá <code style={{background:"#fff",padding:"1px 6px",borderRadius:4}}>sql/banners_slot.sql</code>.
+        {" "}Si no ves el campo <strong>Zona</strong> en Supabase, ejecuta <code style={{background:"#fff",padding:"1px 6px",borderRadius:4}}>sql/banners_slot.sql</code>.
       </div>
       {loading?<SkeletonTable rows={5} cols={5}/>:(
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
@@ -960,10 +960,10 @@ function BannersAdmin(){
                 onChange={(e)=>setForm((p)=>({...p,video_url:e.target.value}))}
               />
               <div style={{fontSize:11,color:C.textDim,marginTop:8,lineHeight:1.45}}>
-                💡 URL pública <strong>MP4</strong> o <strong>WebM</strong> (idealmente sin audio o silenciado en el archivo). Podés subir el archivo al bucket{" "}
+                💡 URL pública <strong>MP4</strong> o <strong>WebM</strong> (idealmente sin audio o silenciado en el archivo). Puedes subir el archivo al bucket{" "}
                 <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>banners</code>{" "}
                 en Storage y pegar el enlace. Si hay video, la tienda lo muestra en lugar de la imagen; la imagen puede servir de <strong>poster</strong> mientras carga.
-                {" "}GIF animados o WebP animados seguís usándolos como imagen normal (sin este campo).
+                {" "}GIF animados o WebP animados sigues usándolos como imagen normal (sin este campo).
               </div>
             </div>}
             <div style={{marginBottom:14,padding:14,background:C.bg,borderRadius:10,border:`1px solid ${C.border}`}}>
@@ -1879,11 +1879,11 @@ function DevSupabaseEnvBanner() {
       (misma carpeta que <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>package.json</code>):{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>REACT_APP_SUPABASE_URL</code> + anon key desde{" "}
       <strong>Supabase → Settings → API</strong> (no uses <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>replace_me</code>).{" "}
-      Tras guardar, <strong>detené el servidor (Ctrl+C) y volvé a ejecutar npm start</strong> para que React lea las variables.{" "}
+      Tras guardar, <strong>detén el servidor (Ctrl+C) y vuelve a ejecutar npm start</strong> para que React lea las variables.{" "}
       Si ya están bien en <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>.env</code> pero en la consola ves{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>dev-bootstrap.invalid</code>, la terminal puede tener{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>REACT_APP_SUPABASE_*</code> vacías exportadas (CRA no las pisa):{" "}
-      <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>unset REACT_APP_SUPABASE_URL REACT_APP_SUPABASE_ANON_KEY</code> y volvé a{" "}
+      <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>unset REACT_APP_SUPABASE_URL REACT_APP_SUPABASE_ANON_KEY</code> y vuelve a{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>npm start</code>.
     </div>
   );

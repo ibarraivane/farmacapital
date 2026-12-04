@@ -443,7 +443,7 @@ export function recetaOptsDesdeFila(receta, extra = {}) {
     diagnostico: receta.diagnostico,
     notas: receta.notas,
     alergias: receta.alergias_snapshot,
-    pacienteExtra: { edad: receta.paciente_edad, sexo: receta.paciente_sexo, peso: extra.peso || "" },
+    pacienteExtra: { edad: receta.paciente_edad, sexo: receta.paciente_sexo, peso: extra.peso || receta.paciente_peso || "" },
     firmaModo: receta.firma_modo,
     firmaDataUrl: receta.firma_data_url,
     seguimiento: extra.seguimiento || "",

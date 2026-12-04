@@ -7,6 +7,7 @@ import { Box, Tag, Inp, Modal, SkeletonTable } from "../../../ui";
 import { CitaFichaModal } from "../CitaFichaDoctora";
 import { ExpedientePaciente } from "./ExpedientePaciente";
 import { productMatchesSearchQuery } from "../../../utils/fuzzySearch";
+import { formatTelefonoMx } from "../../../utils/telefonoMx";
 
 const C = C_LIGHT;
 
@@ -155,7 +156,7 @@ export default function ExpedientesDoctora() {
               {filtrados.map((r) => (
                 <tr key={r.telefono} style={{ borderBottom: `1px solid ${C.border}` }}>
                   <td style={{ padding: "10px 14px", color: C.text, fontWeight: 700, fontSize: 13 }}>{r.nombre}</td>
-                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{r.telefono}</td>
+                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{formatTelefonoMx(r.telefono) || r.telefono}</td>
                   <td style={{ padding: "10px 14px" }}>
                     <Tag col={C.blue} sm>{r.n_completadas ?? r.n}</Tag>
                   </td>
