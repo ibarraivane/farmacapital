@@ -41,6 +41,7 @@ import { setBloqueaReloadApp } from "./utils/appUpdate";
 import { avisarCatalogoCambio } from "./utils/catalogoVivo";
 import { useCatalogoVivo } from "./hooks/useCatalogoVivo";
 import RecepcionHistorial from "./components/RecepcionHistorial";
+import { avisarRecibirActualizado } from "./lib/recibirBadge";
 
 function sessionTok() {
   const tok = getSessionToken();
@@ -599,6 +600,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     ticketListaRef.current = false;
     resetLinea();
     await cargarLista();
+    avisarRecibirActualizado();
   };
 
   const resolverScan = (raw) => {
@@ -1031,6 +1033,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     ticketListaRef.current = false;
     resetLinea();
     await cargarLista();
+    avisarRecibirActualizado();
   };
 
   const items = Array.isArray(doc?.items)

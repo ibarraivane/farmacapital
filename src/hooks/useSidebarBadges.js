@@ -6,14 +6,18 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase";
 import { countPedidosTiendaPendientesHead } from "../utils/pedidosTiendaWeb";
 import { addDaysISO, hoyISOMexico } from "../lib/fecha";
+import { EVENTO_RECIBIR_ACTUALIZADO, contarTicketsRecibirPendientes } from "../lib/recibirBadge";
 
 const REFRESH_MS = 60 * 1000;
 
-export default function useSidebarBadges(currentPage) {
+// `incluirRecibir`: el perfil ve el módulo Recibir. Si no (p. ej. doctora), no se consulta.
+export default function useSidebarBadges(currentPage, { incluirRecibir = false } = {}) {
   const [counts, setCounts] = useState({});
   const [critical, setCritical] = useState({});
   const [loading, setLoading] = useState(false);
   const timerRef = useRef(null);
+  const recibirRef = useRef(Boolean(incluirRecibir));
+  recibirRef.current = Boolean(incluirRecibir);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -41,16 +45,23 @@ export default function useSidebarBadges(currentPage) {
         ? supabase.rpc("empleado_contar_solicitudes_mostrador_abiertas", { p_session_token: tok })
         : Promise.resolve({ data: 0, error: null });
 
+      // Mismo RPC que lista la cola dentro de Recibir: cualquier perfil con sesión.
+      const recibirRpc = tok && recibirRef.current
+        ? supabase.rpc("recepcion_listar_abiertas", { p_session_token: tok })
+        : Promise.resolve({ data: [], error: null });
+
       const [
         stockRes,
         cortesRes,
         mostradorRes,
+        recibirRes,
         { count: onlinePend, error: errOnline },
         { data: cofeprisVentana, error: errCof },
       ] = await Promise.all([
         stockRpc,
         cortesRpc,
         mostradorRpc,
+        recibirRpc,
         countPedidosTiendaPendientesHead(supabase, tok),
         cofeprisRpc,
       ]);
@@ -63,6 +74,8 @@ export default function useSidebarBadges(currentPage) {
       if (errBajo) console.warn("[Badges] bajo stock:", errBajo.message);
       if (errCortes) console.warn("[Badges] cortes con diferencia:", errCortes.message);
       if (errMostrador) console.warn("[Badges] lo que buscan:", errMostrador.message);
+      const errRecibir = recibirRes?.error;
+      if (errRecibir) console.warn("[Badges] recibir:", errRecibir.message);
       if (errOnline) console.warn("[Badges] pedidos online:", errOnline.message);
       if (errCof) console.warn("[Badges] alertas cofepris:", errCof.message);
 
@@ -73,10 +86,12 @@ export default function useSidebarBadges(currentPage) {
       // el crítico (bajo stock) en el sidebar — por caducar sigue visible en la
       // tab Lotes y en "Lo que necesitas hacer hoy" del dashboard.
       const pend = onlinePend ?? 0;
+      const recibirPend = errRecibir ? 0 : contarTicketsRecibirPendientes(recibirRes?.data);
       const nextCounts = {
         pos:  pend,
         ped_online: pend,
         ped_mostrador: Number.isFinite(mostradorAbiertas) ? mostradorAbiertas : 0,
+        recibir: recibirPend,
         inv:  Number.isFinite(bajoStock) ? bajoStock : 0,
         caja: Number.isFinite(cortesDif) ? cortesDif : 0,
         cof:  cofeprisCount,
@@ -85,6 +100,7 @@ export default function useSidebarBadges(currentPage) {
         pos: pend > 0,
         ped_online: pend > 0,
         ped_mostrador: (Number.isFinite(mostradorAbiertas) ? mostradorAbiertas : 0) > 0,
+        recibir: recibirPend > 0,
         inv:  (Number.isFinite(bajoStock) ? bajoStock : 0) > 0,
         caja: (Number.isFinite(cortesDif) ? cortesDif : 0) > 0,
         cof:  cofeprisVencidas > 0,
@@ -104,6 +120,27 @@ export default function useSidebarBadges(currentPage) {
     timerRef.current = setInterval(fetchAll, REFRESH_MS);
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [fetchAll]);
+
+  // Recibir avisa cuando recarga su lista; al volver a la pestaña (tablet que
+  // se queda abierta) también se relee, para que un ticket nuevo salga sin esperar.
+  useEffect(() => {
+    const alAvisar = () => { fetchAll(); };
+    const alVolver = () => { if (document.visibilityState === "visible") fetchAll(); };
+    window.addEventListener(EVENTO_RECIBIR_ACTUALIZADO, alAvisar);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.removeEventListener(EVENTO_RECIBIR_ACTUALIZADO, alAvisar);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [fetchAll]);
+
+  // Si el permiso de Recibir cambia (login / perfil), releer ya.
+  const recibirPrevRef = useRef(Boolean(incluirRecibir));
+  useEffect(() => {
+    if (recibirPrevRef.current === Boolean(incluirRecibir)) return;
+    recibirPrevRef.current = Boolean(incluirRecibir);
+    fetchAll();
+  }, [incluirRecibir, fetchAll]);
 
   // Al cambiar de módulo, refrescar con un pequeño delay (permite que la escritura
   // del módulo anterior concluya antes de releer).

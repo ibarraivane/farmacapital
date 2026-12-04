@@ -1945,7 +1945,10 @@ export default function FarmaCapitalAdmin(){
     try { return sessionStorage.getItem("farmacapital_inv_tab") || null; } catch { return null; }
   });
 
-  const { counts: badgeCounts, critical: badgeCritical } = useSidebarBadges(usuario ? page : undefined);
+  const { counts: badgeCounts, critical: badgeCritical } = useSidebarBadges(
+    usuario ? page : undefined,
+    { incluirRecibir: Boolean(usuario) && puedeVerModulo(usuario, "recibir") },
+  );
 
   const isMobileLayout = useMediaQuery("(max-width: 900px)");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -2499,6 +2502,7 @@ body{
           floating
           expanded={mobileNavOpen}
           onClick={()=>setMobileNavOpen(o=>!o)}
+          badgeCount={mobileNavOpen ? 0 : (badgeCounts.recibir || 0)}
           style={{
             position:"fixed",
             top:"calc(12px + env(safe-area-inset-top, 0px))",
@@ -2513,6 +2517,7 @@ body{
           navOpen={mobileNavOpen}
           onToggleNav={()=>setMobileNavOpen(o=>!o)}
           onPin={()=>persistSidebarCollapsed(false)}
+          badgeCount={badgeCounts.recibir || 0}
         />
       )}
       <AdminNavSidebar
