@@ -2504,7 +2504,6 @@ body{
           floating
           expanded={mobileNavOpen}
           onClick={()=>setMobileNavOpen(o=>!o)}
-          badgeCount={mobileNavOpen ? 0 : (badgeCounts.recibir || 0)}
           style={{
             position:"fixed",
             top:"calc(12px + env(safe-area-inset-top, 0px))",
@@ -2519,7 +2518,6 @@ body{
           navOpen={mobileNavOpen}
           onToggleNav={()=>setMobileNavOpen(o=>!o)}
           onPin={()=>persistSidebarCollapsed(false)}
-          badgeCount={badgeCounts.recibir || 0}
         />
       )}
       <AdminNavSidebar

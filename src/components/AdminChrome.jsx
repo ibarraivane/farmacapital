@@ -35,11 +35,9 @@ export function AdminNavToggle({
   label,
   floating = false,
   compact = false,
-  badgeCount = 0,
   style,
 }) {
   const size = compact ? 36 : floating ? 48 : 44;
-  const nBadge = Number(badgeCount) || 0;
   const aria = label || (expanded ? "Cerrar menú de navegación" : "Abrir menú de navegación");
   return (
     <button
@@ -66,45 +64,16 @@ export function AdminNavToggle({
         pointerEvents: "auto",
         touchAction: "manipulation",
         boxShadow: floating ? "0 4px 20px rgba(0,0,0,.08)" : "none",
-        position: "relative",
         ...style,
       }}
     >
       ☰
-      {nBadge > 0 ? (
-        <span
-          data-testid="admin-nav-toggle-badge"
-          title={`${nBadge} pendiente${nBadge !== 1 ? "s" : ""} en Recibir`}
-          style={{
-            position: "absolute",
-            top: -6,
-            right: -6,
-            minWidth: 20,
-            height: 20,
-            padding: "0 6px",
-            boxSizing: "border-box",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: C.red,
-            color: "#fff",
-            border: "2px solid #fff",
-            borderRadius: 999,
-            fontSize: 11,
-            fontWeight: 800,
-            lineHeight: 1,
-            pointerEvents: "none",
-          }}
-        >
-          {nBadge > 99 ? "99+" : nBadge}
-        </span>
-      ) : null}
     </button>
   );
 }
 
 /** Barra superior de escritorio cuando el menú izquierdo está minimizado. */
-export function AdminCollapsedTopbar({ title, navOpen, onToggleNav, onPin, badgeCount = 0 }) {
+export function AdminCollapsedTopbar({ title, navOpen, onToggleNav, onPin }) {
   return (
     <div
       className="fc-admin-collapsed-topbar"
@@ -131,7 +100,6 @@ export function AdminCollapsedTopbar({ title, navOpen, onToggleNav, onPin, badge
         expanded={navOpen}
         onClick={onToggleNav}
         label={navOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
-        badgeCount={navOpen ? 0 : badgeCount}
       />
       <div
         className="fc-admin-collapsed-topbar-title"
