@@ -187,7 +187,7 @@ export default function PedidosMostradorModule({ usuario, onNavigate }) {
       const { data, error } = await supabase.rpc("empleado_buscar_productos_venta", {
         p_session_token: tok,
         p_busqueda: q,
-        p_limite: 8,
+        p_limite: 30,
       });
       if (cancel) return;
       setBuscando(false);
@@ -467,6 +467,8 @@ export default function PedidosMostradorModule({ usuario, onNavigate }) {
                   border: `1px solid ${C.border}`,
                   borderRadius: 8,
                   overflow: "hidden",
+                  maxHeight: 280,
+                  overflowY: "auto",
                 }}
               >
                 {hits.map((h) => (

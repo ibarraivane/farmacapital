@@ -110,4 +110,16 @@ describe("cargarAliasBusqueda", () => {
     const caido = { rpc: jest.fn().mockRejectedValue(new Error("red")) };
     await expect(cargarAliasBusqueda(caido, "tok")).resolves.toBeNull();
   });
+
+  test("registra el error en consola en vez de callarlo", async () => {
+    const espia = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const supabase = { rpc: jest.fn().mockResolvedValue({ data: null, error: { message: "405" } }) };
+      await cargarAliasBusqueda(supabase, "tok");
+      await cargarAliasBusqueda({ rpc: jest.fn().mockRejectedValue(new Error("red")) }, "tok");
+      expect(espia).toHaveBeenCalledTimes(2);
+    } finally {
+      espia.mockRestore();
+    }
+  });
 });

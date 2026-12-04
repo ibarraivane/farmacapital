@@ -25,13 +25,21 @@ drop table if exists public.usuarios cascade;
 create table public.usuarios (id bigint primary key, rol text, activo boolean default true);
 insert into public.usuarios values (1, 'admin', true), (2, 'vendedor', true);
 
+drop table if exists public.sesiones cascade;
+create table public.sesiones (token uuid primary key, usuario_id bigint, ultimo_uso timestamptz);
+insert into public.sesiones values
+  ('00000000-0000-0000-0000-000000000001', 1, now()),
+  ('00000000-0000-0000-0000-000000000002', 2, now());
+
+-- Como en producción: validar el token renueva la sesión con un UPDATE (por eso
+-- ninguna función que lo llame puede ser STABLE bajo PostgREST).
 create or replace function public.fn_validar_token_empleado(p_token uuid) returns bigint
-language sql stable as $f$
-  select case p_token
-    when '00000000-0000-0000-0000-000000000001'::uuid then 1::bigint
-    when '00000000-0000-0000-0000-000000000002'::uuid then 2::bigint
-  end;
-$f$;
+language plpgsql as $f$
+declare v bigint;
+begin
+  update public.sesiones set ultimo_uso = now() where token = p_token returning usuario_id into v;
+  return v;
+end $f$;
 
 create or replace function public.fn_require_empleado(p_token uuid) returns bigint
 language plpgsql as $f$
