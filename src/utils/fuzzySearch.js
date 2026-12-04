@@ -12,6 +12,8 @@ import { coincidenciaIntencionMostrador } from "./intencionMostrador";
 import {
   normalizarCampo,
   normalizarConsulta,
+  sinonimosDeBusqueda,
+  alCambiarAliasBusqueda,
   esTokenTipoSku,
   palabrasConPartes,
 } from "../lib/busqueda/normalizar";
@@ -374,6 +376,8 @@ function vernacularAltsForToken(tok) {
   let alts = vernacularCache.get(t);
   if (!alts) {
     alts = computeVernacularAlts(t);
+    const extra = sinonimosDeBusqueda(t);
+    if (extra.length) alts = [...new Set([...alts, ...extra])];
     if (vernacularCache.size > 500) vernacularCache.clear();
     vernacularCache.set(t, alts);
   }
@@ -443,6 +447,12 @@ const CATALOG_QUERY_REPLACEMENTS = [
 ];
 
 const queryNormCache = new Map();
+
+alCambiarAliasBusqueda(() => {
+  queryNormCache.clear();
+  prepCache.clear();
+  vernacularCache.clear();
+});
 
 export function normalizeCatalogSearchQuery(raw) {
   const key = raw == null ? "" : String(raw);

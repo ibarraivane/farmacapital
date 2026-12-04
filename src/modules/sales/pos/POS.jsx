@@ -9,6 +9,7 @@ import { supabase } from "../../../supabase";
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
+import { cargarAliasBusqueda } from "../../../lib/busqueda/alias";
 import { etiquetaIntencionMostrador } from "../../../utils/intencionMostrador";
 import { filasDeltaAnaquel, mergeCatalogoDelta } from "../../../lib/catalogoDeltaPos";
 import { aplicarModoCatalogo } from "../../../lib/catalogoConsulta";
@@ -1342,6 +1343,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       try {
         const inicioCargaMs = Date.now();
         const tok = sessionStorage.getItem("farmacapital_session_token");
+        cargarAliasBusqueda(supabase, tok);
         const [prodsRes, shown, lotesMap, especialesMap] = await Promise.all([
           tok
             ? fetchProductosCatalogoPos(tok)
@@ -1416,6 +1418,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           return;
         }
       }
+      cargarAliasBusqueda(supabase, tok);
       const [prodsRes, lotesMap, especialesMap] = await Promise.all([
         fetchProductosCatalogoPos(tok),
         fetchLotesMapPos(tok),
