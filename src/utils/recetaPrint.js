@@ -138,7 +138,7 @@ function recetaCampos(opts = {}) {
     firmaDataUrl: opts.firmaDataUrl || "",
     seguimiento: String(opts.seguimiento || "").trim(),
     indicacionesGenerales: String(opts.indicacionesGenerales || "").trim(),
-    peso: String((opts.pacienteExtra || {}).peso || "").trim(),
+    peso: String((opts.pacienteExtra || {}).peso || "").replace(/\s*kg\s*$/i, "").trim(),
   };
 }
 
