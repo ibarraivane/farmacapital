@@ -17,6 +17,7 @@ const SLUG_TO_PAGE = {
   "agenda-consultas": "agenda",
   agenda: "agenda",
   consulta: "consulta",
+  expediente: "expediente",
   transacciones: "dash",
   trans: "dash",
   "pedidos-online": "ped_online",
@@ -51,6 +52,7 @@ const PAGE_TO_SLUG = {
   cons_dr: "mi-consultorio",
   agenda: "agenda-consultas",
   consulta: "consulta",
+  expediente: "expediente",
   ped_online: "pedidos-online",
   ped_mostrador: "lo-que-buscan",
   cotiz: "cotizaciones",
@@ -84,13 +86,16 @@ export function adminPathnameToPageId(pathname) {
 
 /**
  * @param {string} pageId ej. cons, pos
- * @param {{citaId?: number|string}} [opts] para «consulta»: /admin/consulta/:citaId
+ * @param {{citaId?: number|string, clienteId?: number|string}} [opts] «consulta»: /admin/consulta/:citaId · «expediente»: /admin/expediente/:clienteId
  * @returns {string} ruta bajo /admin (sin host)
  */
 export function pageIdToAdminPath(pageId, opts = {}) {
   if (!pageId) return "/admin";
   if (pageId === "consulta" && opts?.citaId != null && opts.citaId !== "") {
     return `/admin/consulta/${encodeURIComponent(String(opts.citaId))}`;
+  }
+  if (pageId === "expediente" && opts?.clienteId != null && opts.clienteId !== "") {
+    return `/admin/expediente/${encodeURIComponent(String(opts.clienteId))}`;
   }
   const slug = PAGE_TO_SLUG[pageId];
   if (slug) return `/admin/${slug}`;
@@ -100,6 +105,12 @@ export function pageIdToAdminPath(pageId, opts = {}) {
 /** /admin/consulta/123 → 123 (número) o null. */
 export function adminPathnameToCitaId(pathname) {
   const m = String(pathname || "").match(/^\/admin\/consulta\/(\d+)\/?$/i);
+  return m ? Number(m[1]) : null;
+}
+
+/** /admin/expediente/123 → 123 (número) o null. */
+export function adminPathnameToClienteId(pathname) {
+  const m = String(pathname || "").match(/^\/admin\/expediente\/(\d+)\/?$/i);
   return m ? Number(m[1]) : null;
 }
 
