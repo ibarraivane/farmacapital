@@ -21,6 +21,7 @@ import FichaPantalla from "./FichaPantalla";
 import FirmaPad from "./FirmaPad";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
+import { CLAVE_REPETIR_RECETA } from "./patients/expedienteNavegacion";
 
 const C = C_LIGHT;
 
@@ -673,6 +674,45 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     }
     setGuard(false);
   };
+
+  // «Repetir» desde el expediente completo: deja la receta en sessionStorage y abre esta ficha.
+  useEffect(() => {
+    if (!open || readOnly || !citaLocal?.id) return undefined;
+    let raw = null;
+    try {
+      raw = sessionStorage.getItem(CLAVE_REPETIR_RECETA);
+    } catch {
+      return undefined;
+    }
+    if (!raw) return undefined;
+    let pedido = null;
+    try {
+      pedido = JSON.parse(raw);
+    } catch {
+      pedido = null;
+    }
+    if (!pedido || Number(pedido.citaId) !== Number(citaLocal.id)) return undefined;
+    const puedeEditarAhora = !readOnly && citaPagoOk(citaLocal);
+    const aplicar = () => {
+      try {
+        sessionStorage.removeItem(CLAVE_REPETIR_RECETA);
+      } catch {
+        /* noop */
+      }
+      if (!puedeEditarAhora) {
+        showToast("La consulta de hoy aún no está pagada: no se pudo copiar la receta.", "warning");
+        return;
+      }
+      repetirReceta({ medicamentos: pedido.medicamentos });
+    };
+    if (fichaLista) {
+      aplicar();
+      return undefined;
+    }
+    const t = setTimeout(aplicar, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, citaLocal?.id, fichaLista, readOnly]);
 
   if (!open || !cita) return null;
 

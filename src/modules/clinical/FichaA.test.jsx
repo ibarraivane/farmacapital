@@ -130,4 +130,18 @@ describe("Ficha A en pantalla", () => {
     fireEvent.click(screen.getByText("← Agenda"));
     expect(ctx.onClose).toHaveBeenCalled();
   });
+
+  it("«Ver expediente completo» abre /admin/expediente/:clienteId en una pestaña nueva", async () => {
+    window.innerWidth = 1440;
+    mockRpc.mockResolvedValue({ data: { success: true, cliente_id: 61 }, error: null });
+    const pestana = { location: { href: "" }, close: jest.fn() };
+    const abrir = jest.spyOn(window, "open").mockReturnValue(pestana);
+    const ctx = ctxBase();
+    render(<FichaPantalla ctx={ctx} />);
+    fireEvent.click(screen.getByText(/Ver expediente completo/));
+    expect(abrir).toHaveBeenCalledWith("about:blank", "_blank");
+    await waitFor(() => expect(pestana.location.href).toBe("/admin/expediente/61"));
+    expect(mockRpc).toHaveBeenCalledWith("medico_resolver_cliente_expediente", expect.objectContaining({ p_telefono: "525512345678" }));
+    abrir.mockRestore();
+  });
 });
