@@ -62,9 +62,12 @@ export const nombreCompletoPacienteValido = (n) => {
 const stripInvisibleSearchChars = (s) =>
   String(s).replace(/[\u200B-\u200D\uFEFF\u2060]/g, "");
 
-/** Token ya normalizado: dosis (5mg, 12.5ml, …) para no confundir con 15mg / 150mg / 250mg. */
+/**
+ * Token ya normalizado (normalizarCampo): dosis o medida pegada al número
+ * (5mg, 12.5ml, 7cm, 5%) para no confundir con 15mg / 150mg / 17cm.
+ */
 export const isNormalizedDoseUnitToken = (tok) =>
-  /^(\d+)(\.\d+)?(mg|mcg|ug|g|ml|iu)$/i.test(String(tok || ""));
+  /^(\d+)(\.\d+)?(mg|mcg|ug|g|kg|ml|l|iu|cm|mm|m|%)$/i.test(String(tok || ""));
 
 /**
  * Subcadena en texto ya normalizado; para dosis exige límites numéricos (no "5mg" dentro de "15mg").

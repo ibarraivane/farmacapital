@@ -8,7 +8,7 @@ import SpeiMPModal from "../../../components/SpeiMPModal";
 import { supabase } from "../../../supabase";
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
-import { tiendaProductMatchesBusqueda, tiendaSearchRelevanceRank } from "../../../utils/fuzzySearch";
+import { buscarProductos } from "../../../lib/busqueda/buscar";
 import { etiquetaIntencionMostrador } from "../../../utils/intencionMostrador";
 import { filasDeltaAnaquel, mergeCatalogoDelta } from "../../../lib/catalogoDeltaPos";
 import { aplicarModoCatalogo } from "../../../lib/catalogoConsulta";
@@ -1516,8 +1516,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     const exact = findProductExactScan(productos, normalizeBarcodeRaw(srch) || s);
     if (exact) return [exact];
     if (isAllDigitsInput(srch)) return [];
-    const matched = productos.filter(p => tiendaProductMatchesBusqueda(p, s));
-    return matched.sort((a, b) => tiendaSearchRelevanceRank(a, s) - tiendaSearchRelevanceRank(b, s));
+    return buscarProductos(productos, s, { modo: "tienda", exacto: false });
   }, [productos, srch]);
 
   const srchEsEscaneo = isAllDigitsInput(srch);
