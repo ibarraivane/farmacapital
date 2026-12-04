@@ -665,9 +665,8 @@ grant execute on function public.admin_buscar_productos_cotizacion(uuid, text, i
 -- La columna nueva pesa ~100 caracteres por producto (≈ +16 % por fila) y nadie
 -- en el front la usa. Mismas funciones que sql/patch_catalogo_anaquel_sin_vitrina_20260928.sql
 -- (con_lotes_pos y pos_delta), solo con "- 'busqueda_texto'".
--- OJO: empleado_listar_productos_staff (o la RPC que arme el catálogo de Inventario con
--- pr.*) no está versionada en sql/. Si existe en producción, agregarle lo mismo:
---   (to_jsonb(pr) - 'busqueda_texto')   en lugar de   pr.*
+-- empleado_listar_productos_staff (catálogo de Inventario, antes pr.*) va más abajo,
+-- también con "- 'busqueda_texto'".
 -- ────────────────────────────────────────────────────────────────
 create or replace function public.empleado_listar_productos_con_lotes_pos(p_session_token uuid)
 returns jsonb
@@ -910,6 +909,47 @@ grant execute on function public.admin_listar_busqueda_alias(uuid) to anon, auth
 grant execute on function public.admin_guardar_busqueda_alias(uuid, bigint, text, text, text, boolean) to anon, authenticated;
 grant execute on function public.admin_eliminar_busqueda_alias(uuid, bigint) to anon, authenticated;
 grant execute on function public.admin_listar_busquedas_sin_resultado(uuid, int, int) to anon, authenticated;
+
+-- Catálogo de Inventario (staff): definición viva de producción, único cambio:
+-- jsonb_agg((to_jsonb(x) - 'busqueda_texto') ...) en lugar de jsonb_agg(to_jsonb(x) ...).
+create or replace function public.empleado_listar_productos_staff(
+  p_session_token uuid,
+  p_solo_activos boolean default false,
+  p_desde timestamptz default null,
+  p_offset integer default 0,
+  p_limit integer default 1000
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_dummy bigint;
+  v_limit integer;
+  v_offset integer;
+begin
+  v_dummy := public.fn_require_empleado(p_session_token);
+  v_limit := coalesce(p_limit, 1000);
+  if v_limit < 1 or v_limit > 1000 then
+    v_limit := 1000;
+  end if;
+  v_offset := greatest(coalesce(p_offset, 0), 0);
+
+  return coalesce((
+    select jsonb_agg((to_jsonb(x) - 'busqueda_texto') order by x.nombre nulls last, x.id)
+    from (
+      select pr.*
+      from public.productos pr
+      where (p_solo_activos is not true or pr.activo is true)
+        and (p_desde is null or pr.updated_at >= p_desde)
+      order by pr.nombre nulls last, pr.id
+      offset v_offset
+      limit v_limit
+    ) x
+  ), '[]'::jsonb);
+end;
+$$;
 
 -- Verificación
 select

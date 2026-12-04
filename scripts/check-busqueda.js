@@ -387,6 +387,13 @@ async function lecturasCatalogo(c, tok, ids) {
   const fd = (delta.productos || []).find((x) => Number(x.id) === ids["T-BUS-001"]);
   ok(Boolean(fd), "pos_delta devuelve el producto");
   ok(fd && !("busqueda_texto" in fd) && !("costo" in fd), "pos_delta sin busqueda_texto ni costo");
+  const staff = (await c.query("select public.empleado_listar_productos_staff($1::uuid, true, null, 0, 1000) as r", [tok.empleado])).rows[0].r;
+  const fs1 = staff.find((x) => Number(x.id) === ids["T-BUS-001"]);
+  ok(Boolean(fs1), "staff devuelve el producto");
+  ok(fs1 && !("busqueda_texto" in fs1), "staff sin busqueda_texto");
+  ok(fs1 && "costo" in fs1, "staff conserva el resto de columnas (costo)");
+  const staffPag = (await c.query("select public.empleado_listar_productos_staff($1::uuid, true, null, 0, 2) as r", [tok.empleado])).rows[0].r;
+  ok(staffPag.length === 2, "staff respeta p_limit");
 }
 
 async function rollbackSeguro(c, tok) {
