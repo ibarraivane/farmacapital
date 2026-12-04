@@ -30,6 +30,7 @@ export const MODULOS_BLOQUEADOS_VENDEDOR = [
   "cons",         // Consultorio (configuración clínica)
   "exp_dr",       // Expedientes
   "cotiz",        // Cotizaciones: costos y margen (oficina del dueño)
+  "sinonimos",    // Sinónimos de búsqueda (solo admin escribe)
 ];
 
 // Default del rol (barra lateral). Pedidos online vive como pestaña del POS.

@@ -182,6 +182,22 @@ export const TEMAS = [
     ],
   },
   {
+    id: "sinonimos-busqueda",
+    moduloId: "sinonimos",
+    roles: ["admin", "gerente"],
+    titulo: "Sinónimos de búsqueda",
+    resumen: "Enseña al buscador cómo dice el cliente lo que el catálogo llama de otra forma (curita = apósito).",
+    pasos: [
+      "Abre Sinónimos de búsqueda en Inventario (solo admin/gerente).",
+      "Revisa «Búsquedas sin resultado»: es lo que se tecleó y no apareció nada.",
+      "Agrega el término (una palabra) y a qué apunta. Sinónimo: busca las dos cosas. Abreviatura o errata: cambia la palabra.",
+      "Desactiva con la casilla o quita la fila si estorba. Se aplica al POS, Cotizaciones, Devoluciones y Lo que buscan.",
+    ],
+    dudas: [
+      { q: "¿Los vendedores lo editan?", a: "No. Lo leen el POS y los módulos de búsqueda; solo admin escribe." },
+    ],
+  },
+  {
     id: "agenda-vendedor",
     moduloId: "agenda",
     roles: ["vendedor", "admin", "gerente"],

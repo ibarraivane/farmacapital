@@ -80,7 +80,7 @@ export function normalizarCampo(s) {
 
   t = t.replace(DASHES, "-").replace(SLASHES, "/");
   t = t.replace(/[µμ]g/g, "mcg");
-  t = t.replace(/[()[\]{}"'`´*#]/g, " ");
+  t = t.replace(/[()[\]{}"'`´*#“”‘’„‟«»]/g, " ");
   t = t.replace(/(^|[^\d.,])([1-9]\d{0,2}),(\d{3})(?!\d)/g, "$1$2$3");
   t = t.replace(/(\d),(\d)(?=\s*(?:[a-z]|%))/g, "$1.$2");
   t = t.replace(/[,;:]/g, " ");
@@ -107,14 +107,54 @@ export function normalizarCampo(s) {
   return cambio ? partes.join(" ") : t;
 }
 
+let aliasReemplazos = new Map();
+let aliasSinonimos = new Map();
+const oyentesAlias = [];
+
 /**
- * Consulta del usuario. Misma normalización que los campos.
- * Fase 2: `opciones.alias` (Map término → equivalente) viene de busqueda_alias.
+ * Carga la tabla busqueda_alias (filas {termino, apunta_a, tipo, activo}).
+ * - errata / abreviatura: la palabra se reemplaza en la consulta.
+ * - sinonimo: la palabra se mantiene y se añade como alternativa (OR).
+ * Los términos se normalizan igual que la consulta.
+ */
+export function setAliasBusqueda(filas) {
+  const reemplazos = new Map();
+  const sinonimos = new Map();
+  for (const f of Array.isArray(filas) ? filas : []) {
+    if (!f || f.activo === false) continue;
+    const termino = normalizarCampo(f.termino);
+    const destino = normalizarCampo(f.apunta_a);
+    if (!termino || !destino || termino === destino || /\s/.test(termino)) continue;
+    if (f.tipo === "sinonimo") {
+      const lista = sinonimos.get(termino) || [];
+      if (!lista.includes(destino)) lista.push(destino);
+      sinonimos.set(termino, lista);
+    } else if (!reemplazos.has(termino)) {
+      reemplazos.set(termino, destino);
+    }
+  }
+  aliasReemplazos = reemplazos;
+  aliasSinonimos = sinonimos;
+  for (const fn of oyentesAlias) fn();
+}
+
+export function sinonimosDeBusqueda(token) {
+  return aliasSinonimos.get(token) || [];
+}
+
+/** Para cachés que dependen de los alias (se vacían al cargarlos o editarlos). */
+export function alCambiarAliasBusqueda(fn) {
+  oyentesAlias.push(fn);
+}
+
+/**
+ * Consulta del usuario. Misma normalización que los campos, más los
+ * reemplazos de errata/abreviatura de busqueda_alias (o `opciones.alias`).
  */
 export function normalizarConsulta(q, opciones = {}) {
   let t = normalizarCampo(q);
   if (!t) return "";
-  const alias = opciones.alias;
+  const alias = opciones.alias || aliasReemplazos;
   if (alias && typeof alias.get === "function" && alias.size) {
     t = t
       .split(" ")

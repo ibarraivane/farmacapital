@@ -59,6 +59,7 @@ const InstalarPWA      = lazy(()=>import("./InstalarPWA"));
 const ManualModule     = lazy(()=>import("./ManualModule"));
 const PedidosMostradorModule = lazy(()=>import("./PedidosMostradorModule"));
 const CotizacionesModule = lazy(()=>import("./CotizacionesModule"));
+const SinonimosBusquedaModule = lazy(()=>import("./SinonimosBusquedaModule"));
 const ComprasPersonalModule = lazy(()=>import("./ComprasPersonalModule"));
 
 // ── ErrorBoundary para módulos lazy ──────────────────────────
@@ -2421,6 +2422,7 @@ export default function FarmaCapitalAdmin(){
       case "ped_mostrador": return <PedidosMostradorModule usuario={usuario} onNavigate={setPageAndSave}/>;
       case "compra_personal": return <ComprasPersonalModule usuario={usuario}/>;
       case "cotiz": return <CotizacionesModule usuario={usuario} onNavigate={setPageAndSave}/>;
+      case "sinonimos": return <SinonimosBusquedaModule/>;
       case "fact":     return <FacturacionModule/>;
       case "banners": return <BannersAdmin/>;
       case "fichas": return <FichasRevisionAdmin/>;
