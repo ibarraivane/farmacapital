@@ -46,7 +46,7 @@ if (!isProd && (!supabaseUrl || !supabaseAnonKey)) {
   // eslint-disable-next-line no-console
   console.warn(
     "[FarmaCapital] Sin REACT_APP_SUPABASE_URL / REACT_APP_SUPABASE_ANON_KEY: usando placeholder solo para arrancar la UI. " +
-      "Creá o editá el archivo .env en la raíz del proyecto (junto a package.json) y pegá REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase (Settings → API)."
+      "Crea o edita el archivo .env en la raíz del proyecto (junto a package.json) y pega REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase (Settings → API)."
   );
   supabaseUrl = DEV_CLIENT_BOOTSTRAP_URL;
   supabaseAnonKey = DEV_CLIENT_BOOTSTRAP_KEY;

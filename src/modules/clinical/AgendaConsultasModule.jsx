@@ -435,7 +435,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
 
   const guardarNuevaCita = async () => {
     if (mode === "doctora") {
-      showToast("Quien agenda citas es mostrador o administración. Vos atendés desde «Entrar a consulta» y expediente.", "info");
+      showToast("Quien agenda citas es mostrador o administración. Tú atiendes desde «Entrar a consulta» y expediente.", "info");
       return;
     }
     const hoy = hoyISOMexico();
@@ -555,7 +555,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
             {mode === "vendedor"
               ? "Consultas del día y cobros en mostrador; sin detalle clínico completo."
               : mode === "doctora"
-                ? "Consultas del día, ordenadas por hora. Entrá a la ficha con «Entrar a consulta». Sin cobro, sin agendar y sin calendario de huecos: eso lo hace mostrador."
+                ? "Consultas del día, ordenadas por hora. Entra a la ficha con «Entrar a consulta». Sin cobro, sin agendar y sin calendario de huecos: eso lo hace mostrador."
                 : "Vista completa del consultorio: calendario, horarios y expediente."}
           </p>
         </div>
@@ -636,11 +636,11 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
           </div>
           {loadMes && <div style={{ color: C.textMid, fontSize: 13 }}>Cargando citas del día…</div>}
           {!loadMes && accionPrincipalDoctora?.tipo === "vacio" && (
-            <p style={{ color: C.textMid, fontSize: 14, margin: 0 }}>No hay consultas este día. Pasá al día anterior o siguiente si necesitás un historial reciente.</p>
+            <p style={{ color: C.textMid, fontSize: 14, margin: 0 }}>No hay consultas este día. Pasa al día anterior o siguiente si necesitas un historial reciente.</p>
           )}
           {!loadMes && accionPrincipalDoctora?.tipo === "todo_ok" && (
             <p style={{ color: C.green, fontSize: 14, fontWeight: 700, margin: 0 }}>
-              No quedan consultas por atender este día. Podés pasar a otro día o revisar expedientes.
+              No quedan consultas por atender este día. Puedes pasar a otro día o revisar expedientes.
             </p>
           )}
           {!loadMes && accionPrincipalDoctora?.tipo === "continuar" && accionPrincipalDoctora.cita && (
@@ -685,7 +685,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
                 {iniciandoCitaId === accionPrincipalDoctora.cita.id ? "Abriendo ficha…" : "Entrar a consulta"}
               </Btn>
               <p style={{ fontSize: 12, color: C.textDim, marginTop: 10, marginBottom: 0, lineHeight: 1.4 }}>
-                Se abre la ficha con motivo, signos vitales, diagnóstico, receta y notas. Abajo seguís el mismo turno con el mismo horario.
+                Se abre la ficha con motivo, signos vitales, diagnóstico, receta y notas. Abajo sigues el mismo turno con el mismo horario.
               </p>
             </div>
           )}
@@ -706,7 +706,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
               >
                 <div style={{ fontWeight: 800, color: C.amber, fontSize: 13 }}>Pendiente de pago en caja o tienda</div>
                 <p style={{ fontSize: 12, color: C.textMid, margin: "6px 0 0", lineHeight: 1.45 }}>
-                  No se puede avanzar a la ficha clínica hasta que la consulta esté pagada. Si hay otras horas con pago, podés atender esas abajo. El cobro no lo hacés desde esta pantalla.
+                  No se puede avanzar a la ficha clínica hasta que la consulta esté pagada. Si hay otras horas con pago, puedes atender esas abajo. El cobro no lo haces desde esta pantalla.
                 </p>
               </div>
             </div>

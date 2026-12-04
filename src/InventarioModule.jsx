@@ -1350,7 +1350,7 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
             size="medium"
           />
           <div style={{fontSize:11,color:C.textDim,marginTop:8,lineHeight:1.4}}>
-            💡 También podés pegar URL abajo si preferís. Bucket <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>productos</code> · <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>sql/storage_buckets.sql</code>
+            💡 También puedes pegar URL abajo si prefieres. Bucket <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>productos</code> · <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>sql/storage_buckets.sql</code>
           </div>
           <FotosDelCatalogo
             productoId={form.id}
@@ -1479,7 +1479,7 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
                       <div style={{ color: C.textMid, marginBottom: 8 }}>
                         {(parseInt(form.stock, 10) || 0) > 0
                           ? <>Hay {form.stock} pza. en stock pero sin lote PEPS. Al elegir fecha se crea el lote <strong>sin cambiar cantidad ni precio</strong>.</>
-                          : <>Sin stock ni lote. Al elegir fecha se crea un lote de referencia <strong>(0 pza.)</strong> — usá <strong>Recibir mercancía</strong> cuando entren unidades.</>}
+                          : <>Sin stock ni lote. Al elegir fecha se crea un lote de referencia <strong>(0 pza.)</strong> — usa <strong>Recibir mercancía</strong> cuando entren unidades.</>}
                       </div>
                       <input
                         type="date"
@@ -2407,7 +2407,7 @@ function BulkEditProductosModal({ count, onClose, onApplied }) {
     if (activo === "no") patch.activo = false;
 
     if (Object.keys(patch).length === 0) {
-      showToast("Elegí al menos un campo para actualizar.", "warning");
+      showToast("Elige al menos un campo para actualizar.", "warning");
       return;
     }
     setBusy(true);
@@ -4303,7 +4303,7 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
 
   const abrirLotesSeleccion = () => {
     if (selectedIds.length !== 1) {
-      showToast("Seleccioná un solo producto para ver sus lotes.", "warning");
+      showToast("Selecciona un solo producto para ver sus lotes.", "warning");
       return;
     }
     const p = productos.find((x) => x.id === selectedIds[0]);
@@ -4386,7 +4386,7 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
             {selectedIds.length} seleccionado{selectedIds.length !== 1 ? "s" : ""}
           </span>
           <span style={{ fontSize: 11, color: C.textMid, marginRight: 8 }}>
-            Editá desde aquí · quita la selección (✕) para editar celdas sueltas
+            Edita desde aquí · quita la selección (✕) para editar celdas sueltas
           </span>
           <button
             type="button"
@@ -5032,12 +5032,12 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
             </div>
             {((modalLotes.lotes||[]).filter((l) => l.activo !== false)).length===0 ? (
               <div style={{textAlign:"center",padding:40,color:C.textMid,fontSize:13}}>
-                Este producto no tiene lotes. Asigná caducidad en la ficha del producto o usá <strong>📦 Recibir mercancía</strong>.
+                Este producto no tiene lotes. Asigna caducidad en la ficha del producto o usa <strong>📦 Recibir mercancía</strong>.
               </div>
             ) : (
               <>
               <p style={{ margin: "0 0 10px", fontSize: 11, color: C.textMid }}>
-                Editá la fecha de caducidad de cada lote. Los cambios se guardan al salir del campo.
+                Edita la fecha de caducidad de cada lote. Los cambios se guardan al salir del campo.
               </p>
               <table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
                 <thead>

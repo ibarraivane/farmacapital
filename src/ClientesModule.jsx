@@ -303,7 +303,7 @@ function ClienteDetalle({ cliente, onReload, onDeleted }) {
           <div style={{ marginTop:14, padding:"12px 14px", background:C.amberDim, border:`1px solid ${C.amber}44`, borderRadius:10 }}>
             <div style={{ color:C.text, fontWeight:700, fontSize:12, marginBottom:6 }}>🌐 Tienda en línea</div>
             <div style={{ color:C.textMid, fontSize:11, lineHeight:1.45, marginBottom:10 }}>
-              Si el cliente fue dado de alta en sucursal sin clave web, asigná una contraseña para que pueda entrar con correo o teléfono en la tienda.
+              Si el cliente fue dado de alta en sucursal sin clave web, asigna una contraseña para que pueda entrar con correo o teléfono en la tienda.
             </div>
             <button type="button" onClick={asignarPasswordTienda} disabled={saving} style={{ ...mkBtnPrimary(C), opacity: saving ? 0.7 : 1 }}>
               {saving ? "…" : "Asignar contraseña de tienda"}

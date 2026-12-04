@@ -1,4 +1,5 @@
 import { Expediente } from "./patients/Expediente";
+import { formatTelefonoMx } from "../../utils/telefonoMx";
 
 /** Encabezado del paciente en consulta + panel de expediente (alergias / antecedentes). */
 export function Paciente({
@@ -35,7 +36,7 @@ export function Paciente({
       <div style={{ color: C.text, fontWeight: 700, fontSize: 16, marginBottom: 6 }}>
         {citaActual.nombre || citaActual.paciente || "—"}
       </div>
-      <div style={{ color: C.textMid, fontSize: 12 }}>📞 {citaActual.telefono || "—"}</div>
+      <div style={{ color: C.textMid, fontSize: 12 }}>📞 {formatTelefonoMx(citaActual.telefono) || "—"}</div>
       {citaActual.motivo && (
         <div style={{ color: C.textMid, fontSize: 12, marginTop: 8 }}>
           Motivo: <strong style={{ color: C.text }}>{citaActual.motivo}</strong>
