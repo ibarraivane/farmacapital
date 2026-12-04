@@ -16,6 +16,7 @@ import {
   alCambiarAliasBusqueda,
   esTokenTipoSku,
   palabrasConPartes,
+  tokensDeConsulta,
 } from "../lib/busqueda/normalizar";
 import { CATALOG_NAME_LIKE_KINDS, getProductoIndexado, tieneStockPositivo } from "../lib/busqueda/indice";
 
@@ -126,7 +127,7 @@ function claseDeToken(t) {
       unidad: isCatalogUnitToken(t),
       ambiguo: AMBIGUOUS_SHORT_SUBSTRING_TOKENS.has(t),
       // Dosis y medidas (500mg, 7cm) son exactas: 400iu no es una errata de 1000iu.
-      fuzzy: t.length >= 5 && !/\d/.test(t) && !esTokenTipoSku(t),
+      fuzzy: t.length >= 5 && !/[\d\s]/.test(t) && !esTokenTipoSku(t),
     };
     if (tokenClaseCache.size > 500) tokenClaseCache.clear();
     tokenClaseCache.set(t, c);
@@ -161,9 +162,27 @@ function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [] } = {
     return matchesAmbiguousShortCatalogToken(t, fieldNorm);
   }
   if (tokenMatchesInNormalizedHaystack(t, fieldNorm)) return true;
+  if (coincideSinGuion(t, fieldNorm)) return true;
   // Un código no se corrige por typo: "paracetmol" contra un SKU solo gasta tiempo.
   if (clase.fuzzy && !esCodigo && normalizedTextFuzzyMatch(t, fieldNorm)) return true;
   return false;
+}
+
+const sinGuionCache = new Map();
+function sinGuion(fieldNorm) {
+  let v = sinGuionCache.get(fieldNorm);
+  if (v === undefined) {
+    v = fieldNorm.replace(/-/g, "");
+    if (sinGuionCache.size > 30000) sinGuionCache.clear();
+    sinGuionCache.set(fieldNorm, v);
+  }
+  return v;
+}
+
+/** Códigos de marca con guion: "xl3" encuentra "XL-3" y "xl-3" encuentra "XL3". */
+function coincideSinGuion(tok, fieldNorm) {
+  if (tok.includes("-")) return tokenMatchesInNormalizedHaystack(tok.replace(/-/g, ""), fieldNorm);
+  return fieldNorm.includes("-") && tokenMatchesInNormalizedHaystack(tok, sinGuion(fieldNorm));
 }
 
 const prepCache = new Map();
@@ -174,7 +193,7 @@ function prepararConsulta(queryRaw) {
   const hit = prepCache.get(key);
   if (hit) return hit;
   const q = normalizeCatalogSearchQuery(key);
-  const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+  const tokens = tokensDeConsulta(q);
   const required = requiredCatalogQueryTokens(tokens);
   const prep = {
     raw: key,
@@ -224,6 +243,7 @@ const MODO_SOLO_TYPO = 2;
  */
 function modoDeCoincidencia(tok, hay) {
   if (hay.includes(tok)) return MODO_COMPLETO;
+  if (tok.includes("-") && hay.includes(tok.replace(/-/g, ""))) return MODO_COMPLETO;
   const clase = claseDeToken(tok);
   for (const alt of vernacularAltsForToken(tok)) {
     if (alt !== tok && hay.includes(alt)) return MODO_COMPLETO;
@@ -761,6 +781,11 @@ export function catalogProductMatchesBusqueda(product, queryRaw, options = {}) {
     if (field === directQ) return true;
     // Evita desloratadina al buscar loratadina; permite "loratadina ambroxol".
     if (isAffixedSubstanceCollision(field, directQ)) continue;
+    if (directQ.length <= 3 && /^[a-z]+$/.test(directQ)) {
+      // "tos" no es "ricitos": las palabras cortas solo al inicio de palabra.
+      if (field === directQ || field.startsWith(`${directQ}`) || field.includes(` ${directQ}`) || field.includes(`-${directQ}`) || field.includes(`/${directQ}`)) return true;
+      continue;
+    }
     if (field.includes(directQ)) return true;
   }
 

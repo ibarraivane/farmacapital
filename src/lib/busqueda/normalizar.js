@@ -109,32 +109,77 @@ export function normalizarCampo(s) {
 
 let aliasReemplazos = new Map();
 let aliasSinonimos = new Map();
+let frasesReemplazo = new Map();
+let frasesSinonimo = new Map();
 const oyentesAlias = [];
+
+/** Frases agrupadas por su primera palabra, las más largas primero. */
+function agruparFrases(frases) {
+  const porPrimera = new Map();
+  for (const f of frases) {
+    const lista = porPrimera.get(f.palabras[0]) || [];
+    lista.push(f);
+    porPrimera.set(f.palabras[0], lista);
+  }
+  for (const lista of porPrimera.values()) lista.sort((x, y) => y.palabras.length - x.palabras.length);
+  return porPrimera;
+}
+
+/** Recorre las palabras y, donde empieza una frase conocida, la cambia por `convertir(frase)`. */
+function aplicarFrases(palabras, porPrimera, convertir) {
+  if (!porPrimera.size) return palabras;
+  const out = [];
+  let i = 0;
+  while (i < palabras.length) {
+    const candidatas = porPrimera.get(palabras[i]);
+    const desde = i;
+    const hit = candidatas?.find((f) => f.palabras.every((w, k) => palabras[desde + k] === w));
+    if (hit) {
+      out.push(convertir(hit));
+      i += hit.palabras.length;
+    } else {
+      out.push(palabras[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
 
 /**
  * Carga la tabla busqueda_alias (filas {termino, apunta_a, tipo, activo}).
- * - errata / abreviatura: la palabra se reemplaza en la consulta.
- * - sinonimo: la palabra se mantiene y se añade como alternativa (OR).
- * Los términos se normalizan igual que la consulta.
+ * - errata / abreviatura: la palabra (o frase) se reemplaza en la consulta.
+ * - sinonimo: la palabra (o frase) se mantiene y se añade como alternativa (OR).
+ * Los términos pueden ser frases de varias palabras ("agua oxigenada"); se
+ * normalizan igual que la consulta.
  */
 export function setAliasBusqueda(filas) {
   const reemplazos = new Map();
   const sinonimos = new Map();
+  const reemplazoFrases = [];
+  const sinonimoFrases = new Map();
   for (const f of Array.isArray(filas) ? filas : []) {
     if (!f || f.activo === false) continue;
     const termino = normalizarCampo(f.termino);
     const destino = normalizarCampo(f.apunta_a);
-    if (!termino || !destino || termino === destino || /\s/.test(termino)) continue;
+    if (!termino || !destino || termino === destino) continue;
+    const esFrase = /\s/.test(termino);
     if (f.tipo === "sinonimo") {
       const lista = sinonimos.get(termino) || [];
       if (!lista.includes(destino)) lista.push(destino);
       sinonimos.set(termino, lista);
+      if (esFrase) sinonimoFrases.set(termino, { palabras: termino.split(" "), texto: termino });
+    } else if (esFrase) {
+      if (!reemplazoFrases.some((r) => r.texto === termino)) {
+        reemplazoFrases.push({ palabras: termino.split(" "), texto: termino, destino });
+      }
     } else if (!reemplazos.has(termino)) {
       reemplazos.set(termino, destino);
     }
   }
   aliasReemplazos = reemplazos;
   aliasSinonimos = sinonimos;
+  frasesReemplazo = agruparFrases(reemplazoFrases);
+  frasesSinonimo = agruparFrases([...sinonimoFrases.values()]);
   for (const fn of oyentesAlias) fn();
 }
 
@@ -150,10 +195,14 @@ export function alCambiarAliasBusqueda(fn) {
 /**
  * Consulta del usuario. Misma normalización que los campos, más los
  * reemplazos de errata/abreviatura de busqueda_alias (o `opciones.alias`).
+ * Las frases de errata/abreviatura se sustituyen enteras antes de mirar palabra por palabra.
  */
 export function normalizarConsulta(q, opciones = {}) {
   let t = normalizarCampo(q);
   if (!t) return "";
+  if (frasesReemplazo.size && !opciones.alias) {
+    t = aplicarFrases(t.split(" "), frasesReemplazo, (f) => f.destino).join(" ");
+  }
   const alias = opciones.alias || aliasReemplazos;
   if (alias && typeof alias.get === "function" && alias.size) {
     t = t
@@ -164,7 +213,17 @@ export function normalizarConsulta(q, opciones = {}) {
   return t;
 }
 
-/** Palabras de un texto ya normalizado, más sus partes separadas por guion/diagonal. */
+/**
+ * Tokens de una consulta ya normalizada. Una frase de tipo sinónimo
+ * ("agua oxigenada") viaja como UN token con espacios, para buscarla tal cual
+ * o por sus equivalentes.
+ */
+export function tokensDeConsulta(qNorm) {
+  const palabras = String(qNorm || "").split(/\s+/).filter(Boolean);
+  return aplicarFrases(palabras, frasesSinonimo, (f) => f.texto);
+}
+
+/** Palabras de un texto ya normalizado, más sus partes separadas por guion/diagonal y la palabra sin ellos (xl-3 → xl3). */
 export function palabrasConPartes(textoNorm) {
   const out = [];
   const visto = new Set();
@@ -177,7 +236,10 @@ export function palabrasConPartes(textoNorm) {
   for (const w of String(textoNorm || "").split(/\s+/)) {
     if (!w) continue;
     push(w);
-    if (/[-/]/.test(w)) for (const p of w.split(/[-/]+/)) push(p);
+    if (/[-/]/.test(w)) {
+      for (const p of w.split(/[-/]+/)) push(p);
+      push(w.replace(/[-/]/g, ""));
+    }
   }
   return out;
 }

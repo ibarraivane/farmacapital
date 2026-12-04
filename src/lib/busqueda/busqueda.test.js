@@ -94,7 +94,8 @@ describe("normalizarCampo / normalizarConsulta", () => {
 
   test("palabrasConPartes", () => {
     expect(palabrasConPartes("paracetamol/cafeina band-aid")).toEqual([
-      "paracetamol/cafeina", "paracetamol", "cafeina", "band-aid", "band", "aid",
+      "paracetamol/cafeina", "paracetamol", "cafeina", "paracetamolcafeina",
+      "band-aid", "band", "aid", "bandaid",
     ]);
   });
 
@@ -390,5 +391,32 @@ describe("rendimiento con 2,400 productos sintéticos", () => {
     const r = buscarProductos(productos, "bayer", { modo: "inventario", exacto: false });
     const rangos = r.map((p) => inventarioSearchRelevanceRank(p, "bayer"));
     expect([...rangos].sort((a, b) => a - b)).toEqual(rangos);
+  });
+});
+
+describe("códigos de marca con guion (3.7)", () => {
+  const catalogo = [
+    P(1, { nombre: "Nebulizador XL-3", marca: "Genérico", sku: "FC-00000001", codigo_barras: "7501000000011" }),
+    P(2, { nombre: "Glucómetro XL3 Plus", marca: "Genérico", sku: "FC-00000002", codigo_barras: "7501000000028" }),
+    P(3, { nombre: "Jabón Ricitos de Oro", marca: "Genérico", sku: "FC-00000003", codigo_barras: "7501000000035" }),
+  ];
+
+  test.each(["xl3", "xl-3", "XL-3", "nebulizador xl3"])("«%s» encuentra XL-3", (q) => {
+    expect(buscarProductos(catalogo, q).map((p) => p.id)).toContain(1);
+  });
+
+  test("xl3 y XL-3 se encuentran entre sí sin traer lo ajeno", () => {
+    expect(buscarProductos(catalogo, "xl3").map((p) => p.id).sort()).toEqual([1, 2]);
+    expect(buscarProductos(catalogo, "xl-3").map((p) => p.id).sort()).toEqual([1, 2]);
+  });
+});
+
+describe("palabras cortas al inicio de palabra (3.5)", () => {
+  const catalogo = [
+    P(1, { nombre: "Jarabe para la Tos Infantil", marca: "Genérico", sku: "FC-00000001", codigo_barras: "7501000000011" }),
+    P(2, { nombre: "Jabón Ricitos de Oro", marca: "Genérico", sku: "FC-00000002", codigo_barras: "7501000000028" }),
+  ];
+  test("«tos» no está dentro de «ricitos»", () => {
+    expect(buscarProductos(catalogo, "tos").map((p) => p.id)).toEqual([1]);
   });
 });

@@ -50,6 +50,16 @@ function ok(cond, msg) {
   if (!cond) fallos.push(msg);
 }
 
+function archivoMejoras() {
+  const dir = path.join(root, "sql");
+  const f = fs
+    .readdirSync(dir)
+    .filter((n) => /^patch_busqueda_mejoras_\d{8}\.sql$/.test(n))
+    .sort()
+    .pop();
+  return f ? path.join(dir, f) : null;
+}
+
 function archivoParche() {
   const dir = path.join(root, "sql");
   const f = fs
@@ -95,6 +105,13 @@ const PRODUCTOS = [
   P("T-BUS-022", { nombre: "Citalopram 20 mg", marca: "Genérico", principio_activo: "Citalopram", concentracion: "20 mg", presentacion: "14 tabletas", codigo_barras: "7501000000219" }),
   P("T-BUS-023", { nombre: "Esomeprazol 40 mg", marca: "Genérico", principio_activo: "Esomeprazol", concentracion: "40 mg", presentacion: "14 tabletas", codigo_barras: "7501000000226" }),
   P("T-BUS-024", { nombre: "Crema Manzanilla Ricitos de Oro", marca: "Ricitos de Oro", categoria: "Cuidado bebé", codigo_barras: "7501000000233" }),
+  P("T-BUS-025", { nombre: "Jarabe para la Tos Infantil", marca: "Genérico", categoria: "Respiratorio", presentacion: "120 ml", codigo_barras: "7501000000240" }),
+  P("T-BUS-026", { nombre: "Nebulizador XL-3", marca: "Genérico", categoria: "Dispositivo médico", codigo_barras: "7501000000257" }),
+  P("T-BUS-027", { nombre: "Postday", marca: "Genérico", principio_activo: "Levonorgestrel", concentracion: "1.5 mg", presentacion: "1 tableta", codigo_barras: "7501000000264" }),
+  P("T-BUS-028", { nombre: "Agua Oxigenada", marca: "Genérico", categoria: "Botiquín", presentacion: "480 ml", codigo_barras: "7501000000271" }),
+  P("T-BUS-029", { nombre: "Peróxido de Hidrógeno 3 %", marca: "Genérico", categoria: "Botiquín", presentacion: "120 ml", codigo_barras: "7501000000288" }),
+  P("T-BUS-030", { nombre: "Merthiolate Solución", marca: "Genérico", categoria: "Botiquín", presentacion: "30 ml", codigo_barras: "7501000000295" }),
+  P("T-BUS-031", { nombre: "Butilhioscina 10 mg", marca: "Genérico", principio_activo: "Butilhioscina", concentracion: "10 mg", presentacion: "10 grageas", codigo_barras: "7501000000301" }),
   P("T-BUS-020", { nombre: "Cepillo Dental", marca: "Colgate", categoria: "Higiene", activo: false, codigo_barras: "7501000000196" }),
 ];
 
@@ -297,6 +314,66 @@ async function aliasAdmin(c, tok, ids) {
   ok(Array.isArray(l.rows[0].r), "el admin lista las búsquedas sin resultado");
 }
 
+async function mejoras(c, tok, ids) {
+  const T = tok.empleado;
+  const hay = (rows, sku) => rows.some((x) => Number(x.id) === ids[sku]);
+
+  // 3.5 palabras cortas al inicio de palabra
+  const tos = await buscar(c, T, "tos");
+  ok(hay(tos, "T-BUS-025"), "3.5: «tos» trae el jarabe para la tos");
+  ok(!hay(tos, "T-BUS-024"), "3.5: «tos» no trae «Ricitos de Oro»");
+  ok(hay(await buscar(c, T, "jarabe tos"), "T-BUS-025"), "3.5: «jarabe tos» sigue encontrando el jarabe");
+
+  // 3.7 códigos con guion
+  for (const q of ["xl3", "xl-3", "XL-3", "nebulizador xl3"]) {
+    ok(hay(await buscar(c, T, q), "T-BUS-026"), `3.7: «${q}» encuentra «Nebulizador XL-3»`);
+  }
+  const txt = (await c.query("select busqueda_texto from public.productos where id = $1", [ids["T-BUS-026"]])).rows[0].busqueda_texto;
+  ok(txt.split(" | ").length === 9 && txt.split(" | ")[8].includes("nebulizador xl3"), "3.7: busqueda_texto lleva la parte 9 sin guiones");
+  const txt2 = (await c.query("select busqueda_texto from public.productos where id = $1", [ids["T-BUS-001"]])).rows[0].busqueda_texto;
+  ok(txt2.split(" | ").length === 8, "3.7: sin guion no hay parte 9");
+
+  // 3.6 semilla de una palabra
+  ok(hay(await buscar(c, T, "buscapina"), "T-BUS-031"), "3.6: buscapina → butilhioscina");
+  ok(hay(await buscar(c, T, "mertiolate"), "T-BUS-030"), "3.6: mertiolate (errata) → merthiolate");
+  ok(hay(await buscar(c, T, "postday"), "T-BUS-027"), "3.6: postday encuentra el producto");
+
+  // 3.6 frases: sinónimo = la frase tal cual O sus equivalentes
+  const agua = await buscar(c, T, "agua oxigenada");
+  ok(hay(agua, "T-BUS-028") && hay(agua, "T-BUS-029"), "3.6: «agua oxigenada» trae el producto con ese nombre y el peróxido");
+  const pastilla = await buscar(c, T, "pastilla del día siguiente");
+  ok(hay(pastilla, "T-BUS-027"), "3.6: «pastilla del día siguiente» → levonorgestrel");
+  ok(pastilla.length === 1, "3.6: la frase no arrastra productos que solo dicen «pastilla»");
+
+  // 3.6 admin: frases, errata de frase y límites
+  const g = (await c.query(
+    "select public.admin_guardar_busqueda_alias($1::uuid, null, 'Tabletero  Semanal', 'pastillero', 'sinonimo', true) as r",
+    [tok.admin]
+  )).rows[0].r;
+  ok(g.termino === "tabletero semanal", "3.6: el admin guarda una frase normalizada");
+  ok(hay(await buscar(c, T, "tabletero semanal"), "T-BUS-018"), "3.6: la frase nueva se usa en la búsqueda");
+  await c.query("select public.admin_guardar_busqueda_alias($1::uuid, $2, 'tabletero semanal', 'pastillero', 'sinonimo', false)", [tok.admin, g.id]);
+  ok(!hay(await buscar(c, T, "tabletero semanal"), "T-BUS-018"), "3.6: la frase inactiva no se usa");
+  await c.query("select public.admin_eliminar_busqueda_alias($1::uuid, $2)", [tok.admin, g.id]);
+
+  const er = (await c.query(
+    "select public.admin_guardar_busqueda_alias($1::uuid, null, 'pastilla de emergencia', 'levonorgestrel', 'errata', true) as r",
+    [tok.admin]
+  )).rows[0].r;
+  ok(hay(await buscar(c, T, "pastilla de emergencia"), "T-BUS-027"), "3.6: errata de frase reemplaza la frase entera");
+  await c.query("select public.admin_eliminar_busqueda_alias($1::uuid, $2)", [tok.admin, er.id]);
+
+  await c.query("savepoint largo");
+  let fallo = false;
+  try {
+    await c.query("select public.admin_guardar_busqueda_alias($1::uuid, null, 'a b c d e f g', 'x', 'sinonimo', true)", [tok.admin]);
+  } catch {
+    fallo = true;
+  }
+  await c.query("rollback to savepoint largo");
+  ok(fallo, "3.6: un término de más de 6 palabras se rechaza");
+}
+
 async function lecturasCatalogo(c, tok, ids) {
   await c.query("insert into public.lotes (producto_id, numero_lote, fecha_caducidad, cantidad_actual) values ($1, 'L1', '2030-01-01', 3)", [ids["T-BUS-001"]]);
   await c.query("update public.productos set costo = 12.5 where id = $1", [ids["T-BUS-001"]]);
@@ -385,6 +462,8 @@ async function main() {
     if (scaffold) {
       await c.query(fs.readFileSync(path.join(__dirname, "busqueda", "scaffold_local.sql"), "utf8"));
       await c.query(fs.readFileSync(archivoParche(), "utf8"));
+      const m = archivoMejoras();
+      if (m) await c.query(fs.readFileSync(m, "utf8"));
     }
     const tok = {
       admin: process.env.BUSQUEDA_TOKEN_ADMIN || (scaffold ? TOKEN_ADMIN_SCAFFOLD : ""),
@@ -404,6 +483,11 @@ async function main() {
     await bateria(c, tok, ids);
     await seguridad(c, tok);
     await aliasAdmin(c, tok, ids);
+    const hayMejoras = (await c.query(
+      "select coalesce(obj_description('public.fc_producto_busqueda_texto(public.productos)'::regprocedure, 'pg_proc'), '') like '%mejoras 20261204%' as m"
+    )).rows[0].m;
+    if (hayMejoras) await mejoras(c, tok, ids);
+    else console.log("  (sin patch_busqueda_mejoras aplicado: se omiten las verificaciones 3.5-3.7)");
     await lecturasCatalogo(c, tok, ids);
     await rollbackSeguro(c, tok);
     if (args.has("--perf")) await rendimiento(c, tok.empleado);

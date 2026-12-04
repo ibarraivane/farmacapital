@@ -99,7 +99,9 @@ function construirEntrada(p, crudo) {
   const tokens = new Set();
   for (const e of nameLike) for (const w of palabrasConPartes(e.norm)) tokens.add(w);
   // Todo el texto junto: filtro barato ("¿esta subcadena existe en algún campo?").
-  const hay = entriesInv.map((e) => e.norm).join("\n");
+  let hay = entriesInv.map((e) => e.norm).join("\n");
+  // Códigos con guion (XL-3): también existe la forma pegada, para que "xl3" pase el filtro barato.
+  for (const e of nameLike) if (e.norm.includes("-")) hay += "\n" + e.norm.replace(/-/g, "");
   return { p, crudo, norm, entries, entriesInv, nameLike, tokens, hay };
 }
 
