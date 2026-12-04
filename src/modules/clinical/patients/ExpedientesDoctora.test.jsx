@@ -1,88 +1,55 @@
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import ExpedientesDoctora from "./ExpedientesDoctora";
 import { supabase } from "../../../supabase";
 
 jest.mock("../../../supabase", () => ({
-  supabase: {
-    rpc: jest.fn(),
-    from: jest.fn(),
-  },
+  supabase: { rpc: jest.fn(), from: jest.fn() },
 }));
 
-const PACIENTE = {
-  telefono: "525537275035",
-  nombre: "Ivan ibarra",
-  ultima: "2026-07-30",
-  primera: "2026-04-19",
-  n: 2,
-  n_completadas: 2,
-};
-
-const CITA = {
-  id: 11,
-  nombre: "Ivan ibarra",
-  telefono: "525537275035",
-  fecha: "2026-07-30",
-  hora: "09:00",
-  motivo: "Control",
-  estado: "completada",
-  diagnostico: "HTA",
-  signos_vitales: { ta: "128/82", peso: "68.2", talla: "162", fc: "74", temp: "36.6", sat: "97" },
-  expediente_json: { edad: "34", sexo: "M", alergias: "Ninguna", antecedentes: "" },
-  medicamentos_prescritos: [],
-  procedimientos_realizados: [],
-  notas_medico: "",
-  consumo_consulta: [],
-};
+const CON_ID = { telefono: "525537275035", nombre: "Ivan ibarra", ultima: "2026-07-30", primera: "2026-04-19", n: 2, n_completadas: 2, cliente_id: 41 };
+const LEGADO = { telefono: "525599998888", nombre: "Paciente Viejo", ultima: "2026-06-01", primera: "2026-06-01", n: 1, n_completadas: 1, cliente_id: null };
 
 beforeEach(() => {
+  sessionStorage.clear();
   sessionStorage.setItem("farmacapital_session_token", "tok");
   supabase.rpc.mockImplementation((name) => {
-    if (name === "empleado_listar_pacientes_expedientes") {
-      return Promise.resolve({ data: [PACIENTE], error: null });
-    }
-    if (name === "empleado_listar_citas_expediente_paciente") {
-      return Promise.resolve({ data: [CITA], error: null });
-    }
+    if (name === "empleado_listar_pacientes_expedientes") return Promise.resolve({ data: [CON_ID, LEGADO], error: null });
+    if (name === "medico_resolver_cliente_expediente") return Promise.resolve({ data: { success: true, cliente_id: 77 }, error: null });
     return Promise.resolve({ data: null, error: null });
-  });
-  const single = jest.fn().mockResolvedValue({
-    data: { ...CITA, consumibles_consulta: [] },
-    error: null,
-  });
-  supabase.from.mockReturnValue({
-    select: () => ({
-      eq: () => ({
-        single,
-        neq: () => ({
-          order: () => ({
-            order: () => Promise.resolve({ data: [CITA], error: null }),
-          }),
-        }),
-      }),
-    }),
   });
 });
 
-test("cerrar la ficha vuelve al expediente del paciente, no a la lista", async () => {
-  render(<ExpedientesDoctora />);
-
+test("«Ver expediente» navega a la página completa, sin popup", async () => {
+  const onNavigate = jest.fn();
+  render(<ExpedientesDoctora onNavigate={onNavigate} />);
   await screen.findByText("Ivan ibarra");
-  fireEvent.click(screen.getByRole("button", { name: /Ver expediente/i }));
+  fireEvent.click(screen.getAllByRole("button", { name: /Ver expediente/i })[0]);
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("expediente", { clienteId: 41 }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(supabase.rpc).not.toHaveBeenCalledWith("medico_resolver_cliente_expediente", expect.anything());
+});
 
-  expect(await screen.findByTestId("evolucion-clinica")).toBeInTheDocument();
-  expect(screen.getByText(/Historial de consultas/i)).toBeInTheDocument();
-  expect(screen.getByText(/Evolución en el tiempo/i)).toBeInTheDocument();
+test("un paciente viejo solo con teléfono se resuelve a su cliente_id", async () => {
+  const onNavigate = jest.fn();
+  render(<ExpedientesDoctora onNavigate={onNavigate} />);
+  await screen.findByText("Paciente Viejo");
+  fireEvent.click(screen.getAllByRole("button", { name: /Ver expediente/i })[1]);
+  await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("expediente", { clienteId: 77 }));
+  expect(supabase.rpc).toHaveBeenCalledWith(
+    "medico_resolver_cliente_expediente",
+    expect.objectContaining({ p_telefono: "525599998888" })
+  );
+});
 
-  fireEvent.click(screen.getByRole("button", { name: /Ver ficha completa/i }));
-  expect(await screen.findByText(/Solo lectura/i)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: /Volver a citas/i })).toBeInTheDocument();
-  expect(screen.queryByText(/Historial de consultas/i)).toBeNull();
+test("la búsqueda se conserva al volver de la página", async () => {
+  const { unmount } = render(<ExpedientesDoctora onNavigate={jest.fn()} />);
+  await screen.findByText("Ivan ibarra");
+  fireEvent.change(screen.getByPlaceholderText(/Buscar por nombre/i), { target: { value: "Viejo" } });
+  expect(screen.queryByText("Ivan ibarra")).toBeNull();
+  unmount();
 
-  fireEvent.click(screen.getByRole("button", { name: /Volver a citas/i }));
-  expect(await screen.findByText(/Historial de consultas/i)).toBeInTheDocument();
-  expect(screen.getByTestId("evolucion-clinica")).toBeInTheDocument();
-  const listHeading = screen.getByRole("heading", { name: /Expedientes/i });
-  expect(listHeading).toBeInTheDocument();
-  expect(within(document.body).getByText(/Expediente clínico/i)).toBeInTheDocument();
+  render(<ExpedientesDoctora onNavigate={jest.fn()} />);
+  await screen.findByText("Paciente Viejo");
+  expect(screen.getByPlaceholderText(/Buscar por nombre/i)).toHaveValue("Viejo");
+  expect(screen.queryByText("Ivan ibarra")).toBeNull();
 });

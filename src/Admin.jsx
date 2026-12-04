@@ -13,10 +13,11 @@ import { pedidoEnColaOnline, fetchPedidosTiendaPendientesMerged } from "./utils/
 import AgendaConsultasModule from "./modules/clinical/AgendaConsultasModule";
 import FichaConsultaPage from "./modules/clinical/FichaConsultaPage";
 import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
+import ExpedientePagina from "./modules/clinical/patients/ExpedientePagina";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
-import { adminPathnameToPageId, adminPathnameToCitaId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
+import { adminPathnameToPageId, adminPathnameToCitaId, adminPathnameToClienteId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
 import { TIENDA_BANNER_DESTINOS, resolveTiendaPage } from "./shared/tiendaRoutes";
 import { initBillingListeners } from "./modules/billing/core/initBillingListeners";
 import { canAccessRoute } from "./core/security/routeGuard";
@@ -1919,9 +1920,11 @@ export default function FarmaCapitalAdmin(){
     } catch (_) { /* noop */ }
   }
   const [consultaCitaId, setConsultaCitaId] = useState(() => adminPathnameToCitaId(window.location.pathname));
+  const [expedienteClienteId, setExpedienteClienteId] = useState(() => adminPathnameToClienteId(window.location.pathname));
   const [page, setPage] = useState(() => {
     let fromUrl = adminPathnameToPageId(window.location.pathname);
     if (fromUrl === "consulta" && !adminPathnameToCitaId(window.location.pathname)) fromUrl = "agenda";
+    if (fromUrl === "expediente" && !adminPathnameToClienteId(window.location.pathname)) fromUrl = "exp_dr";
     const raw0 = fromUrl || sessionStorage.getItem("farmacapital_active_page") || "dash";
     const { page: p, invTab, posTab, dashTab } = migratePageId(raw0);
     applyPosTabHint(posTab);
@@ -1968,6 +1971,20 @@ export default function FarmaCapitalAdmin(){
 
   // setPageAndSave(id) o setPageAndSave(id, { tab: "reabasto" }) para deep-link a tabs del hub.
   const setPageAndSave = (p, opts = {}) => {
+    if (p === "expediente") {
+      const clienteId = Number(opts?.clienteId);
+      if (!clienteId) return;
+      setExpedienteClienteId(clienteId);
+      setPage("expediente");
+      try {
+        const url = pageIdToAdminPath("expediente", { clienteId });
+        if (window.location.pathname !== url) {
+          window.history.pushState({ farmacapitalPage: "expediente", clienteId }, "", url);
+        }
+      } catch (_) { /* noop */ }
+      if (sidebarOverlay) setMobileNavOpen(false);
+      return;
+    }
     if (p === "consulta") {
       const citaId = Number(opts?.citaId);
       if (!citaId) return;
@@ -2047,6 +2064,14 @@ export default function FarmaCapitalAdmin(){
     const onPop = () => {
       const id = adminPathnameToPageId(window.location.pathname);
       if (!id) return;
+      if (id === "expediente") {
+        const clienteId = adminPathnameToClienteId(window.location.pathname);
+        if (clienteId) {
+          setExpedienteClienteId(clienteId);
+          setPage("expediente");
+          return;
+        }
+      }
       if (id === "consulta") {
         const citaId = adminPathnameToCitaId(window.location.pathname);
         if (citaId) {
@@ -2340,8 +2365,17 @@ export default function FarmaCapitalAdmin(){
       setPage("consulta");
       return;
     }
+    if (fromUrl === "expediente" && adminPathnameToClienteId(window.location.pathname)) {
+      if (!canAccessRoute(usuario.rol, "/expediente") || !puedeVerModulo(usuario, "expediente")) {
+        const inicio = usuario.rol === "vendedor" ? "midia" : usuario.rol === "doctora" ? "cons_dr" : "dash";
+        setPageAndSave(inicio);
+        return;
+      }
+      setPage("expediente");
+      return;
+    }
     if (fromUrl) {
-      const migrated = migratePageId(fromUrl === "consulta" ? "agenda" : fromUrl);
+      const migrated = migratePageId(fromUrl === "consulta" ? "agenda" : fromUrl === "expediente" ? "exp_dr" : fromUrl);
       let next = migrated.page;
       if (rolEsAdmin(usuario.rol) && next === "cons_dr") next = "agenda";
       applyPosTabHint(migrated.posTab);
@@ -2440,7 +2474,17 @@ export default function FarmaCapitalAdmin(){
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
       case "consulta":
         return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
-      case "exp_dr":    return <ExpedientesDoctora />;
+      case "exp_dr":    return <ExpedientesDoctora onNavigate={setPageAndSave} />;
+      case "expediente":
+        if (!canAccessRoute(usuario.rol, "/expediente")) return null;
+        return (
+          <ExpedientePagina
+            clienteId={expedienteClienteId}
+            usuario={usuario}
+            onVolver={() => setPageAndSave("exp_dr")}
+            onNavigate={setPageAndSave}
+          />
+        );
       case "ped_online":
         return <POS negocio={neg} usuario={usuario} initialTab="online" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout} />;
       case "inventario":
