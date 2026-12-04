@@ -15,31 +15,38 @@ export default function PosAtencionRapida({ servicios, onAdd, C }) {
       style={{
         display: "flex",
         gap: 8,
-        flexWrap: "wrap",
+        flexWrap: "nowrap",
+        overflowX: "auto",
         alignItems: "center",
         marginBottom: 12,
       }}
     >
-      <span style={{ fontSize: 13, fontWeight: 800, color: C.textMid, marginRight: 2 }}>Atención</span>
+      <span style={{ fontSize: 13, fontWeight: 800, color: C.textMid, marginRight: 2, flexShrink: 0 }}>Atención</span>
       {lista.map((p) => (
         <button
           key={p.id}
           type="button"
           onClick={() => onAdd(p)}
           style={{
-            minHeight: 52,
-            padding: "12px 18px",
-            borderRadius: 12,
-            border: `2px solid ${C.teal}`,
-            background: C.tealDim,
-            color: "#0e7490",
-            fontWeight: 800,
-            fontSize: 16,
+            flexShrink: 0,
+            height: 40,
+            padding: "0 14px",
+            borderRadius: 9999,
+            border: "1px solid #e2e8f0",
+            background: "#ffffff",
+            color: "#334155",
+            fontWeight: 600,
+            fontSize: 14,
             cursor: "pointer",
             fontFamily: "inherit",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            whiteSpace: "nowrap",
           }}
         >
-          {etiquetaCortaAtencion(p)} {$(pesoPublico(p.precio))}
+          {etiquetaCortaAtencion(p)}
+          <span style={{ color: C.teal, fontWeight: 700 }}>{$(pesoPublico(p.precio))}</span>
         </button>
       ))}
     </div>
