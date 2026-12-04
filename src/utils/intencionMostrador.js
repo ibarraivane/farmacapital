@@ -64,9 +64,21 @@ const INTENCIONES_MOSTRADOR = [
   { id: "formula-infantil", label: "fórmula infantil", q: ["formula", "formula bebe", "leche formula", "leche de formula", "leche para bebe"], name: ["nan", "enfamil", "similac"] },
 ];
 
+const normCache = new Map();
+function norm(v) {
+  const key = v == null ? "" : String(v);
+  let out = normCache.get(key);
+  if (out === undefined) {
+    out = normalizeForSearch(key);
+    if (normCache.size > 20000) normCache.clear();
+    normCache.set(key, out);
+  }
+  return out;
+}
+
 function textHas(haystack, needle) {
-  const h = normalizeForSearch(haystack);
-  const n = normalizeForSearch(needle);
+  const h = norm(haystack);
+  const n = norm(needle);
   return Boolean(h && n && (` ${h} `).includes(` ${n} `));
 }
 
@@ -98,7 +110,19 @@ function queryMatchesPhrase(query, phrase) {
 }
 
 /** Devuelve primero las intenciones más específicas y evita mezclar una general. */
+const intencionesCache = new Map();
+
 export function intencionesParaConsulta(queryRaw) {
+  const key = queryRaw == null ? "" : String(queryRaw);
+  const hit = intencionesCache.get(key);
+  if (hit) return hit;
+  const out = calcularIntenciones(key);
+  if (intencionesCache.size > 200) intencionesCache.clear();
+  intencionesCache.set(key, out);
+  return out;
+}
+
+function calcularIntenciones(queryRaw) {
   const query = normalizeForSearch(queryRaw);
   if (query.length < 3 || /^\d+$/.test(query)) return [];
   const found = INTENCIONES_MOSTRADOR.filter((intent) => intent.q.some((q) => queryMatchesPhrase(query, q)))

@@ -1099,13 +1099,13 @@ function ItemCotizacion({ item, rpc }) {
       let { data, error } = await supabase.rpc("admin_buscar_productos_cotizacion", {
         p_session_token: tok,
         p_busqueda: q,
-        p_limite: 6,
+        p_limite: 20,
       });
       if (error && /does not exist|schema cache/i.test(error.message || "")) {
         const fb = await supabase.rpc("empleado_buscar_productos_venta", {
           p_session_token: tok,
           p_busqueda: q,
-          p_limite: 6,
+          p_limite: 20,
         });
         data = fb.data;
         error = fb.error;
@@ -1350,6 +1350,8 @@ function ItemCotizacion({ item, rpc }) {
                     border: `1px solid ${C.border}`,
                     borderRadius: 8,
                     overflow: "hidden",
+                    maxHeight: 320,
+                    overflowY: "auto",
                   }}
                 >
                   {hits.map((h) => {

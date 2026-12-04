@@ -7,6 +7,8 @@ import { C_LIGHT } from "./constants";
 import { supabase } from "./supabase";
 import { showToast, HorizontalScrollSync } from "./ui";
 import { inventarioProductMatchesBusqueda, inventarioSearchRelevanceRank, normalizeCatalogSearchQuery } from "./utils/fuzzySearch";
+import { buscarProductos } from "./lib/busqueda/buscar";
+import { tieneStockPositivo } from "./lib/busqueda/indice";
 import { normalizeForSearch } from "./utils";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
 import { etiquetaProductoInventario } from "./utils/parseNombreProducto";
@@ -31,9 +33,10 @@ function loteRowProducto(lote, prodById) {
   return { ...fromRpc, ...fromCatalog };
 }
 
-function loteRowMatchesBusqueda(lote, product, queryRaw) {
+function loteRowMatchesBusqueda(lote, product, queryRaw, exacto = null) {
   const q = String(queryRaw || "").trim();
   if (!q) return true;
+  if (exacto) return String(lote?.producto_id ?? product?.id ?? "") === String(exacto.id);
   if (product && inventarioProductMatchesBusqueda(product, q)) return true;
   const qn = normalizeCatalogSearchQuery(q);
   if (!qn) return true;
@@ -125,6 +128,7 @@ export default function LotesModule() {
 
   const lotesFiltrados = useMemo(() => {
     const q = filtroP.trim();
+    const exacto = q ? findProductExactScan(productos, q, { activeOnly: false }) : null;
     const list = lotes.filter((l) => {
       const prod = loteRowProducto(l, prodById);
       if (esServicio(prod)) return false;
@@ -133,7 +137,7 @@ export default function LotesModule() {
         filtroCat === "todos" ? true :
         filtroCat === "catalogo" ? enCatalogo :
         filtroCat === "fuera" ? !enCatalogo : true;
-      const matchP = loteRowMatchesBusqueda(l, prod, q);
+      const matchP = loteRowMatchesBusqueda(l, prod, q, exacto);
       const dias = diasRestantes(l.fecha_caducidad);
       const matchV =
         filtroVenc === "todos" ? true :
@@ -143,21 +147,19 @@ export default function LotesModule() {
       return matchCat && matchP && matchV;
     });
     if (!q) return list;
-    return list.sort(
-      (a, b) =>
-        inventarioSearchRelevanceRank(loteRowProducto(a, prodById), q)
-        - inventarioSearchRelevanceRank(loteRowProducto(b, prodById), q)
-    );
-  }, [lotes, filtroP, filtroVenc, filtroCat, prodById]);
+    return list
+      .map((l, i) => {
+        const prod = loteRowProducto(l, prodById);
+        return { l, i, rango: inventarioSearchRelevanceRank(prod, q), sinStock: tieneStockPositivo(prod) ? 0 : 1 };
+      })
+      .sort((a, b) => a.rango - b.rango || a.sinStock - b.sinStock || a.i - b.i)
+      .map((x) => x.l);
+  }, [lotes, productos, filtroP, filtroVenc, filtroCat, prodById]);
 
   const selProducto = productos.find((p) => String(p.id) === String(form.producto_id));
 
   const prodsFiltModal = useMemo(
-    () =>
-      productos
-        .filter((p) => p.activo !== false)
-        .filter((p) => inventarioProductMatchesBusqueda(p, prodBusq))
-        .sort((a, b) => inventarioSearchRelevanceRank(a, prodBusq) - inventarioSearchRelevanceRank(b, prodBusq)),
+    () => buscarProductos(productos, prodBusq, { modo: "inventario", soloActivos: true }),
     [productos, prodBusq]
   );
 

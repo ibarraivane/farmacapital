@@ -59,6 +59,7 @@ const InstalarPWA      = lazy(()=>import("./InstalarPWA"));
 const ManualModule     = lazy(()=>import("./ManualModule"));
 const PedidosMostradorModule = lazy(()=>import("./PedidosMostradorModule"));
 const CotizacionesModule = lazy(()=>import("./CotizacionesModule"));
+const SinonimosBusquedaModule = lazy(()=>import("./SinonimosBusquedaModule"));
 const ComprasPersonalModule = lazy(()=>import("./ComprasPersonalModule"));
 
 // ── ErrorBoundary para módulos lazy ──────────────────────────
@@ -2424,6 +2425,7 @@ export default function FarmaCapitalAdmin(){
       case "ped_mostrador": return <PedidosMostradorModule usuario={usuario} onNavigate={setPageAndSave}/>;
       case "compra_personal": return <ComprasPersonalModule usuario={usuario}/>;
       case "cotiz": return <CotizacionesModule usuario={usuario} onNavigate={setPageAndSave}/>;
+      case "sinonimos": return <SinonimosBusquedaModule/>;
       case "fact":     return <FacturacionModule/>;
       case "banners": return <BannersAdmin/>;
       case "fichas": return <FichasRevisionAdmin/>;
@@ -2502,7 +2504,6 @@ body{
           floating
           expanded={mobileNavOpen}
           onClick={()=>setMobileNavOpen(o=>!o)}
-          badgeCount={mobileNavOpen ? 0 : (badgeCounts.recibir || 0)}
           style={{
             position:"fixed",
             top:"calc(12px + env(safe-area-inset-top, 0px))",
@@ -2517,7 +2518,6 @@ body{
           navOpen={mobileNavOpen}
           onToggleNav={()=>setMobileNavOpen(o=>!o)}
           onPin={()=>persistSidebarCollapsed(false)}
-          badgeCount={badgeCounts.recibir || 0}
         />
       )}
       <AdminNavSidebar

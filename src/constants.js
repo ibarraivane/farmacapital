@@ -5,7 +5,7 @@ import {
   Target, Undo2, Receipt, Image as ImageIcon, Sparkles,
   Download, UserPlus, HeartPulse,
   SlidersHorizontal, Gauge, FolderOpen, CalendarDays, Globe, BookOpen, ScanLine,
-  ClipboardList, FileText, Calculator, Star, Percent,
+  ClipboardList, FileText, Calculator, Search, Star, Percent,
 } from "lucide-react";
 
 export const C_LIGHT = {
@@ -51,7 +51,7 @@ export const NEG = {
 // DOCTORA: agenda (cons_dr) + expedientes; sin PWA ni consultorio duplicado
 export const NAV_ADMIN = [
   "dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal",
-  "recibir", "inv",
+  "recibir", "inv", "sinonimos",
   "agenda", "cons", "exp_dr",
   "cof", "dev", "fact",
   "promo", "banners", "fichas", "resenas", "bot", "config_cons",
@@ -62,7 +62,7 @@ export const NAV_ADMIN = [
 /** Títulos del sidebar admin (sin mezclar “vistas por rol”; solo agrupa trabajo). */
 export const ADMIN_NAV_SECTIONS = [
   { title: "Operación diaria", ids: ["dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal"] },
-  { title: "Inventario", ids: ["recibir", "inv"] },
+  { title: "Inventario", ids: ["recibir", "inv", "sinonimos"] },
   { title: "Consultorio", ids: ["agenda", "cons", "exp_dr"] },
   { title: "Control y cumplimiento", ids: ["cof", "dev", "fact"] },
   { title: "Comercial y crecimiento", ids: ["promo", "banners", "fichas", "resenas", "bot", "config_cons"] },
@@ -100,6 +100,7 @@ export const NAV_ITEMS = [
   {id:"ped_mostrador", icon: ClipboardList, label:"Lo que buscan"},
   {id:"compra_personal", icon: Percent,     label:"Compra de personal"},
   {id:"cotiz",         icon: Calculator,     label:"Cotizaciones"},
+  {id:"sinonimos",     icon: Search,         label:"Sinónimos de búsqueda"},
   {id:"fact",       icon: Receipt,         label:"Facturación"},
   // ══ SISTEMA ═══════════════════════════════
   {id:"banners",    icon: ImageIcon,       label:"Banners"},

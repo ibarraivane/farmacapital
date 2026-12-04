@@ -5,10 +5,11 @@ import { supabase } from "./supabase";
 import { logAudit, normalizeForSearch } from "./utils";
 import {
   inventarioProductMatchesBusqueda,
-  inventarioSearchRelevanceRank,
   spellSuggestFromProducts,
 } from "./utils/fuzzySearch";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
+import { buscarProductos } from "./lib/busqueda/buscar";
+import { cargarAliasBusqueda } from "./lib/busqueda/alias";
 import { SkeletonTable, Paginador, SearchDropdown, HorizontalScrollSync } from "./ui";
 import FiltroCategoriasCheck from "./components/FiltroCategoriasCheck";
 import { showToast } from "./ui";
@@ -1825,10 +1826,7 @@ function RecibirModal({ productos, onClose, onReceived, initialProductId = null 
   }, [initialProductId]);
 
   const prodsFilt = useMemo(
-    () =>
-      productos
-        .filter((p) => p.activo && inventarioProductMatchesBusqueda(p, busq))
-        .sort((a, b) => inventarioSearchRelevanceRank(a, busq) - inventarioSearchRelevanceRank(b, busq)),
+    () => buscarProductos(productos, busq, { modo: "inventario", soloActivos: true }),
     [productos, busq]
   );
   const selProd = productos.find((p) => p.id === parseInt(selId, 10));
@@ -3602,6 +3600,15 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
     return lista;
   }, [verInactivos, modoConsulta, incluirVitrinaConsulta]);
 
+  const [aliasVer, setAliasVer] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    cargarAliasBusqueda(supabase, sessionStorage.getItem("farmacapital_session_token")).then((filas) => {
+      if (vivo && filas) setAliasVer((v) => v + 1);
+    });
+    return () => { vivo = false; };
+  }, []);
+
   const catalogoListoRef = useRef(false);
   useEffect(() => {
     let vivo = true;
@@ -3653,16 +3660,16 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
 
   const filtradosTodosInv = useMemo(() => {
     const q = busqueda.trim();
-    let list = poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
-    if (q.length >= 2) {
-      list = [...list].sort(
-        (a, b) =>
-          inventarioSearchRelevanceRank(a, busqueda) - inventarioSearchRelevanceRank(b, busqueda) ||
-          String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { sensitivity: "base" })
-      );
-    }
-    return list;
-  }, [poolSinBusqueda, busqueda]);
+    if (!q) return poolSinBusqueda;
+    if (q.length < 2) return poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
+    return buscarProductos(poolSinBusqueda, busqueda, {
+      modo: "inventario",
+      soloActivos: false,
+      desempateNombre: true,
+    });
+    // aliasVer: repite la búsqueda cuando llegan los sinónimos (se cargan aparte del catálogo)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [poolSinBusqueda, busqueda, aliasVer]);
 
   const spellHintsInv = useMemo(
     () => (busqueda.trim().length >= 3 && filtradosTodosInv.length === 0

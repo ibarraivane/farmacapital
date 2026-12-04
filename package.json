@@ -27,6 +27,7 @@
     "start": "node scripts/start-dev.js",
     "build": "node scripts/build-cra.js",
     "test": "react-scripts test",
+    "check:busqueda": "node scripts/check-busqueda.js",
     "test:rappi": "node --test api/_lib/rappiAvailability.test.js api/_lib/rappiSync.test.js",
     "test:uber": "node --test api/_lib/uberDirect.test.js",
     "test:envio": "node --test api/_lib/envioDomicilio.test.js",
