@@ -80,7 +80,7 @@ export function normalizarCampo(s) {
 
   t = t.replace(DASHES, "-").replace(SLASHES, "/");
   t = t.replace(/[µμ]g/g, "mcg");
-  t = t.replace(/[()[\]{}"'`´*#]/g, " ");
+  t = t.replace(/[()[\]{}"'`´*#“”‘’„‟«»]/g, " ");
   t = t.replace(/(^|[^\d.,])([1-9]\d{0,2}),(\d{3})(?!\d)/g, "$1$2$3");
   t = t.replace(/(\d),(\d)(?=\s*(?:[a-z]|%))/g, "$1.$2");
   t = t.replace(/[,;:]/g, " ");
