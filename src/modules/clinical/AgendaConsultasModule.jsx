@@ -104,6 +104,8 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     nombre: "",
     telefono: "",
     motivo: "",
+    soloProcedimiento: false,
+    procedimientoId: "",
   });
   const [guardando, setGuard] = useState(false);
 
@@ -311,6 +313,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     if (fichaCita && (mode === "doctora" || mode === "admin")) prepararFicha();
   }, [mode, fichaCita, prepararFicha]);
 
+  useEffect(() => {
+    if (slotNuevo && mode !== "doctora" && procsList.length === 0) prepararFicha();
+  }, [slotNuevo, mode, procsList.length, prepararFicha]);
+
   const abrirCita = (cita) => {
     if (mode === "vendedor") {
       setDetalleSimple(cita);
@@ -440,8 +446,14 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast("Teléfono: al menos 10 dígitos.", "warning");
       return;
     }
+    if (formNueva.soloProcedimiento && !formNueva.procedimientoId) {
+      showToast("Elige el procedimiento que se va a hacer.", "warning");
+      return;
+    }
     setGuard(true);
     try {
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      if (!tok) throw new Error("Sesión expirada");
       const { data: ocupadoCount } = await supabase.rpc("empleado_agenda_contar_slot_ocupado", {
         p_session_token: tok,
         p_fecha: diaSel,
@@ -452,9 +464,27 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         setGuard(false);
         return;
       }
-      const tok = sessionStorage.getItem("farmacapital_session_token");
-      if (!tok) throw new Error("Sesión expirada");
       const canal = "mostrador";
+      if (formNueva.soloProcedimiento) {
+        const { data: respSp, error: errSp } = await supabase.rpc("empleado_crear_cita_solo_procedimiento", {
+          p_session_token: tok,
+          p_nombre: formNueva.nombre.trim(),
+          p_telefono: normalizarTelefonoMxGuardar(formNueva.telefono),
+          p_fecha: diaSel,
+          p_hora: slotNuevo,
+          p_procedimiento_id: Number(formNueva.procedimientoId),
+          p_medico_id: null,
+          p_notas: formNueva.motivo.trim() || null,
+        });
+        if (errSp) throw errSp;
+        if (!respSp?.success) throw new Error(respSp?.error || "No se pudo crear la cita");
+        showToast("Cita de procedimiento agendada. El cobro queda pendiente en mostrador.", "success");
+        setSlotNuevo(null);
+        setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
+        await cargarMes();
+        setGuard(false);
+        return;
+      }
       const { data: resp, error } = await supabase.rpc("crear_cita", {
         p_session_token: tok,
         p_nombre: formNueva.nombre.trim(),
@@ -469,7 +499,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       if (!resp?.success) throw new Error(resp?.error || "No se pudo crear la cita");
       showToast("Cita agendada.", "success");
       setSlotNuevo(null);
-      setFormNueva({ nombre: "", telefono: "", motivo: "" });
+      setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
       await cargarMes();
     } catch (e) {
       console.error(e);
@@ -801,6 +831,45 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
             <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Motivo (opcional)</div>
             <Inp value={formNueva.motivo} onChange={(e) => setFormNueva((p) => ({ ...p, motivo: e.target.value }))} placeholder="Motivo de consulta" />
           </div>
+          <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, color: C.text, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={formNueva.soloProcedimiento}
+              onChange={(e) => setFormNueva((p) => ({ ...p, soloProcedimiento: e.target.checked }))}
+              style={{ marginTop: 2 }}
+            />
+            <span>
+              <strong>Solo procedimiento</strong> (ya indicado: retiro de puntos, inyección con receta, curación de seguimiento). No se cobra consulta, solo el procedimiento.
+            </span>
+          </label>
+          {formNueva.soloProcedimiento && (
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Procedimiento</div>
+              <select
+                className="farmacapital-field-input farmacapital-field-select"
+                value={formNueva.procedimientoId}
+                onChange={(e) => setFormNueva((p) => ({ ...p, procedimientoId: e.target.value }))}
+                style={{
+                  width: "100%",
+                  padding: "9px 11px",
+                  borderRadius: 8,
+                  border: `1px solid ${C.border}`,
+                  background: "#ffffff",
+                  color: C.text,
+                  WebkitTextFillColor: C.text,
+                  colorScheme: "light",
+                  fontSize: 13,
+                }}
+              >
+                <option value="">Elegir…</option>
+                {procsList.map((pr) => (
+                  <option key={pr.id} value={pr.id}>
+                    {pr.nombre} — ${Number(pr.precio || 0).toFixed(2)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <Btn ol col={C.textMid} onClick={() => setSlotNuevo(null)}>
               Cancelar

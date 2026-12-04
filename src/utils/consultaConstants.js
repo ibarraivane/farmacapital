@@ -1,17 +1,5 @@
 /** Precio público de consulta (MXN). Config en `configuracion.precio_consulta` puede sobreescribir. */
 export const CONSULTA_PRECIO_DEFAULT = 80;
-/** Reparto consulta: 70% médico, 30% farmacia (sobre el monto de la consulta cobrado). */
-export const CONSULTA_PARTE_DOCTOR = 0.7;
-export const CONSULTA_PARTE_FARMACIA = 0.3;
-
-export function repartoConsulta(monto) {
-  const m = Number(monto) || 0;
-  return {
-    doctor: Math.round(m * CONSULTA_PARTE_DOCTOR * 100) / 100,
-    farmacia: Math.round(m * CONSULTA_PARTE_FARMACIA * 100) / 100,
-  };
-}
-
 /** Cobrada en caja: pedido vinculado o marcada pagada. */
 export function citaEstaPagada(c) {
   if (!c) return false;
@@ -42,17 +30,7 @@ export function labelEstadoPagoCita(c) {
   const est = String(c.estado || "").toLowerCase();
   if (est === "cancelada") return { key: "cancelada", label: "Cancelada", col: "#64748b" };
   if (est === "no_asistio") return { key: "no_asistio", label: "No asistió", col: "#64748b" };
-  const consumiblesPend = (c.consumibles_consulta || []).some((x) => !x.cobrado);
-  const consultaPagada = citaEstaPagada(c);
-  if (consultaPagada && !consumiblesPend) {
-    return { key: "pagada", label: "Pagada", col: "#16a34a" };
-  }
-  if (consultaPagada && consumiblesPend) {
-    return { key: "consumibles", label: "Pagada · consumibles pendientes", col: "#d97706" };
-  }
-  if (consumiblesPend && !consultaPagada) {
-    return { key: "pendiente_mix", label: "Pendiente de pago", col: "#d97706" };
-  }
+  if (citaEstaPagada(c)) return { key: "pagada", label: "Pagada", col: "#16a34a" };
   return { key: "pendiente", label: "Pendiente de pago", col: "#d97706" };
 }
 

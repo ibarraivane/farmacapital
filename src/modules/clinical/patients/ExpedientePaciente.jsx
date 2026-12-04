@@ -3,6 +3,7 @@ import { C_LIGHT, BRAND } from "../../../constants";
 import { supabase } from "../../../supabase";
 import { Box, Tag } from "../../../ui";
 import { EvolucionClinica } from "./EvolucionClinica";
+import { RecetasAnteriores } from "../PacienteResumen";
 import {
   promedioCampo,
   promedioTA,
@@ -16,6 +17,8 @@ const C = C_LIGHT;
 export function ExpedientePaciente({ telefono, nombre, onVerCita }) {
   const [citas, setCitas] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [ficha, setFicha] = useState(null);
+  const [recetas, setRecetas] = useState([]);
 
   const normExpediente = (raw) => {
     if (raw && typeof raw === "object") return raw;
@@ -71,6 +74,24 @@ export function ExpedientePaciente({ telefono, nombre, onVerCita }) {
     })();
   }, [telefono]);
 
+  useEffect(() => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!telefono || !tok) return;
+    let vivo = true;
+    (async () => {
+      const [{ data: f }, { data: r }] = await Promise.all([
+        supabase.rpc("medico_obtener_paciente_ficha", { p_session_token: tok, p_cliente_id: null, p_telefono: telefono }),
+        supabase.rpc("medico_listar_recetas_paciente", { p_session_token: tok, p_telefono: telefono, p_limite: 20 }),
+      ]);
+      if (!vivo) return;
+      setFicha(f && f.existe ? f : null);
+      setRecetas(Array.isArray(r) ? r : []);
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [telefono]);
+
   const serieVitales = useMemo(() => puntosDesdeCitas(citas), [citas]);
 
   if (loading) {
@@ -90,10 +111,11 @@ export function ExpedientePaciente({ telefono, nombre, onVerCita }) {
     return ej && (typeof ej === "object" || (typeof ej === "string" && ej.trim().startsWith("{")));
   });
   const exp = normExpediente(ultimaConExp?.expediente_json);
-  const edad = exp.edad || "—";
-  const sexo = exp.sexo || "—";
-  const alergias = exp.alergias || "Sin registrar";
-  const antecedentes = exp.antecedentes || "Sin registrar";
+  const edad = ficha?.edad != null ? String(ficha.edad) : exp.edad || "—";
+  const sexo = ficha?.sexo || exp.sexo || "—";
+  const alergias = ficha?.alergias || exp.alergias || "Sin registrar";
+  const antecedentes = ficha?.antecedentes || exp.antecedentes || "Sin registrar";
+  const tieneAlergias = !!(ficha?.alergias || exp.alergias);
 
   const completadas = citas.filter((c) => c.estado === "completada" || c.estado === "pagada");
   const primera = citas[citas.length - 1];
@@ -175,8 +197,18 @@ export function ExpedientePaciente({ telefono, nombre, onVerCita }) {
           <div><strong style={{ color: C.textMid }}>Teléfono:</strong> <span style={{ color: C.text }}>{telefono || "—"}</span></div>
         </div>
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
-          <div style={{ fontSize: 12, marginBottom: 4 }}>
-            <strong style={{ color: C.red }}>⚠️ Alergias:</strong> <span style={{ color: C.text }}>{alergias}</span>
+          <div
+            style={{
+              fontSize: 13,
+              marginBottom: 6,
+              padding: tieneAlergias ? "8px 10px" : 0,
+              borderRadius: 8,
+              background: tieneAlergias ? C.redDim : "transparent",
+              border: tieneAlergias ? `1px solid ${C.red}` : "none",
+            }}
+          >
+            <strong style={{ color: C.red }}>⚠️ Alergias:</strong>{" "}
+            <span style={{ color: tieneAlergias ? C.red : C.text, fontWeight: tieneAlergias ? 800 : 400 }}>{alergias}</span>
           </div>
           <div style={{ fontSize: 12 }}>
             <strong style={{ color: C.textMid }}>Antecedentes:</strong> <span style={{ color: C.text }}>{antecedentes}</span>
@@ -211,6 +243,8 @@ export function ExpedientePaciente({ telefono, nombre, onVerCita }) {
       </Box>
 
       <EvolucionClinica puntos={serieVitales} />
+
+      <RecetasAnteriores recetas={recetas} />
 
       {serieVitales.length > 0 && (
         <Box style={{ padding: 14, marginBottom: 12 }}>

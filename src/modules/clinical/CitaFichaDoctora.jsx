@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "../../supabase";
 import { C_LIGHT, BRAND } from "../../constants";
 import { $ } from "../../utils";
-import { Btn, Modal, Box, Tag, Inp, showToast, SearchDropdown } from "../../ui";
+import { Btn, Modal, Box, Tag, Inp, showToast } from "../../ui";
 import { citaPagoOk } from "../../utils/consultaConstants";
 import { alergiasQueCruzan, mensajeAlertaAlergia } from "../../utils/alergiaAlerta";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
@@ -10,9 +10,19 @@ import {
   validarRecetaMx,
   buildRecetaHtml,
   openRecetaPrint,
-  openRecetaPdf,
+  imprimirRecetaDirecto,
 } from "../../utils/recetaPrint";
-import { disponibilidadDeStock, disponibilidadLineaReceta } from "../../utils/recetaDisponibilidad";
+import { disponibilidadLineaReceta } from "../../utils/recetaDisponibilidad";
+import {
+  MSG_CONTROLADO,
+  agruparPorPrincipio,
+  disponibilidadResultado,
+  esControlado,
+  subtituloResultado,
+  textoAlergiaProducto,
+} from "../../utils/recetaBuscador";
+import { INDICACIONES_RAPIDAS, aplicarChip, chipActivo, filasDesdeReceta } from "../../utils/indicacionesRapidas";
+import PacienteResumen from "./PacienteResumen";
 
 const C = C_LIGHT;
 
@@ -108,7 +118,7 @@ function emptyVitals() {
 }
 
 function emptyExp() {
-  return { alergias: "", antecedentes: "", sexo: "", edad: "" };
+  return { alergias: "", antecedentes: "", sexo: "", edad: "", fecha_nacimiento: "" };
 }
 
 function FirmaPad({ value, onChange, disabled }) {
@@ -221,16 +231,14 @@ function parseJsonArray(raw) {
   return [];
 }
 
-function getPlantilla(proc) {
-  let t = proc?.plantilla_consumibles;
-  if (typeof t === "string") {
-    try {
-      t = JSON.parse(t || "[]");
-    } catch {
-      return [];
-    }
-  }
-  return Array.isArray(t) ? t : [];
+function edadDesdeNacimiento(iso) {
+  const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return "";
+  const hoy = new Date();
+  let edad = hoy.getFullYear() - Number(m[1]);
+  const antes = hoy.getMonth() + 1 < Number(m[2]) || (hoy.getMonth() + 1 === Number(m[2]) && hoy.getDate() < Number(m[3]));
+  if (antes) edad -= 1;
+  return edad >= 0 && edad < 130 ? String(edad) : "";
 }
 
 /**
@@ -243,9 +251,18 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   const [notas, setNotas] = useState("");
   const [medsRows, setMedsRows] = useState([]);
   const [prodBusq, setProdBusq] = useState("");
-  const [prodCatalog, setProdCatalog] = useState([]);
+  const [resultados, setResultados] = useState([]);
+  const [buscando, setBuscando] = useState(false);
+  const [catalogLive, setCatalogLive] = useState(() => new Map());
+  const [confirmAlergia, setConfirmAlergia] = useState(null);
   const [recetaSurtido, setRecetaSurtido] = useState("pendiente");
-  const [procSel, setProcSel] = useState([]);
+  const [procLegacy, setProcLegacy] = useState([]);
+  const [cargos, setCargos] = useState([]);
+  const [insumoSel, setInsumoSel] = useState({});
+  const [agregandoProc, setAgregandoProc] = useState(false);
+  const [fichaLista, setFichaLista] = useState(false);
+  const [citasPrevias, setCitasPrevias] = useState([]);
+  const [recetasPrevias, setRecetasPrevias] = useState([]);
   const [guardando, setGuard] = useState(false);
   const [citaLocal, setCitaLocal] = useState(null);
   const [medicos, setMedicos] = useState([]);
@@ -262,7 +279,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     if (!cita?.id) return;
     const { data, error } = await supabase
       .from("citas")
-      .select(`*,consumibles_consulta(id,cantidad,precio,cobrado,producto_id,nombre)`)
+      .select("*")
       .eq("id", cita.id)
       .single();
     if (error) {
@@ -286,6 +303,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       antecedentes: ej.antecedentes ?? "",
       sexo: ej.sexo ?? "",
       edad: ej.edad ?? "",
+      fecha_nacimiento: ej.fecha_nacimiento ?? "",
     });
     setDx(data.diagnostico || "");
     setNotas(data.notas_medico || "");
@@ -295,33 +313,98 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     setSeguimientoNota(data.seguimiento_nota || "");
     setRecetaEmitida(data.receta_id ? { id: data.receta_id, folio: data.receta_folio || null } : null);
     const pr = parseJsonArray(data.procedimientos_realizados);
-    if (pr.length && typeof pr[0] === "object") {
-      setProcSel(pr);
-    } else {
-      setProcSel([]);
+    setProcLegacy(pr.length && typeof pr[0] === "object" ? pr : []);
+
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return;
+    cargarCargos();
+    const { data: f, error: fErr } = await supabase.rpc("medico_obtener_paciente_ficha", {
+      p_session_token: tok,
+      p_cliente_id: data.cliente_id ?? null,
+      p_telefono: data.telefono ?? null,
+    });
+    if (!fErr && f) {
+      setFichaLista(true);
+      if (f.existe) {
+        setExp((x) => ({
+          ...x,
+          alergias: f.alergias ?? x.alergias,
+          antecedentes: f.antecedentes ?? x.antecedentes,
+          sexo: f.sexo ?? x.sexo,
+          edad: f.edad != null ? String(f.edad) : x.edad,
+          fecha_nacimiento: f.fecha_nacimiento ?? x.fecha_nacimiento,
+        }));
+      }
     }
+    if (data.telefono) {
+      const [{ data: cs }, { data: rs }] = await Promise.all([
+        supabase.rpc("empleado_listar_citas_expediente_paciente", { p_session_token: tok, p_telefono: data.telefono }),
+        supabase.rpc("medico_listar_recetas_paciente", { p_session_token: tok, p_telefono: data.telefono, p_limite: 10 }),
+      ]);
+      setCitasPrevias(Array.isArray(cs) ? cs : []);
+      setRecetasPrevias(Array.isArray(rs) ? rs : []);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cita?.id, cita]);
+
+  const cargarCargos = useCallback(async () => {
+    if (!cita?.id) return;
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return;
+    const { data, error } = await supabase.rpc("empleado_listar_cargos_cita", {
+      p_session_token: tok,
+      p_cita_id: cita.id,
+    });
+    if (error) {
+      console.warn("[ficha] cargos:", error);
+      return;
+    }
+    setCargos(Array.isArray(data) ? data : []);
+  }, [cita?.id]);
 
   useEffect(() => {
     if (open && cita?.id) reload();
   }, [open, cita?.id, reload]);
 
   useEffect(() => {
-    if (!open || !cita?.id || readOnly) return;
+    if (!open || readOnly) return;
+    const q = prodBusq.trim();
+    if (q.length < 2) {
+      setResultados([]);
+      setBuscando(false);
+      return;
+    }
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return;
     let cancelled = false;
-    (async () => {
-      const { data } = await supabase
-        .from("productos")
-        .select("id,nombre,precio,sku,stock,marca,presentacion,principio_activo")
-        .eq("activo", true)
-        .order("nombre")
-        .limit(2500);
-      if (!cancelled) setProdCatalog(data || []);
-    })();
+    setBuscando(true);
+    const h = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("empleado_buscar_medicamento_receta", {
+        p_session_token: tok,
+        p_q: q,
+        p_limit: 30,
+      });
+      if (cancelled) return;
+      if (error) {
+        console.error("[ficha] buscar medicamento:", error);
+        showToast("No se pudo buscar en el inventario. Reintenta o usa «No disponible en farmacia».", "warning");
+        setResultados([]);
+      } else {
+        const arr = Array.isArray(data) ? data : [];
+        setResultados(arr);
+        setCatalogLive((prev) => {
+          const m = new Map(prev);
+          for (const it of arr) m.set(Number(it.id), { id: it.id, stock: it.existencia });
+          return m;
+        });
+      }
+      setBuscando(false);
+    }, 250);
     return () => {
       cancelled = true;
+      clearTimeout(h);
     };
-  }, [open, cita?.id, readOnly]);
+  }, [prodBusq, open, readOnly]);
 
   useEffect(() => {
     if (!open) return;
@@ -344,70 +427,112 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     };
   }, [open]);
 
-  const toggleProc = (p) => {
-    setProcSel((prev) => {
-      const ex = prev.find((x) => x.id === p.id);
-      if (ex) return prev.filter((x) => x.id !== p.id);
-      return [...prev, { id: p.id, nombre: p.nombre, precio: p.precio }];
-    });
+  const procSel = useMemo(
+    () =>
+      cargos
+        .filter((g) => g.tipo === "procedimiento")
+        .map((g) => ({ id: g.procedimiento_id, nombre: g.nombre, precio: g.precio })),
+    [cargos]
+  );
+
+  const catalogById = catalogLive;
+  const grupos = useMemo(() => agruparPorPrincipio(resultados), [resultados]);
+
+  const conToken = () => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) throw new Error("Sesión expirada");
+    return tok;
   };
 
-  const agregarConsumible = async (prod, qty) => {
-    if (!citaLocal?.id) return;
+  const agregarProcedimiento = async (proc) => {
+    if (!citaLocal?.id || agregandoProc) return;
+    setAgregandoProc(true);
     try {
-      const tok = sessionStorage.getItem("farmacapital_session_token");
-      if (!tok) throw new Error("Sesión expirada");
-      const { data: resp, error } = await supabase.rpc("agregar_consumible_cita", {
-        p_session_token: tok,
-        p_cita_id:       citaLocal.id,
-        p_producto_id:   prod.id,
-        p_cantidad:      qty,
-        p_precio:        prod.precio,
+      const { data: resp, error } = await supabase.rpc("doctora_agregar_procedimiento_cita", {
+        p_session_token: conToken(),
+        p_cita_id: citaLocal.id,
+        p_procedimiento_id: proc.id,
+        p_medico_id: medicoId ? Number(medicoId) : null,
       });
       if (error) throw error;
       if (!resp?.success) throw new Error(resp?.error || "No se pudo agregar");
-      await reload();
+      await cargarCargos();
+      showToast(`${proc.nombre} agregado: queda por cobrar en mostrador.`, "success");
     } catch (e) {
-      console.error(e);
+      showToast(String(e.message || e), "error");
     }
+    setAgregandoProc(false);
   };
 
-  const aplicarPlantillaProc = async (proc) => {
-    const tpl = getPlantilla(proc);
-    if (!citaLocal?.id || !tpl.length) return;
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    if (!tok) return;
-    for (const row of tpl) {
-      const pid = row.producto_id;
-      const cant = Number(row.cantidad) || 1;
-      const prod = prodList.find((p) => p.id === pid);
-      if (!prod) continue;
-      await supabase.rpc("agregar_consumible_cita", {
-        p_session_token: tok,
-        p_cita_id:       citaLocal.id,
-        p_producto_id:   pid,
-        p_cantidad:      cant,
-        p_precio:        prod.precio,
+  const quitarProcedimiento = async (cargo) => {
+    try {
+      const { error } = await supabase.rpc("doctora_quitar_procedimiento_cita", {
+        p_session_token: conToken(),
+        p_cargo_id: cargo.id,
       });
+      if (error) throw error;
+      await cargarCargos();
+    } catch (e) {
+      showToast(String(e.message || e), "error");
     }
-    await reload();
   };
 
-  const catalogById = useMemo(() => {
-    const map = new Map();
-    for (const p of prodCatalog) map.set(Number(p.id), p);
-    return map;
-  }, [prodCatalog]);
+  const ajustarInsumo = async (insumo, cantidad) => {
+    try {
+      const { error } = await supabase.rpc("doctora_ajustar_insumo_cargo", {
+        p_session_token: conToken(),
+        p_insumo_id: insumo.id,
+        p_cantidad: cantidad,
+      });
+      if (error) throw error;
+      await cargarCargos();
+    } catch (e) {
+      showToast(String(e.message || e), "error");
+    }
+  };
 
-  const catalogSearchItems = useMemo(
-    () =>
-      prodCatalog.map((p) => {
-        const d = disponibilidadDeStock(p.stock);
-        const sub = [p.marca, p.presentacion, p.sku].filter(Boolean).join(" · ");
-        return { ...p, stock_label: d.short, stock_tone: d.tone, stock_col: d.col, sub: sub || p.sku };
-      }),
-    [prodCatalog]
-  );
+  const agregarInsumo = async (cargo) => {
+    const pid = Number(insumoSel[cargo.id]);
+    if (!pid) return;
+    try {
+      const { error } = await supabase.rpc("doctora_agregar_insumo_cargo", {
+        p_session_token: conToken(),
+        p_cargo_id: cargo.id,
+        p_producto_id: pid,
+        p_cantidad: 1,
+      });
+      if (error) throw error;
+      setInsumoSel((m) => ({ ...m, [cargo.id]: "" }));
+      await cargarCargos();
+    } catch (e) {
+      showToast(String(e.message || e), "error");
+    }
+  };
+
+  /** Perfil clínico persistente (paciente_ficha) + médico de la cita. No toca clientes.notas. */
+  const guardarPerfilYMedico = async (tok) => {
+    if (fichaLista) {
+      const payload = { alergias: exp.alergias || "", antecedentes: exp.antecedentes || "" };
+      if (exp.sexo) payload.sexo = exp.sexo;
+      if (exp.fecha_nacimiento) payload.fecha_nacimiento = exp.fecha_nacimiento;
+      const { error } = await supabase.rpc("medico_guardar_paciente_ficha", {
+        p_session_token: tok,
+        p_cliente_id: citaLocal?.cliente_id ?? null,
+        p_telefono: citaLocal?.telefono ?? null,
+        p_nombre: citaLocal?.nombre ?? null,
+        p_payload: payload,
+      });
+      if (error) console.warn("[ficha] perfil:", error);
+    }
+    if (medicoId) {
+      const { error } = await supabase.rpc("doctora_asignar_medico_cita", {
+        p_session_token: tok,
+        p_cita_id: citaLocal.id,
+        p_medico_id: Number(medicoId),
+      });
+      if (error) console.warn("[ficha] médico de la cita:", error);
+    }
+  };
 
   const medicoSel = medicos.find((m) => String(m.id) === String(medicoId)) || null;
 
@@ -421,11 +546,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
 
   const agregarMedCatalogo = (prod) => {
     if (!prod?.id) return;
-    if (medsRows.some((r) => r.producto_id === prod.id)) {
-      showToast("Ese producto ya está en la receta.", "warning");
-      return;
-    }
-    avisarAlergia(prod.nombre);
     setMedsRows((rows) => [
       ...rows,
       {
@@ -439,10 +559,94 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         duracion: "",
         indicaciones: "",
         surtido: "pendiente",
-        stock_snapshot: prod.stock != null ? Number(prod.stock) : null,
+        stock_snapshot: prod.existencia != null ? Number(prod.existencia) : null,
       },
     ]);
     setProdBusq("");
+    setResultados([]);
+  };
+
+  const elegirResultado = (prod) => {
+    if (esControlado(prod)) {
+      showToast(MSG_CONTROLADO, "warning");
+      return;
+    }
+    if (medsRows.some((r) => r.producto_id === prod.id)) {
+      showToast("Ese producto ya está en la receta.", "warning");
+      return;
+    }
+    const cruces = alergiasQueCruzan(exp.alergias, textoAlergiaProducto(prod));
+    const msg = mensajeAlertaAlergia(cruces);
+    if (msg) {
+      setConfirmAlergia({ prod, msg });
+      return;
+    }
+    setAlertaAlergia("");
+    agregarMedCatalogo(prod);
+  };
+
+  const confirmarAlergia = () => {
+    if (!confirmAlergia) return;
+    setAlertaAlergia(confirmAlergia.msg);
+    agregarMedCatalogo(confirmAlergia.prod);
+    setConfirmAlergia(null);
+  };
+
+  const repetirReceta = async (receta) => {
+    const filas = filasDesdeReceta(parseJsonArray(receta?.medicamentos), uid);
+    if (!filas.length) {
+      showToast("Esa receta no tiene medicamentos.", "warning");
+      return;
+    }
+    let tok;
+    try {
+      tok = conToken();
+    } catch (e) {
+      showToast(String(e.message || e), "error");
+      return;
+    }
+    const nuevas = [];
+    let controlados = 0;
+    let libres = 0;
+    for (const f of filas) {
+      if (f.producto_id == null) {
+        nuevas.push(f);
+        continue;
+      }
+      const { data } = await supabase.rpc("empleado_buscar_medicamento_receta", {
+        p_session_token: tok,
+        p_q: f.medicamento,
+        p_limit: 30,
+      });
+      const vivo = (Array.isArray(data) ? data : []).find((x) => Number(x.id) === f.producto_id);
+      if (!vivo) {
+        libres += 1;
+        nuevas.push({ ...f, producto_id: null });
+        continue;
+      }
+      if (esControlado(vivo)) {
+        controlados += 1;
+        continue;
+      }
+      setCatalogLive((prev) => new Map(prev).set(Number(vivo.id), { id: vivo.id, stock: vivo.existencia }));
+      nuevas.push({ ...f, stock_snapshot: vivo.existencia != null ? Number(vivo.existencia) : null });
+    }
+    const yaEnReceta = new Set(medsRows.map((r) => r.producto_id).filter((x) => x != null));
+    const agregar = nuevas.filter((f) => f.producto_id == null || !yaEnReceta.has(f.producto_id));
+    setMedsRows((rows) => [...rows, ...agregar]);
+    const cruces = agregar.flatMap((f) => alergiasQueCruzan(exp.alergias, f.medicamento));
+    if (cruces.length) {
+      const msg = mensajeAlertaAlergia([...new Set(cruces)]);
+      setAlertaAlergia(msg);
+      showToast(msg, "warning");
+    }
+    const avisos = [];
+    if (controlados) avisos.push(`${controlados} controlado(s) omitido(s): ${MSG_CONTROLADO.toLowerCase()}`);
+    if (libres) avisos.push(`${libres} ya no está(n) en farmacia`);
+    showToast(
+      `Receta repetida (${agregar.length} renglón/es). Revisa dosis y existencia.${avisos.length ? " " + avisos.join(" · ") : ""}`,
+      avisos.length ? "warning" : "success"
+    );
   };
 
   const agregarLineaLibre = () => {
@@ -463,7 +667,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     seguimiento: etiquetaSeguimiento(seguimientoDias, fechaSeguimiento(seguimientoDias, (citaLocal || cita)?.fecha)),
   });
 
-  const vistaPreviaReceta = () => {
+  const imprimirReceta = () => {
     const v = validarRecetaMx({
       medico: medicoSel,
       medicamentos: serializeMeds(medsRows),
@@ -476,7 +680,9 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       return;
     }
     const opts = recetaOptsActuales(recetaEmitida?.folio);
-    openRecetaPdf(opts);
+    if (!imprimirRecetaDirecto(buildRecetaHtml(opts))) {
+      showToast("No se pudo abrir la impresión del navegador.", "error");
+    }
   };
 
   const emitirRecetaACaja = async () => {
@@ -548,6 +754,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) throw new Error("Sesión expirada");
       const medsArr = serializeMeds(medsRows);
+      await guardarPerfilYMedico(tok);
 
       const { data: resp, error } = await supabase.rpc("doctora_completar_consulta", {
         p_session_token: tok,
@@ -568,6 +775,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           antecedentes: exp.antecedentes || null,
           sexo: exp.sexo || null,
           edad: exp.edad || null,
+          fecha_nacimiento: exp.fecha_nacimiento || null,
         },
         p_receta_surtido: recetaSurtido === "pendiente" ? null : recetaSurtido,
         p_completar:     false,
@@ -598,6 +806,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) throw new Error("Sesión expirada");
       const medsArr = serializeMeds(medsRows);
+      await guardarPerfilYMedico(tok);
 
       const { data: resp, error } = await supabase.rpc("doctora_completar_consulta", {
         p_session_token:  tok,
@@ -618,6 +827,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           antecedentes: exp.antecedentes || null,
           sexo: exp.sexo || null,
           edad: exp.edad || null,
+          fecha_nacimiento: exp.fecha_nacimiento || null,
         },
         p_receta_surtido: recetaSurtido === "pendiente" ? null : recetaSurtido,
         p_completar:     true,
@@ -678,6 +888,20 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           </div>
         )}
 
+        {(citasPrevias.length > 1 || recetasPrevias.length > 0) && (
+          <details style={{ marginBottom: 12 }}>
+            <summary style={{ cursor: "pointer", fontSize: 12, fontWeight: 700, color: C.blue, marginBottom: 8 }}>
+              Historial del paciente · {Math.max(0, citasPrevias.length - 1)} consulta(s) anterior(es) · {recetasPrevias.length} receta(s)
+            </summary>
+            <PacienteResumen
+              citas={citasPrevias}
+              recetas={recetasPrevias}
+              citaActualId={citaLocal?.id}
+              onRepetir={puedeEditar ? repetirReceta : undefined}
+            />
+          </details>
+        )}
+
         <Box style={{ padding: 14, marginBottom: 12 }}>
           <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, letterSpacing: 0.5, marginBottom: 10 }}>
             SIGNOS VITALES
@@ -706,7 +930,18 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
             <div style={{ display: "flex", gap: 8 }}>
               <Inp value={exp.edad} onChange={(e) => setExp((x) => ({ ...x, edad: e.target.value }))} placeholder="Edad" disabled={!puedeEditar} style={{ flex: 1 }} />
               <Inp value={exp.sexo} onChange={(e) => setExp((x) => ({ ...x, sexo: e.target.value }))} placeholder="F / M / NB" disabled={!puedeEditar} style={{ flex: 1 }} />
+              <Inp
+                type="date"
+                value={exp.fecha_nacimiento || ""}
+                onChange={(e) => {
+                  const fn = e.target.value;
+                  setExp((x) => ({ ...x, fecha_nacimiento: fn, edad: edadDesdeNacimiento(fn) || x.edad }));
+                }}
+                disabled={!puedeEditar}
+                style={{ flex: 1.4 }}
+              />
             </div>
+            <div style={{ color: C.textDim, fontSize: 9, marginTop: 3 }}>Edad · sexo · fecha de nacimiento (opcional). El perfil queda guardado para próximas consultas.</div>
           </div>
           <div style={{ marginBottom: 8 }}>
             <div style={{ color: C.red, fontSize: 10, fontWeight: 700 }}>Alergias</div>
@@ -755,28 +990,132 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>RECETA · ¿LO VENDEMOS?</div>
           {!readOnly && (
             <div style={{ color: C.textMid, fontSize: 11, marginBottom: 10, lineHeight: 1.45 }}>
-              Busca en el <strong>inventario de FarmaCapital</strong>. Verde = hay en mostrador. Ámbar = lo vendemos pero quedan pocas. Rojo = lo vendemos, hoy sin piezas. Si no aparece, usa línea libre: no lo tenemos y el paciente lo busca afuera.
+              Busca en el <strong>inventario de FarmaCapital</strong>. Verde = hay en mostrador. Ámbar = lo vendemos pero quedan pocas. Rojo = lo vendemos, hoy sin piezas. Los resultados salen agrupados por principio activo. Si no aparece, usa «No disponible en farmacia»: el paciente lo busca afuera. Los controlados no se recetan aquí.
               En cada renglón pon dosis, cada cuánto y por cuántos días. Al enviar, baja a la vendedora para imprimir en la Brother y surtir.
             </div>
           )}
           {puedeEditar && (
             <div style={{ marginBottom: 12 }}>
-              <SearchDropdown
+              <Inp
                 value={prodBusq}
-                onChange={setProdBusq}
-                onSelect={(p) => agregarMedCatalogo(p)}
-                placeholder="🔍 ¿Lo vendemos? Busca nombre, marca o principio…"
-                items={catalogSearchItems}
-                labelKey="nombre"
-                subKey="sub"
-                badgeKey="stock_label"
-                badgeColorFn={(item) => item.stock_col || C.blue}
-                extraSearchKeys={["marca", "presentacion", "principio_activo", "sku"]}
-                searchMode="inventario"
-                maxResults={12}
+                onChange={(e) => setProdBusq(e.target.value)}
+                placeholder="🔍 ¿Lo vendemos? Busca nombre, marca o principio activo…"
                 style={{ width: "100%" }}
-                emptyMsg="No lo vendemos con ese nombre. Prueba el genérico o agrega línea libre."
               />
+              {confirmAlergia && (
+                <div style={{ marginTop: 8, padding: 10, background: C.redDim, border: `2px solid ${C.red}`, borderRadius: 8 }}>
+                  <div style={{ color: C.red, fontSize: 12, fontWeight: 800, marginBottom: 6 }}>
+                    ⚠️ {confirmAlergia.msg}
+                  </div>
+                  <div style={{ color: C.text, fontSize: 12, marginBottom: 8 }}>
+                    {confirmAlergia.prod.nombre}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <Btn col={C.red} onClick={confirmarAlergia}>
+                      Recetar de todas formas
+                    </Btn>
+                    <Btn ol col={C.textMid} onClick={() => setConfirmAlergia(null)}>
+                      Cancelar
+                    </Btn>
+                  </div>
+                </div>
+              )}
+              {prodBusq.trim().length >= 2 && (
+                <div
+                  style={{
+                    marginTop: 6,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: 8,
+                    maxHeight: 340,
+                    overflowY: "auto",
+                    background: "#ffffff",
+                  }}
+                >
+                  {buscando && resultados.length === 0 && (
+                    <div style={{ padding: 10, fontSize: 12, color: C.textMid }}>Buscando…</div>
+                  )}
+                  {!buscando && resultados.length === 0 && (
+                    <div style={{ padding: 10, fontSize: 12, color: C.textMid }}>
+                      No disponible en farmacia con ese nombre. Prueba el genérico o usa «No disponible en farmacia» para escribirlo a mano.
+                    </div>
+                  )}
+                  {grupos.map((g) => (
+                    <div key={g.principio}>
+                      <div
+                        style={{
+                          padding: "6px 10px",
+                          background: C.bg,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          letterSpacing: 0.4,
+                          textTransform: "uppercase",
+                          color: C.textMid,
+                          position: "sticky",
+                          top: 0,
+                        }}
+                      >
+                        {g.principio}
+                      </div>
+                      {g.items.map((it) => {
+                        const d = disponibilidadResultado(it);
+                        const bloqueado = esControlado(it);
+                        const col = d.tone === "green" ? C.green : d.tone === "amber" ? C.amber : d.tone === "red" ? C.red : C.textMid;
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => elegirResultado(it)}
+                            style={{
+                              display: "flex",
+                              width: "100%",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 8,
+                              textAlign: "left",
+                              padding: "8px 10px",
+                              border: "none",
+                              borderTop: `1px solid ${C.border}`,
+                              background: bloqueado ? C.redDim : "#ffffff",
+                              cursor: "pointer",
+                              opacity: bloqueado ? 0.85 : 1,
+                            }}
+                          >
+                            <span style={{ minWidth: 0 }}>
+                              <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: C.text }}>{it.nombre}</span>
+                              <span style={{ display: "block", fontSize: 10, color: C.textMid }}>
+                                {bloqueado ? MSG_CONTROLADO : subtituloResultado(it) || "—"}
+                              </span>
+                            </span>
+                            <Tag col={bloqueado ? C.red : col} sm>
+                              {bloqueado ? "Controlado" : d.short}
+                            </Tag>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {recetasPrevias.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => repetirReceta(recetasPrevias[0])}
+                  style={{
+                    marginTop: 8,
+                    marginRight: 8,
+                    padding: "6px 12px",
+                    borderRadius: 8,
+                    border: `1px solid ${C.blue}`,
+                    background: C.blueDim,
+                    color: C.blue,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  Repetir última receta ({recetasPrevias[0].fecha || String(recetasPrevias[0].created_at || "").slice(0, 10)})
+                </button>
+              )}
               <button
                 type="button"
                 onClick={agregarLineaLibre}
@@ -792,7 +1131,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                   cursor: "pointer",
                 }}
               >
-                + Línea libre (sin catálogo)
+                + No disponible en farmacia (escribir a mano)
               </button>
             </div>
           )}
@@ -898,6 +1237,41 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                       </div>
                     )}
                   </div>
+                  {puedeEditar && (
+                    <div style={{ display: "grid", gap: 4, marginTop: 8 }}>
+                      {[
+                        ["frecuencia", "Cada cuánto"],
+                        ["duracion", "Cuántos días"],
+                        ["indicaciones", "Indicaciones"],
+                      ].map(([campo, etiqueta]) => (
+                        <div key={campo} style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
+                          <span style={{ fontSize: 9, color: C.textDim, width: 70 }}>{etiqueta}</span>
+                          {INDICACIONES_RAPIDAS[campo].map((v) => {
+                            const on = chipActivo(row, campo, v);
+                            return (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={() => setMedRow(row._uid, aplicarChip(row, campo, v))}
+                                style={{
+                                  padding: "3px 9px",
+                                  borderRadius: 14,
+                                  border: `1px solid ${on ? BRAND.primary : C.border}`,
+                                  background: on ? BRAND.primary + "18" : "#ffffff",
+                                  color: on ? BRAND.primary : C.textMid,
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {v}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {puedeEditar && (
                   <button type="button" onClick={() => quitarMed(row._uid)} style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontSize: 16, padding: 4 }}>
@@ -936,8 +1310,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
               )}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
                 {[
-                  ["fisica", "Firma física (papel)"],
-                  ["digital", "Firma digital (tablet)"],
+                  ["fisica", "Firma física en papel (predeterminada)"],
+                  ["digital", "Además firma digital (solo copia de expediente)"],
                 ].map(([v, lab]) => (
                   <button
                     key={v}
@@ -964,8 +1338,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                <Btn ol col={C.blue} onClick={vistaPreviaReceta}>
-                  Vista previa PDF carta
+                <Btn ol col={C.blue} onClick={imprimirReceta}>
+                  Imprimir receta (carta)
                 </Btn>
                 <Btn col={BRAND.primary} onClick={emitirRecetaACaja} dis={enviandoReceta}>
                   {enviandoReceta ? "Enviando…" : "Enviar a mostrador"}
@@ -1031,11 +1405,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           />
         </Box>
 
-        {readOnly && procSel.length > 0 && (
+        {readOnly && cargos.filter((g) => g.tipo === "procedimiento").length === 0 && procLegacy.length > 0 && (
           <Box style={{ padding: 14, marginBottom: 12 }}>
             <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 10 }}>PROCEDIMIENTOS</div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {procSel.map((p) => (
+              {procLegacy.map((p) => (
                 <Tag key={p.id || p.nombre} col={C.blue} sm>
                   {p.nombre}
                 </Tag>
@@ -1044,76 +1418,129 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           </Box>
         )}
 
-        {!readOnly && procsList?.length > 0 && puedeEditar && (
+        {(puedeEditar || cargos.some((g) => g.tipo === "procedimiento")) && (
           <Box style={{ padding: 14, marginBottom: 12 }}>
-            <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 10 }}>PROCEDIMIENTOS</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-              {procsList.map((p) => {
-                const sel = procSel.find((s) => s.id === p.id);
-                return (
-                  <div key={p.id} style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "stretch" }}>
-                    <button
-                      type="button"
-                      onClick={() => toggleProc(p)}
-                      style={{
-                        padding: "6px 12px",
-                        borderRadius: 20,
-                        border: `1px solid ${sel ? BRAND.primary : C.border}`,
-                        background: sel ? BRAND.primary + "22" : "transparent",
-                        color: sel ? BRAND.primary : C.textMid,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {p.nombre} — {$(p.precio)}
-                    </button>
-                    {sel && getPlantilla(p).length > 0 && (
-                      <button type="button" onClick={() => aplicarPlantillaProc(p)} style={{ fontSize: 10, padding: "4px 8px", borderRadius: 6, border: `1px dashed ${C.blue}`, background: C.blueDim, color: C.blue, cursor: "pointer" }}>
-                        + Consumibles del procedimiento
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </Box>
-        )}
-
-        {((puedeEditar && prodList?.length > 0) || (readOnly && (citaLocal?.consumibles_consulta || []).length > 0)) && (
-          <Box style={{ padding: 14, marginBottom: 12 }}>
-            <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 10 }}>CONSUMIBLES (material de curación)</div>
-            {puedeEditar && prodList?.length > 0 && (
-              <>
-                <div style={{ color: C.textDim, fontSize: 10, marginBottom: 10, lineHeight: 1.4 }}>
-                  Solo material típico de consultorio (gasas, jeringas, guantes, etc.). Los precios de productos se editan en Inventario; las categorías permitidas, en <strong>Metas y Precios</strong> (admin).
-                </div>
-                <div style={{ display: "grid", gap: 6, maxHeight: 200, overflowY: "auto" }}>
-                  {prodList.map((p) => (
-                    <div key={p.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 12 }}>{p.nombre}</span>
-                      <div style={{ display: "flex", gap: 4 }}>
-                        {[1, 2, 3].map((q) => (
-                          <button key={q} type="button" onClick={() => agregarConsumible(p, q)} style={{ padding: "4px 8px", borderRadius: 6, border: `1px solid ${C.blue}`, fontSize: 10, cursor: "pointer" }}>
-                            +{q}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
+            <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>PROCEDIMIENTOS</div>
+            {puedeEditar && (
+              <div style={{ color: C.textMid, fontSize: 11, lineHeight: 1.45, marginBottom: 10 }}>
+                Al agregar un procedimiento queda <strong>por cobrar en mostrador</strong> (aparece en el POS cuando busquen al paciente). Los insumos van <strong>incluidos en el precio</strong>: no se cobran aparte y se descuentan del inventario al terminar la consulta.
+              </div>
             )}
-            {(citaLocal?.consumibles_consulta || []).length > 0 && (
-              <div style={{ marginTop: 10, fontSize: 11, color: C.textMid }}>
-                {(citaLocal.consumibles_consulta || []).map((c, i) => (
-                  <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", borderBottom: `1px solid ${C.border}` }}>
-                    <span>{c.productos?.nombre || c.nombre || "—"} ×{c.cantidad}</span>
-                    <span>{c.cobrado ? <Tag col={C.green} sm>Cobrado</Tag> : <Tag col={C.amber} sm>Pend. caja</Tag>}</span>
-                  </div>
+            {puedeEditar && procsList?.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+                {procsList.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    disabled={agregandoProc}
+                    onClick={() => agregarProcedimiento(p)}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 20,
+                      border: `1px solid ${C.border}`,
+                      background: "#ffffff",
+                      color: C.textMid,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: agregandoProc ? "wait" : "pointer",
+                    }}
+                  >
+                    + {p.nombre} — {$(p.precio)}
+                  </button>
                 ))}
               </div>
             )}
+            <div style={{ display: "grid", gap: 8 }}>
+              {cargos
+                .filter((g) => g.tipo === "procedimiento")
+                .map((g) => {
+                  const pendiente = g.estado === "pendiente";
+                  return (
+                    <div key={g.id} style={{ padding: 10, border: `1px solid ${C.border}`, borderRadius: 8, background: C.bg }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>
+                          {g.nombre} · {$(g.precio)}
+                        </div>
+                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                          <Tag col={pendiente ? C.amber : C.green} sm>
+                            {pendiente ? "Por cobrar en mostrador" : "Cobrado"}
+                          </Tag>
+                          {puedeEditar && pendiente && (
+                            <button
+                              type="button"
+                              onClick={() => quitarProcedimiento(g)}
+                              style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontSize: 11, fontWeight: 700 }}
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {g.costo_insumos != null && Number(g.costo_insumos) > 0 && (
+                        <div style={{ fontSize: 10, color: C.textDim, marginTop: 4 }}>
+                          Costo real de insumos {$(g.costo_insumos)}
+                          {g.parte_medico != null && !pendiente ? ` · tu parte ${$(g.parte_medico)}` : ""}
+                        </div>
+                      )}
+                      {(g.insumos || []).length > 0 && (
+                        <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
+                          {g.insumos.map((i) => (
+                            <div key={i.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: C.textMid }}>
+                              <span>
+                                {i.nombre} ×{i.cantidad}
+                                {i.descontado ? <span style={{ color: C.green }}> · descontado</span> : null}
+                              </span>
+                              {puedeEditar && pendiente && !i.descontado && (
+                                <span style={{ display: "flex", gap: 4 }}>
+                                  <button type="button" onClick={() => ajustarInsumo(i, Number(i.cantidad) - 1)} style={{ padding: "1px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: "#fff", cursor: "pointer" }}>
+                                    −
+                                  </button>
+                                  <button type="button" onClick={() => ajustarInsumo(i, Number(i.cantidad) + 1)} style={{ padding: "1px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: "#fff", cursor: "pointer" }}>
+                                    +
+                                  </button>
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {puedeEditar && pendiente && prodList?.length > 0 && (
+                        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                          <select
+                            className="farmacapital-field-input farmacapital-field-select"
+                            value={insumoSel[g.id] || ""}
+                            onChange={(e) => setInsumoSel((m) => ({ ...m, [g.id]: e.target.value }))}
+                            style={{
+                              flex: 1,
+                              padding: "5px 8px",
+                              borderRadius: 8,
+                              border: `1px solid ${C.border}`,
+                              fontSize: 11,
+                              background: "#ffffff",
+                              color: C.text,
+                              WebkitTextFillColor: C.text,
+                              colorScheme: "light",
+                            }}
+                          >
+                            <option value="">+ Insumo extra (gasas, jeringas…)</option>
+                            {prodList.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.nombre}
+                              </option>
+                            ))}
+                          </select>
+                          <Btn ol col={C.blue} onClick={() => agregarInsumo(g)} dis={!insumoSel[g.id]}>
+                            Agregar
+                          </Btn>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              {cargos.filter((g) => g.tipo === "procedimiento").length === 0 && (
+                <div style={{ color: C.textDim, fontSize: 11, fontStyle: "italic" }}>Sin procedimientos en esta consulta.</div>
+              )}
+            </div>
           </Box>
         )}
 
