@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Inp } from "../../ui";
+import { Inp, showToast } from "../../ui";
+import { abrirExpedienteEnPestana } from "./patients/expedienteNavegacion";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { MAX_MEDS_HOJA, paginarMedicamentos } from "../../utils/recetaPrint";
@@ -117,6 +118,17 @@ function ColumnaExpediente({ ctx, previa }) {
 
   return (
     <div style={{ padding: 16, display: "grid", gap: 18, alignContent: "start" }}>
+      <button
+        type="button"
+        onClick={() =>
+          abrirExpedienteEnPestana({ cliente_id: cita?.cliente_id, telefono: cita?.telefono, nombre: cita?.nombre }).catch((e) =>
+            showToast(`No se pudo abrir el expediente: ${e?.message || e}`, "error")
+          )
+        }
+        style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: `1px solid ${INK}`, background: "#fff", color: INK, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "var(--fc-body)" }}
+      >
+        Ver expediente completo ↗
+      </button>
       <section>
         <div style={tituloSeccion}>Antecedentes</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
