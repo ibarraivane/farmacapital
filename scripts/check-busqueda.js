@@ -91,6 +91,10 @@ const PRODUCTOS = [
   P("T-BUS-017", { nombre: "Dexametasona", marca: "Genérico", principio_activo: "Dexametasona", concentracion: "8 mg/2 ml", forma_farmaceutica: "Solución inyectable", codigo_barras: "7501000000172" }),
   P("T-BUS-018", { nombre: "Tablet Pastillero", marca: "Genérico", categoria: "Accesorios", sku: "FC-ND-00012345", codigo_barras: "7501000000189" }),
   P("T-BUS-019", { nombre: "Anthelios UV Air FPS 50+", marca: "La Roche-Posay", categoria: "Dermatología", presentacion: "40 ml", codigo_barras: "3337875917810" }),
+  P("T-BUS-021", { nombre: "Antiflu-Des", marca: "Genomma", categoria: "Respiratorio", presentacion: "12 tabletas", codigo_barras: "7501000000202" }),
+  P("T-BUS-022", { nombre: "Citalopram 20 mg", marca: "Genérico", principio_activo: "Citalopram", concentracion: "20 mg", presentacion: "14 tabletas", codigo_barras: "7501000000219" }),
+  P("T-BUS-023", { nombre: "Esomeprazol 40 mg", marca: "Genérico", principio_activo: "Esomeprazol", concentracion: "40 mg", presentacion: "14 tabletas", codigo_barras: "7501000000226" }),
+  P("T-BUS-024", { nombre: "Crema Manzanilla Ricitos de Oro", marca: "Ricitos de Oro", categoria: "Cuidado bebé", codigo_barras: "7501000000233" }),
   P("T-BUS-020", { nombre: "Cepillo Dental", marca: "Colgate", categoria: "Higiene", activo: false, codigo_barras: "7501000000196" }),
 ];
 
@@ -152,6 +156,17 @@ async function bateria(c, tok, ids) {
   // Abreviaturas / typos
   ok(hay(await buscar(c, T, "loratadina 10 mg tabs"), "T-BUS-010"), "tabs = tabletas");
   ok(hay(await buscar(c, T, "paracetmol"), "T-BUS-001"), "typo paracetmol encuentra paracetamol");
+  for (const [q, sku, que] of [
+    ["antflu", "T-BUS-021", "falta una letra en un nombre con guion"],
+    ["anitflu", "T-BUS-021", "letras cruzadas en un nombre con guion"],
+    ["citaolpram", "T-BUS-022", "letras cruzadas en la sustancia"],
+    ["esomeprzol 40mg", "T-BUS-023", "falta letra + dosis pegada"],
+    ["esomperazol", "T-BUS-023", "letras cruzadas"],
+    ["ibuprofno 400", "T-BUS-004", "falta letra + dosis"],
+  ]) {
+    ok(hay(await buscar(c, T, q), sku), `typo «${q}» (${que})`);
+  }
+  ok(!hay(await buscar(c, T, "esomeprzol 20mg"), "T-BUS-023"), "el typo no relaja la dosis (20 mg no es 40 mg)");
   ok(hay(await buscar(c, T, "ibuprofeno 400"), "T-BUS-004"), "número suelto 400 coincide con 400 mg");
 
   // Marca, laboratorio y rango
@@ -282,6 +297,48 @@ async function aliasAdmin(c, tok, ids) {
   ok(Array.isArray(l.rows[0].r), "el admin lista las búsquedas sin resultado");
 }
 
+async function lecturasCatalogo(c, tok, ids) {
+  await c.query("insert into public.lotes (producto_id, numero_lote, fecha_caducidad, cantidad_actual) values ($1, 'L1', '2030-01-01', 3)", [ids["T-BUS-001"]]);
+  await c.query("update public.productos set costo = 12.5 where id = $1", [ids["T-BUS-001"]]);
+  const completo = (await c.query("select public.empleado_listar_productos_con_lotes_pos($1::uuid) as r", [tok.empleado])).rows[0].r;
+  const fila = completo.find((x) => Number(x.id) === ids["T-BUS-001"]);
+  ok(Boolean(fila), "con_lotes_pos devuelve el producto");
+  ok(fila && !("busqueda_texto" in fila), "con_lotes_pos no manda busqueda_texto al front");
+  ok(fila && !("costo" in fila), "con_lotes_pos sigue sin mandar costo");
+  ok(fila && Array.isArray(fila.lotes) && fila.lotes.length === 1, "con_lotes_pos sigue trayendo los lotes");
+  const delta = (await c.query("select public.empleado_listar_productos_pos_delta($1::uuid, now() - interval '1 day') as r", [tok.empleado])).rows[0].r;
+  const fd = (delta.productos || []).find((x) => Number(x.id) === ids["T-BUS-001"]);
+  ok(Boolean(fd), "pos_delta devuelve el producto");
+  ok(fd && !("busqueda_texto" in fd) && !("costo" in fd), "pos_delta sin busqueda_texto ni costo");
+}
+
+async function rollbackSeguro(c, tok) {
+  const sql = fs.readFileSync(archivoParche(), "utf8");
+  const i = sql.indexOf("-- ROLLBACK");
+  ok(i > 0, "el parche trae su bloque de rollback");
+  if (i < 0) return;
+  const bloque = sql
+    .slice(i)
+    .split("\n")
+    .filter((l) => l.startsWith("-- "))
+    .map((l) => l.slice(3))
+    .filter((l) => !/^(begin|commit);$/.test(l.trim()))
+    .join("\n");
+  const cuerpo = bloque.slice(bloque.indexOf("create or replace function public.empleado_buscar_productos_venta"));
+  await c.query("savepoint rb");
+  try {
+    await c.query(cuerpo);
+    const venta = async (q) =>
+      (await c.query("select public.empleado_buscar_productos_venta($1::uuid, $2, 12) as r", [tok.empleado, q])).rows[0].r;
+    ok((await venta("zzzz")).length === 0, "rollback: una búsqueda sin coincidencias no devuelve el catálogo (guarda de dígitos)");
+    ok((await venta("paracetamol")).length > 0, "rollback: la búsqueda por nombre sigue funcionando");
+    const cot = (await c.query("select public.admin_buscar_productos_cotizacion($1::uuid, 'zzzz', 8) as r", [tok.admin])).rows[0].r;
+    ok(cot.length === 0, "rollback: cotización tampoco devuelve el catálogo sin coincidencias");
+  } finally {
+    await c.query("rollback to savepoint rb");
+  }
+}
+
 async function paridadNormalizacion(c) {
   const fixture = JSON.parse(fs.readFileSync(path.join(root, "src/lib/busqueda/paridad.fixture.json"), "utf8"));
   let malos = 0;
@@ -347,6 +404,8 @@ async function main() {
     await bateria(c, tok, ids);
     await seguridad(c, tok);
     await aliasAdmin(c, tok, ids);
+    await lecturasCatalogo(c, tok, ids);
+    await rollbackSeguro(c, tok);
     if (args.has("--perf")) await rendimiento(c, tok.empleado);
     await c.query("rollback");
   } finally {
