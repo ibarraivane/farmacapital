@@ -427,7 +427,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     setBuscadorOpen(false);
   };
 
-  const pesoTexto = vit.peso ? (/kg/i.test(String(vit.peso)) ? String(vit.peso) : `${vit.peso} kg`) : "";
+  const pesoTexto = String(vit.peso || "").replace(/\s*kg\s*$/i, "").trim();
 
   const recetaOptsActuales = (folio) => ({
     folio,
