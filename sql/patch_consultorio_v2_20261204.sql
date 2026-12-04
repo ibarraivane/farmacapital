@@ -384,6 +384,7 @@ $$;
 -- 2. Recetas
 -- ---------------------------------------------------------------------------
 alter table public.recetas_consultorio add column if not exists indicaciones_generales text;
+alter table public.recetas_consultorio add column if not exists paciente_peso text;
 
 -- Misma cita = mismo folio. Imprimir primero emite; reimprimir reutiliza el folio.
 create or replace function public.empleado_emitir_receta(
@@ -471,6 +472,7 @@ begin
       medico_institucion = nullif(trim(coalesce(p_payload->>'medico_institucion', '')), ''),
       paciente_edad = nullif(trim(coalesce(p_payload->>'paciente_edad', '')), ''),
       paciente_sexo = nullif(trim(coalesce(p_payload->>'paciente_sexo', '')), ''),
+      paciente_peso = nullif(trim(coalesce(p_payload->>'paciente_peso', '')), ''),
       diagnostico = coalesce(nullif(trim(p_payload->>'diagnostico'), ''), v_cita.diagnostico),
       notas = nullif(trim(coalesce(p_payload->>'notas', '')), ''),
       alergias_snapshot = nullif(trim(coalesce(p_payload->>'alergias_snapshot', '')), ''),
@@ -511,7 +513,7 @@ begin
     paciente_nombre, paciente_telefono, paciente_edad, paciente_sexo,
     diagnostico, notas, alergias_snapshot, medicamentos,
     firma_modo, firma_data_url, estado,
-    seguimiento_dias, seguimiento_nota, seguimiento_fecha, indicaciones_generales
+    seguimiento_dias, seguimiento_nota, seguimiento_fecha, indicaciones_generales, paciente_peso
   ) values (
     v_folio,
     p_cita_id,
@@ -534,7 +536,8 @@ begin
     v_dias,
     nullif(trim(coalesce(p_payload->>'seguimiento_nota', '')), ''),
     v_seg_fecha,
-    v_indic
+    v_indic,
+    nullif(trim(coalesce(p_payload->>'paciente_peso', '')), '')
   )
   returning id into v_id;
 

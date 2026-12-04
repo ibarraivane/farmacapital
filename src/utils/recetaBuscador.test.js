@@ -1,9 +1,13 @@
 import {
   agruparPorPrincipio,
+  avisoCaducidadVsDuracion,
   disponibilidadResultado,
   esControlado,
+  etiquetaCaducidad,
+  etiquetaGrupo,
   SIN_PRINCIPIO,
   subtituloResultado,
+  textoContenido,
 } from "./recetaBuscador";
 import { aplicarChip, chipActivo, filasDesdeReceta } from "./indicacionesRapidas";
 
@@ -69,13 +73,6 @@ describe("indicaciones rápidas", () => {
     expect(filas[0]).toMatchObject({ producto_id: 5, surtido: "pendiente", stock_snapshot: null, cantidad: 2 });
   });
 });
-
-import {
-  avisoCaducidadVsDuracion,
-  etiquetaCaducidad,
-  etiquetaGrupo,
-  textoContenido,
-} from "./recetaBuscador";
 
 describe("recetaBuscador v2 (caducidad y grupos)", () => {
   test("USAR PRIMERO ≤180 días, normal >180, sin fecha en ámbar", () => {

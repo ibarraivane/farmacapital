@@ -1,0 +1,133 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
+import FichaPantalla from "./FichaPantalla";
+import { filaDesdeProducto } from "../../utils/recetaFilas";
+
+const mockRpc = jest.fn();
+jest.mock("../../supabase", () => ({ supabase: { rpc: (...a) => mockRpc(...a), from: jest.fn() } }));
+jest.mock("../../ui", () => {
+  const actual = jest.requireActual("react");
+  return {
+    Inp: ({ value, onChange, placeholder, disabled }) =>
+      actual.createElement("input", { className: "farmacapital-field-input", value, onChange, placeholder, disabled }),
+    Btn: ({ children, onClick }) => actual.createElement("button", { onClick }, children),
+    Tag: ({ children }) => actual.createElement("span", null, children),
+    showToast: jest.fn(),
+  };
+});
+
+const hoyMas = (d) => {
+  const f = new Date(Date.now() + d * 86400000);
+  return f.toISOString().slice(0, 10);
+};
+
+const RESULTADOS = [
+  { id: 1, nombre: "Alliviax Garganta 550 mg", principio_activo: "Naproxeno sodico", grupo: "naproxeno", marca: "Alliviax", concentracion: "550 mg", forma_farmaceutica: "Tabletas", contenido: "Caja con 10 tabletas", precio: 120, existencia: 4, caducidad_proxima: hoyMas(27), dias_para_vencer: 27, por_vencer: true },
+  { id: 2, nombre: "Bixen 250 mg", principio_activo: "Naproxeno", grupo: "naproxeno", marca: "Bixen", concentracion: "250 mg", forma_farmaceutica: "Tabletas", contenido: "", precio: 90, existencia: 2, caducidad_proxima: null, dias_para_vencer: null },
+];
+
+beforeEach(() => {
+  sessionStorage.setItem("farmacapital_session_token", "tok");
+  mockRpc.mockReset();
+  mockRpc.mockResolvedValue({ data: RESULTADOS, error: null });
+});
+
+describe("Buscador A", () => {
+  it("muestra el grupo, la etiqueta USAR PRIMERO y la caducidad faltante; elegir devuelve el producto", async () => {
+    const onElegir = jest.fn();
+    render(
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Busca por marca/i), { target: { value: "naproxeno" } });
+    await waitFor(() => expect(screen.getByText("Alliviax")).toBeInTheDocument());
+    expect(screen.getByText(/USAR PRIMERO/)).toBeInTheDocument();
+    expect(screen.getByText("Sin fecha de caducidad")).toBeInTheDocument();
+    expect(screen.getByText("Contenido sin capturar")).toBeInTheDocument();
+    expect(screen.getByText(/No está aquí/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText("Elegir")[0]);
+    expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), { alergiaConfirmada: false });
+  });
+
+  it("con alergia a penicilina la amoxicilina pide «Recetar de todos modos»", async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ id: 9, nombre: "Amoxicilina 500 mg", principio_activo: "Amoxicilina", grupo: "amoxicilina", marca: "Amoxal", forma_farmaceutica: "Cápsulas", contenido: "Caja con 12 cápsulas", existencia: 5, precio: 80 }],
+      error: null,
+    });
+    const onElegir = jest.fn();
+    render(
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="Penicilina" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Busca por marca/i), { target: { value: "amoxicilina" } });
+    await waitFor(() => expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Recetar de todos modos"));
+    expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), { alergiaConfirmada: true });
+  });
+});
+
+describe("Ficha A en pantalla", () => {
+  const ctxBase = () => ({
+    cita: { id: 5, nombre: "Ana Pérez", telefono: "525512345678", hora: "10:30", fecha: "2026-12-04", motivo: "Dolor de garganta" },
+    readOnly: false,
+    puedeEditar: true,
+    pagoOk: true,
+    vit: { ta: "120/80", fc: "80", temp: "37", sat: "97", peso: "70", talla: "170" },
+    setVit: jest.fn(),
+    exp: { alergias: "Penicilina", antecedentes: "", sexo: "F", edad: "34", fecha_nacimiento: "" },
+    setExp: jest.fn(),
+    diagnostico: "Faringitis",
+    setDx: jest.fn(),
+    notas: "",
+    setNotas: jest.fn(),
+    indicGen: "",
+    setIndicGen: jest.fn(),
+    medsRows: [filaDesdeProducto({ id: 9, nombre: "Amoxicilina 500 mg", principio_activo: "Amoxicilina", marca: "Amoxal", existencia: 5, precio: 80 })],
+    setMedRow: jest.fn(),
+    quitarMed: jest.fn(),
+    agregarLineaLibre: jest.fn(),
+    abrirBuscador: jest.fn(),
+    repetirReceta: jest.fn(),
+    citasPrevias: [{ id: 3, fecha: "2026-11-01", diagnostico: "Gripa", signos_vitales: { peso: "72", fc: "70" }, medicamentos_prescritos: [] }],
+    recetasPrevias: [],
+    catalogById: new Map(),
+    procProps: { cargos: [], procsList: [], prodList: [], puedeEditar: true, agregandoProc: false, insumoSel: {}, setInsumoSel: jest.fn(), onAgregarProc: jest.fn(), onQuitarProc: jest.fn(), onAjustarInsumo: jest.fn(), onAgregarInsumo: jest.fn() },
+    seguimientoDias: null,
+    setSeguimientoDias: jest.fn(),
+    seguimientoNota: "",
+    setSeguimientoNota: jest.fn(),
+    medicos: [],
+    medicoId: "",
+    setMedicoId: jest.fn(),
+    medicoSel: null,
+    firmaModo: "fisica",
+    setFirmaModo: jest.fn(),
+    firmaDataUrl: "",
+    setFirmaDataUrl: jest.fn(),
+    recetaEmitida: null,
+    enviandoReceta: false,
+    imprimirReceta: jest.fn(),
+    emitirRecetaACaja: jest.fn(),
+    guardar: jest.fn(),
+    terminarConsulta: jest.fn(),
+    guardando: false,
+    onClose: jest.fn(),
+    buscadorPanel: null,
+  });
+
+  it("muestra paciente con teléfono formateado, alergia, receta con alerta roja y botones de acción", () => {
+    const ctx = ctxBase();
+    render(<FichaPantalla ctx={ctx} />);
+    expect(screen.getByText("Ana Pérez")).toBeInTheDocument();
+    expect(screen.getByText(/55 1234 5678/)).toBeInTheDocument();
+    expect(screen.queryByText(/525512345678/)).toBeNull();
+    expect(screen.getByText(/ALERGIA: Penicilina/)).toBeInTheDocument();
+    expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Recetar de todos modos"));
+    expect(ctx.setMedRow).toHaveBeenCalledWith(ctx.medsRows[0]._uid, { alergia_confirmada: true });
+    fireEvent.click(screen.getByText("Imprimir receta"));
+    expect(ctx.imprimirReceta).toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Terminar consulta"));
+    expect(ctx.terminarConsulta).toHaveBeenCalled();
+    fireEvent.click(screen.getByText("← Agenda"));
+    expect(ctx.onClose).toHaveBeenCalled();
+  });
+});

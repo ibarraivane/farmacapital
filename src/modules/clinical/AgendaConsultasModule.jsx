@@ -110,6 +110,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
   const [guardando, setGuard] = useState(false);
 
   const [kpiPer, setKpiPer] = useState("semana");
+  const [kpiTick, setKpiTick] = useState(0);
   const [kpiLoad, setKpiLoad] = useState(true);
   const [kpi, setKpi] = useState({
     kpiPeriodoSub: "hoy (fecha local)",
@@ -291,7 +292,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     return () => {
       cancel = true;
     };
-  }, [kpiPer, mode]);
+  }, [kpiPer, mode, kpiTick]);
 
   const prepararFicha = useCallback(async () => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -326,6 +327,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       // La doctora abre ficha solo con los botones (iniciar / continuar / resumen).
       return;
     }
+    if (onNavigate) {
+      onNavigate("consulta", { citaId: cita.id });
+      return;
+    }
     setFichaSoloLectura(false);
     setFichaCita(cita);
   };
@@ -336,6 +341,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
   };
 
   const continuarConsultaDoctora = (cita) => {
+    if (onNavigate) {
+      onNavigate("consulta", { citaId: cita.id });
+      return;
+    }
     setFichaSoloLectura(false);
     setFichaCita(cita);
     prepararFicha();
@@ -376,6 +385,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         p_session_token: tok,
         p_cita_id: cita.id,
       });
+      if (onNavigate) {
+        onNavigate("consulta", { citaId: cita.id });
+        return;
+      }
       setFichaSoloLectura(false);
       setFichaCita(fresh || { ...cita, estado: "en_consulta" });
       prepararFicha();
@@ -759,7 +772,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         onClose={cerrarFicha}
         prodList={prodList}
         procsList={procsList}
-        onSaved={cargarMes}
+        onSaved={() => {
+          cargarMes();
+          setKpiTick((t) => t + 1);
+        }}
         readOnly={fichaSoloLectura}
       />
 

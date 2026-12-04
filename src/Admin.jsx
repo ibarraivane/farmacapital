@@ -11,11 +11,12 @@ import { ymdMexico, rangoDiaFarmacia, inicioDiaFarmacia, inicioMesFarmaciaYmd } 
 import { lunesISODe } from "./lib/fecha";
 import { pedidoEnColaOnline, fetchPedidosTiendaPendientesMerged } from "./utils/pedidosTiendaWeb";
 import AgendaConsultasModule from "./modules/clinical/AgendaConsultasModule";
+import FichaConsultaPage from "./modules/clinical/FichaConsultaPage";
 import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
-import { adminPathnameToPageId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
+import { adminPathnameToPageId, adminPathnameToCitaId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
 import { TIENDA_BANNER_DESTINOS, resolveTiendaPage } from "./shared/tiendaRoutes";
 import { initBillingListeners } from "./modules/billing/core/initBillingListeners";
 import { canAccessRoute } from "./core/security/routeGuard";
@@ -1917,8 +1918,10 @@ export default function FarmaCapitalAdmin(){
       sessionStorage.setItem("farmacapital_pos_initial_tab", posTab);
     } catch (_) { /* noop */ }
   }
+  const [consultaCitaId, setConsultaCitaId] = useState(() => adminPathnameToCitaId(window.location.pathname));
   const [page, setPage] = useState(() => {
-    const fromUrl = adminPathnameToPageId(window.location.pathname);
+    let fromUrl = adminPathnameToPageId(window.location.pathname);
+    if (fromUrl === "consulta" && !adminPathnameToCitaId(window.location.pathname)) fromUrl = "agenda";
     const raw0 = fromUrl || sessionStorage.getItem("farmacapital_active_page") || "dash";
     const { page: p, invTab, posTab, dashTab } = migratePageId(raw0);
     applyPosTabHint(posTab);
@@ -1965,6 +1968,20 @@ export default function FarmaCapitalAdmin(){
 
   // setPageAndSave(id) o setPageAndSave(id, { tab: "reabasto" }) para deep-link a tabs del hub.
   const setPageAndSave = (p, opts = {}) => {
+    if (p === "consulta") {
+      const citaId = Number(opts?.citaId);
+      if (!citaId) return;
+      setConsultaCitaId(citaId);
+      setPage("consulta");
+      try {
+        const url = pageIdToAdminPath("consulta", { citaId });
+        if (window.location.pathname !== url) {
+          window.history.pushState({ farmacapitalPage: "consulta", citaId }, "", url);
+        }
+      } catch (_) { /* noop */ }
+      if (sidebarOverlay) setMobileNavOpen(false);
+      return;
+    }
     const migrated = migratePageId(p);
     const next = migrated.page;
     const tabHint = opts?.tab ?? migrated.invTab ?? null;
@@ -2030,6 +2047,14 @@ export default function FarmaCapitalAdmin(){
     const onPop = () => {
       const id = adminPathnameToPageId(window.location.pathname);
       if (!id) return;
+      if (id === "consulta") {
+        const citaId = adminPathnameToCitaId(window.location.pathname);
+        if (citaId) {
+          setConsultaCitaId(citaId);
+          setPage("consulta");
+          return;
+        }
+      }
       const migrated = migratePageId(id);
       applyPosTabHint(migrated.posTab);
       applyDashTabHint(migrated.dashTab);
@@ -2311,8 +2336,12 @@ export default function FarmaCapitalAdmin(){
   useEffect(() => {
     if (!usuario) return;
     const fromUrl = adminPathnameToPageId(window.location.pathname);
+    if (fromUrl === "consulta" && adminPathnameToCitaId(window.location.pathname)) {
+      setPage("consulta");
+      return;
+    }
     if (fromUrl) {
-      const migrated = migratePageId(fromUrl);
+      const migrated = migratePageId(fromUrl === "consulta" ? "agenda" : fromUrl);
       let next = migrated.page;
       if (rolEsAdmin(usuario.rol) && next === "cons_dr") next = "agenda";
       applyPosTabHint(migrated.posTab);
@@ -2409,6 +2438,8 @@ export default function FarmaCapitalAdmin(){
       case "agenda":
       case "cons_dr":
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
+      case "consulta":
+        return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
       case "exp_dr":    return <ExpedientesDoctora />;
       case "ped_online":
         return <POS negocio={neg} usuario={usuario} initialTab="online" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout} />;

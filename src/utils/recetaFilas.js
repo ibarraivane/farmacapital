@@ -1,5 +1,5 @@
 /** Renglones de la receta (UI ↔ JSON de medicamentos_prescritos / recetas_consultorio.medicamentos). */
-import { cantidadASurtir } from "./recetaPosologia";
+import { cantidadASurtir, fraseIndicacion } from "./recetaPosologia";
 
 export function uidFila() {
   const c = typeof window !== "undefined" ? window.crypto : undefined;
@@ -124,7 +124,6 @@ export function parcheCantidadAuto(fila, cambio) {
   return auto != null && auto !== fila.cantidad ? { ...cambio, cantidad: auto } : cambio;
 }
 
-import { fraseIndicacion } from "./recetaPosologia";
 
 /** Frase vigente del renglón: la que escribió la doctora o la generada por vía. */
 export function fraseFila(fila) {
