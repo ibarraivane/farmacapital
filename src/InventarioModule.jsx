@@ -4351,8 +4351,13 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     setModalBulkEdit(true);
   };
 
+  /* Margen lateral del módulo. La barra sticky y la tabla lo anulan con margen
+     negativo para medir lo mismo de ancho (antes la tabla quedaba 24 px más
+     angosta por lado que la barra de arriba). */
+  const invPad = isMobileInv ? 12 : 24;
+
   return (
-    <div style={{padding:isMobileInv?12:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)"}}>
+    <div style={{padding:invPad,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)"}}>
 
       <div
         style={{
@@ -4360,8 +4365,8 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
           top: invToolbarStickyTop({ isMobile: isMobileInv, conTabsHub }),
           zIndex: INV_TOOLBAR_Z_INDEX,
           background: C.bg,
-          margin: "0 -24px",
-          padding: "0 24px 12px",
+          margin: `0 -${invPad}px`,
+          padding: `0 ${invPad}px 12px`,
           borderBottom: `1px solid ${C.border}`,
           boxShadow: "0 6px 20px rgba(15,23,42,.06)",
         }}
@@ -4785,7 +4790,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
         />
       ) : (
         <>
-        <HorizontalScrollSync data-tour="inv-tabla">
+        <HorizontalScrollSync data-tour="inv-tabla" style={{ margin: `0 -${invPad}px`, width: `calc(100% + ${2 * invPad}px)`, maxWidth: "none" }}>
           <table
             ref={tableRef}
             className="fc-inv-tabla"
