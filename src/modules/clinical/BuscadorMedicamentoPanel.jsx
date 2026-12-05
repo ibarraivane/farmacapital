@@ -364,6 +364,11 @@ export default function BuscadorMedicamentoPanel({
               <>
                 <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.border}` }}>
                   <div style={{ fontSize: 17, fontWeight: 800, color: INK }}>{grupoActivo.principio}</div>
+                  {grupoActivo.sinPrincipioCatalogo && (
+                    <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700, lineHeight: 1.35 }}>
+                      Estas fichas no tienen principio activo en el catálogo, por eso no entraron a un grupo de arriba. Si es un medicamento, conviene capturar el principio en Inventario; material de curación u otros insumos sí pueden quedarse aquí.
+                    </div>
+                  )}
                   {grupoActivo.formas.length > 1 && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                       {["", ...grupoActivo.formas].map((f) => {

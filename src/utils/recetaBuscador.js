@@ -5,10 +5,46 @@
 import { disponibilidadDeStock } from "./recetaDisponibilidad";
 
 export const MSG_CONTROLADO = "Requiere receta especial con código de barras";
-export const SIN_PRINCIPIO = "Otros productos";
+/** Grupo de fichas sin `principio_activo` (ni `grupo` del servidor). */
+export const SIN_PRINCIPIO = "Sin principio en catálogo";
 
 export function esControlado(item) {
   return item?.controlado === true;
+}
+
+/** Compara nombre/marca vs clave de grupo sin acentos. */
+export function normClaveBusqueda(t) {
+  return String(t || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9/ ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Si la ficha no trae principio/grupo, intenta unirse a un grupo ya presente
+ * cuando el nombre (o marca) contiene esa clave — fichas incompletas que sí son
+ * del mismo medicamento.
+ */
+export function claveGrupoSugerida(item, clavesConPrincipio) {
+  const propia = (() => {
+    const g = String(item?.grupo || "").trim();
+    if (g) return g.toLowerCase();
+    const p = String(item?.principio_activo || "").trim();
+    return p ? p.toLowerCase() : "";
+  })();
+  if (propia) return propia;
+  const haystack = normClaveBusqueda([item?.nombre, item?.marca, item?.presentacion].filter(Boolean).join(" "));
+  if (!haystack) return "";
+  let best = "";
+  for (const k of clavesConPrincipio || []) {
+    const ck = normClaveBusqueda(k);
+    if (!ck || ck.length < 4) continue;
+    if (haystack.includes(ck) && ck.length >= best.length) best = String(k).toLowerCase();
+  }
+  return best;
 }
 
 export function textoAlergiaProducto(item) {
@@ -104,14 +140,22 @@ export function lineaConcentracionForma(item) {
 }
 
 /**
- * @returns {{ clave: string, principio: string, items: object[], presentaciones: number, vencenPronto: number, formas: string[] }[]}
- * Respeta el orden del servidor (grupos por relevancia; dentro de cada grupo, por caducidad). «Otros productos» al final.
+ * @returns {{ clave: string, principio: string, items: object[], presentaciones: number, vencenPronto: number, formas: string[], sinPrincipioCatalogo?: boolean }[]}
+ * Respeta el orden del servidor. Los sin principio que coinciden por nombre se
+ * pegan al grupo existente; el resto queda al final como «Sin principio en catálogo».
  */
 export function agruparPorPrincipio(items) {
+  const listaIn = Array.isArray(items) ? items : [];
+  const clavesConPrincipio = [];
+  for (const it of listaIn) {
+    const k = claveGrupo(it);
+    if (k && !clavesConPrincipio.includes(k)) clavesConPrincipio.push(k);
+  }
   const grupos = new Map();
   const orden = [];
-  for (const it of Array.isArray(items) ? items : []) {
-    const k = claveGrupo(it);
+  for (const it of listaIn) {
+    let k = claveGrupo(it);
+    if (!k) k = claveGrupoSugerida(it, clavesConPrincipio);
     if (!grupos.has(k)) {
       grupos.set(k, { clave: k, items: [] });
       orden.push(k);
@@ -136,17 +180,19 @@ export function agruparPorPrincipio(items) {
       const f = String(it?.forma_farmaceutica || "").trim();
       if (f && !formas.some((x) => x.toLowerCase() === f.toLowerCase())) formas.push(f);
     }
+    const sinPrincipioCatalogo = !k;
     return {
       clave: k,
-      principio: k ? etiquetaGrupo(items2) : SIN_PRINCIPIO,
+      principio: sinPrincipioCatalogo ? SIN_PRINCIPIO : etiquetaGrupo(items2),
       items: items2,
       presentaciones: items2.length,
       vencenPronto: items2.filter((it) => etiquetaCaducidad(it).tipo === "usar_primero").length,
       formas,
+      sinPrincipioCatalogo,
     };
   });
-  const sinPrincipio = lista.filter((g) => g.principio === SIN_PRINCIPIO);
-  const conPrincipio = lista.filter((g) => g.principio !== SIN_PRINCIPIO);
+  const sinPrincipio = lista.filter((g) => g.sinPrincipioCatalogo);
+  const conPrincipio = lista.filter((g) => !g.sinPrincipioCatalogo);
   return [...conPrincipio, ...sinPrincipio];
 }
 

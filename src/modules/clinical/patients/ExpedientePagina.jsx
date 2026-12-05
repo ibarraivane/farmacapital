@@ -31,6 +31,7 @@ import {
   visibles,
 } from "../../../lib/expedienteClinico";
 import { GraficaPeso, GraficaTA } from "./ExpedienteGraficas";
+import ExpedienteDocumentos from "./ExpedienteDocumentos";
 import { CLAVE_REPETIR_RECETA } from "./expedienteNavegacion";
 import {
   borrarPacienteConExpediente,
@@ -846,6 +847,11 @@ export default function ExpedientePagina({ clienteId, usuario, onVolver, onNavig
               errorEdicion={errorEdicion}
             />
             <MedicamentosEnUso meds={enUso} />
+            <ExpedienteDocumentos
+              clienteId={clienteId}
+              documentos={Array.isArray(data?.documentos) ? data.documentos : []}
+              onCambio={() => cargar(false)}
+            />
           </div>
 
           <div style={{ ...colScroll, display: "grid", gap: 12, alignContent: "start" }}>
