@@ -62,8 +62,8 @@ export default function RecetaColaMostrador({
         Recetas del consultorio
       </div>
       <div style={{ color: C.textMid, fontSize: 12, marginBottom: 12, lineHeight: 1.45 }}>
-        Llegan del 2.º piso cuando la doctora toca <strong>Enviar a mostrador</strong>.
-        Primero imprime en la <strong>Brother</strong> (hoja carta, no el ticket Epson). Luego surte: se cargan al carrito las piezas que sí vendemos.
+        Llegan del 2.º piso cuando la doctora toca <strong>Bajar a farmacia</strong>.
+        Primero imprime en la <strong>Brother</strong> (hoja carta, no el ticket Epson). Luego surte: medicamentos y procedimientos pendientes de esa consulta van al mismo ticket.
       </div>
       {recetas.map((rxRow) => {
         const lineas = lineasRecetaParaMostrador(rxRow.medicamentos);

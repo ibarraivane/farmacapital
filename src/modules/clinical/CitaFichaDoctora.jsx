@@ -6,11 +6,7 @@ import { Btn, Modal, Box, Tag, Inp, showToast } from "../../ui";
 import { citaPagoOk } from "../../utils/consultaConstants";
 import { renglonesConAlergiaSinConfirmar, evaluarAlergiaMedicamento } from "../../utils/alergiaAlerta";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
-import {
-  validarRecetaMx,
-  buildRecetaHtml,
-  imprimirRecetaDirecto,
-} from "../../utils/recetaPrint";
+import { validarRecetaMx } from "../../utils/recetaPrint";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { parseMedsPrescritos, serializeMeds, uidFila as uid, filaDesdeProducto, filaLibre } from "../../utils/recetaFilas";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
@@ -428,24 +424,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     setBuscadorOpen(false);
   };
 
-  const pesoTexto = String(vit.peso || "").replace(/\s*kg\s*$/i, "").trim();
-
-  const recetaOptsActuales = (folio) => ({
-    folio,
-    cita: citaLocal || cita,
-    medico: medicoSel || {},
-    medicamentos: serializeMeds(medsRows),
-    diagnostico,
-    notas,
-    alergias: exp.alergias,
-    pacienteExtra: { edad: exp.edad, sexo: exp.sexo, peso: pesoTexto },
-    indicacionesGenerales: indicGen,
-    firmaModo: "digital",
-    firmaDataUrl,
-    copiaExpediente: true,
-    seguimiento: etiquetaSeguimiento(seguimientoDias, fechaSeguimiento(seguimientoDias, (citaLocal || cita)?.fecha)),
-  });
-
   const recetaValida = () => {
     const v = validarRecetaMx({
       medico: medicoSel,
@@ -504,43 +482,16 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     return emitida;
   };
 
+  /** «Bajar a farmacia» = cola de mostrador; la vendedora imprime en Brother desde el POS. */
   const imprimirReceta = async () => {
     if (enviandoReceta || !recetaValida()) return;
     setEnviandoReceta(true);
     try {
-      let folio;
-      try {
-        folio = (await emitirReceta()).folio;
-      } catch (e) {
-        const msg = String(e.message || e);
-        if (recetaEmitida?.folio && /ya fue surtida/i.test(msg)) {
-          folio = recetaEmitida.folio;
-          showToast(`${msg} Se reimprime tal como quedó.`, "warning");
-        } else {
-          throw e;
-        }
-      }
-      if (!imprimirRecetaDirecto(buildRecetaHtml(recetaOptsActuales(folio)))) {
-        showToast("No se pudo abrir la impresión del navegador.", "error");
-      }
-    } catch (e) {
-      const msg = String(e.message || e);
-      if (/empleado_emitir_receta|does not exist|404|PGRST/i.test(msg)) {
-        showToast("Falta correr sql/patch_consultorio_v2_20261204.sql: sin folio real no se imprime la receta.", "error");
-      } else {
-        showToast(msg, "error");
-      }
-    } finally {
-      setEnviandoReceta(false);
-    }
-  };
-
-  const emitirRecetaACaja = async () => {
-    if (enviandoReceta || !recetaValida()) return;
-    setEnviandoReceta(true);
-    try {
       const { folio } = await emitirReceta();
-      showToast(`Receta ${folio} enviada a mostrador. La vendedora imprime en la Brother y surte.`, "success");
+      showToast(
+        `Receta ${folio} bajó a farmacia. La vendedora imprime en la Brother, surte y cobra procedimientos pendientes con los medicamentos.`,
+        "success"
+      );
     } catch (e) {
       const msg = String(e.message || e);
       if (/empleado_emitir_receta|does not exist|404|PGRST/i.test(msg)) {
@@ -552,6 +503,9 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       setEnviandoReceta(false);
     }
   };
+
+  /** Alias legacy: mismo flujo que «Bajar a farmacia». */
+  const emitirRecetaACaja = imprimirReceta;
 
   const quitarMed = (_uid) => setMedsRows((rows) => rows.filter((r) => r._uid !== _uid));
 
@@ -968,7 +922,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         </Box>
 
         <Box style={{ padding: 14, marginBottom: 12 }}>
-          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>ENVIAR A MOSTRADOR</div>
+          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>BAJAR A FARMACIA</div>
           <p style={{ color: C.textMid, fontSize: 11, lineHeight: 1.45, margin: "0 0 10px" }}>
             Receta carta (consultorio, no ticket de caja). Cédula obligatoria. Al enviar, le llega a la vendedora en POS → Consultas: ella imprime en la Brother y surte lo que sí tenemos.
           </p>
@@ -1000,13 +954,13 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                 </div>
               )}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                <Btn ol col={C.blue} onClick={imprimirReceta}>
-                  Imprimir receta (carta)
-                </Btn>
-                <Btn col={BRAND.primary} onClick={emitirRecetaACaja} dis={enviandoReceta}>
-                  {enviandoReceta ? "Enviando…" : "Enviar a mostrador"}
+                <Btn col={BRAND.primary} onClick={imprimirReceta} dis={enviandoReceta}>
+                  {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
                 </Btn>
               </div>
+              <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
+                Notifica a vendedores: imprimen en Brother, surten y cobran procedimientos pendientes con los medicamentos.
+              </p>
             </>
           )}
           {readOnly && recetaEmitida?.folio && (

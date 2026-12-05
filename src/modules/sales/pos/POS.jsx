@@ -76,6 +76,11 @@ import { marcarMedicamentosRecetaFarmaCapitalSurtidos } from "../../../utils/rec
 import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../../utils/telefonoMx";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
+import {
+  cargosProcedimientoPendientes,
+  encontrarCitaCargosParaReceta,
+  totalCargos,
+} from "../../../lib/surtirRecetaCargos";
 import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador";
 import OnboardingTour from "../../../components/OnboardingTour";
 import { TOURS } from "../../../utils/tours";
@@ -1932,7 +1937,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     }
   };
 
-  const surtirRecetaEnMostrador = (rxRow) => {
+  const surtirRecetaEnMostrador = async (rxRow) => {
     if (!rxRow) return;
     const productosFifo = (productos || []).map((p) => ({
       ...p,
@@ -1979,20 +1984,63 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         return next;
       });
     }
+
+    // Procedimientos pendientes de la misma consulta → mismo ticket que los medicamentos.
+    let cargosAnexados = [];
+    const citaCargosRow = encontrarCitaCargosParaReceta(citasCargos, rxRow);
+    if (rxRow.cita_id) {
+      try {
+        const tokRx = sessionStorage.getItem("farmacapital_session_token");
+        if (tokRx) {
+          const { data: cargosRaw } = await supabase.rpc("empleado_listar_cargos_cita", {
+            p_session_token: tokRx,
+            p_cita_id: Number(rxRow.cita_id),
+          });
+          cargosAnexados = cargosProcedimientoPendientes(cargosRaw);
+        }
+      } catch (e) {
+        console.warn("[POS] cargos de cita al surtir:", e);
+      }
+    }
+    if (!cargosAnexados.length && citaCargosRow?.cargos?.length) {
+      cargosAnexados = cargosProcedimientoPendientes(
+        (citaCargosRow.cargos || []).map((g) => ({ ...g, estado: g.estado || "pendiente", tipo: g.tipo || "procedimiento" }))
+      );
+    }
+    if (cargosAnexados.length) {
+      cargosAnexados.forEach((g) => agregarCargoConsultorio(g));
+      const cliente = citaCargosRow?.cliente;
+      if (cliente?.id) {
+        setCli(cliente);
+        setTel(cliente.telefono || rxRow.paciente_telefono || "");
+      } else if (rxRow.paciente_telefono) {
+        setTel(String(rxRow.paciente_telefono));
+      }
+    } else if (rxRow.paciente_telefono) {
+      setTel(String(rxRow.paciente_telefono));
+    }
+
     setRecetaOrigenSel("medico_farmacapital");
     recetaOrigenPendienteRef.current = "medico_farmacapital";
     recetaOrigenEfectivoRef.current = "medico_farmacapital";
-    if (rxRow.paciente_telefono) setTel(String(rxRow.paciente_telefono));
     setTab("venta");
     setCartOpen(true);
     const avisos = [];
     if (plan.lineas.length) avisos.push(`${plan.lineas.length} pieza(s) al carrito`);
+    if (cargosAnexados.length) {
+      avisos.push(
+        `${cargosAnexados.length} procedimiento(s) · ${$(totalCargos(cargosAnexados))}`
+      );
+    }
     if (plan.libres.length) avisos.push(`No lo vendemos: ${plan.libres.join(", ")}`);
     if (plan.sinPiezas.length) avisos.push(`Sin stock: ${plan.sinPiezas.join(", ")}`);
-    if (!plan.lineas.length && (plan.libres.length || plan.sinPiezas.length)) {
+    if (!plan.lineas.length && !cargosAnexados.length && (plan.libres.length || plan.sinPiezas.length)) {
       showToast(avisos.join(" · ") || "Nada que surtir de catálogo.", "warning");
     } else if (avisos.length) {
-      showToast(`${avisos.join(" · ")}. Cobra con origen «médico FarmaCapital».`, plan.libres.length || plan.sinPiezas.length ? "warning" : "success");
+      showToast(
+        `${avisos.join(" · ")}. Cobra el total (medicamentos + procedimientos).`,
+        plan.libres.length || plan.sinPiezas.length ? "warning" : "success"
+      );
     } else {
       showToast("Esa receta no trae renglones.", "warning");
     }

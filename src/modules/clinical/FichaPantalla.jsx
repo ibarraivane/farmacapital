@@ -310,7 +310,7 @@ function ColumnaReceta({ ctx }) {
   const {
     puedeEditar, readOnly, medsRows, exp, catalogById, setMedRow, quitarMed, abrirBuscador, repetirReceta, recetasPrevias,
     indicGen, setIndicGen, medicos, medicoId, setMedicoId, medicoSel, firmaModo, setFirmaModo, firmaDataUrl, setFirmaDataUrl,
-    recetaEmitida, enviandoReceta, imprimirReceta, emitirRecetaACaja,
+    recetaEmitida, enviandoReceta, imprimirReceta,
   } = ctx;
   const hojas = paginarMedicamentos(medsRows).length || 1;
 
@@ -404,24 +404,19 @@ function ColumnaReceta({ ctx }) {
           <div style={{ fontSize: 12, fontWeight: 800, color: JADE, marginBottom: 8 }}>Folio {recetaEmitida.folio} · en mostrador</div>
         )}
         {puedeEditar ? (
-          <div style={{ display: "flex", gap: 8 }}>
+          <>
             <button
               type="button"
               onClick={imprimirReceta}
               disabled={enviandoReceta}
-              style={{ flex: 1, minHeight: 48, borderRadius: 10, border: `2px solid ${INK}`, background: "#fff", color: INK, fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
+              style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
             >
-              {enviandoReceta ? "Procesando…" : "Imprimir receta"}
+              {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
             </button>
-            <button
-              type="button"
-              onClick={emitirRecetaACaja}
-              disabled={enviandoReceta}
-              style={{ flex: 1, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
-            >
-              Enviar a mostrador
-            </button>
-          </div>
+            <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
+              Notifica a vendedores. Imprimen en Brother, surten y cobran procedimientos pendientes junto con los medicamentos.
+            </p>
+          </>
         ) : (
           <div style={{ fontSize: 12, color: C.textMid }}>La receta no se puede modificar en esta vista.</div>
         )}
