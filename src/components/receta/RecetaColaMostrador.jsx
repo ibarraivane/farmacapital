@@ -1,14 +1,25 @@
 import { Box, Btn, Tag } from "../../ui";
 import { C_LIGHT, BRAND } from "../../constants";
 import { $ } from "../../utils";
+import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { lineasRecetaParaMostrador } from "../../utils/recetaDisponibilidad";
 import { procedimientosPendientesDeReceta } from "../../lib/surtirRecetaCargos";
 
 const C = C_LIGHT;
 
+function nombrePacienteCola(rx) {
+  return String(rx?.paciente_nombre || "").trim() || "Paciente sin nombre";
+}
+
+function telefonoPacienteCola(rx) {
+  const raw = String(rx?.paciente_telefono || "").trim();
+  if (!raw) return "";
+  return formatTelefonoMx(raw) || raw;
+}
+
 /**
  * Cola de recetas del consultorio en mostrador: imprimir carta en Brother y surtir.
- * `citasCargos` permite mostrar procedimientos pendientes (+ monto) antes de surtir.
+ * El nombre del paciente va primero para cruzarlo cuando baja. `citasCargos` muestra procedimientos.
  */
 export default function RecetaColaMostrador({
   recetas = [],
@@ -25,6 +36,8 @@ export default function RecetaColaMostrador({
   const conProc = recetas.filter((r) => procedimientosPendientesDeReceta(citasCargos, r).cargos.length > 0).length;
 
   if (compact) {
+    const nombres = recetas.slice(0, 3).map(nombrePacienteCola);
+    const extra = recetas.length > 3 ? ` y ${recetas.length - 3} más` : "";
     return (
       <Box
         style={{
@@ -35,20 +48,24 @@ export default function RecetaColaMostrador({
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-          <div>
+          <div style={{ minWidth: 0, flex: "1 1 200px" }}>
             <div style={{ color: C.text, fontWeight: 800, fontSize: 13 }}>
               {recetas.length === 1
-                ? "1 receta del consultorio"
-                : `${recetas.length} recetas del consultorio`}
-              {pendientesPrint ? ` · ${pendientesPrint} por imprimir en Brother` : " · ya impresas, surtir"}
-              {conProc ? ` · ${conProc} con procedimiento por cobrar` : ""}
+                ? "1 paciente del consultorio"
+                : `${recetas.length} pacientes del consultorio`}
+              {pendientesPrint ? ` · ${pendientesPrint} por imprimir` : " · listos para surtir"}
+              {conProc ? ` · ${conProc} con procedimiento` : ""}
+            </div>
+            <div style={{ color: C.text, fontWeight: 700, fontSize: 14, marginTop: 4, lineHeight: 1.35 }} data-testid="cola-nombres-compact">
+              {nombres.join(" · ")}
+              {extra}
             </div>
             <div style={{ color: C.textMid, fontSize: 11, marginTop: 3, lineHeight: 1.4 }}>
-              La doctora ya bajó la receta. Imprime en Brother, surte y cobra procedimientos pendientes en el mismo ticket.
+              Pregunta el nombre al paciente y ábrelo en Consultas para imprimir / surtir.
             </div>
           </div>
           <Btn sm col={BRAND.primary} onClick={onVerTodas}>
-            Ver recetas
+            Ver pacientes
           </Btn>
         </div>
       </Box>
@@ -65,28 +82,47 @@ export default function RecetaColaMostrador({
       }}
     >
       <div style={{ color: C.text, fontWeight: 800, fontSize: 14, marginBottom: 4 }}>
-        Recetas del consultorio
+        Pacientes del consultorio (recetas)
       </div>
       <div style={{ color: C.textMid, fontSize: 12, marginBottom: 12, lineHeight: 1.45 }}>
-        Llegan del 2.º piso cuando la doctora toca <strong>Bajar a farmacia</strong>.
-        Primero imprime en la <strong>Brother</strong> (hoja carta, no el ticket Epson). Luego surte: medicamentos y procedimientos pendientes van al mismo ticket — avisa al paciente el total al entregar.
+        Cuando baje alguien del 2.º piso, <strong>pregunta su nombre</strong> y ábrelo aquí.
+        Imprime en Brother, surte y cobra procedimientos en el mismo ticket.
       </div>
       {recetas.map((rxRow) => {
         const lineas = lineasRecetaParaMostrador(rxRow.medicamentos);
         const impresa = rxRow.estado === "impresa";
         const { cargos: procs, total: totalProc } = procedimientosPendientesDeReceta(citasCargos, rxRow);
+        const nombre = nombrePacienteCola(rxRow);
+        const telFmt = telefonoPacienteCola(rxRow);
         return (
           <div
             key={rxRow.id}
+            data-testid={`cola-paciente-${rxRow.id}`}
             style={{
-              padding: "12px 0",
+              padding: "14px 0",
               borderTop: `1px solid ${C.border}`,
             }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "flex-start" }}>
               <div style={{ minWidth: 0, flex: "1 1 220px" }}>
-                <div style={{ fontWeight: 800, color: C.text, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  {rxRow.folio} · {rxRow.paciente_nombre || "Paciente"}
+                <div
+                  data-testid={`cola-nombre-${rxRow.id}`}
+                  style={{ fontWeight: 900, color: C.text, fontSize: 18, lineHeight: 1.2, overflowWrap: "anywhere" }}
+                >
+                  {nombre}
+                </div>
+                <div style={{ fontSize: 13, color: C.textMid, marginTop: 4, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  {telFmt ? (
+                    <span data-testid={`cola-tel-${rxRow.id}`} style={{ fontWeight: 700, color: C.text }}>
+                      {telFmt}
+                    </span>
+                  ) : (
+                    <span style={{ color: C.textDim }}>Sin teléfono</span>
+                  )}
+                  {rxRow.folio ? <span>· {rxRow.folio}</span> : null}
+                  {rxRow.medico_nombre ? <span>· {rxRow.medico_nombre}</span> : null}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
                   <Tag col={impresa ? C.blue : C.amber} sm>
                     {impresa ? "Impresa · surtir" : "Por imprimir en Brother"}
                   </Tag>
@@ -97,10 +133,6 @@ export default function RecetaColaMostrador({
                       </Tag>
                     </span>
                   )}
-                </div>
-                <div style={{ fontSize: 12, color: C.textMid, marginTop: 3 }}>
-                  {rxRow.medico_nombre || "Médico"}
-                  {rxRow.paciente_telefono ? ` · ${rxRow.paciente_telefono}` : ""}
                 </div>
                 <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 6 }}>
                   {lineas.map((ln) => (
