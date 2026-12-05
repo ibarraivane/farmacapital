@@ -99,8 +99,8 @@ export function validarRecetaMx({ medico, medicamentos, diagnostico, firmaModo, 
   if (!String(diagnostico || "").trim()) {
     errores.push("Captura el diagnóstico antes de emitir la receta.");
   }
-  if (firmaModo === "digital" && !String(firmaDataUrl || "").trim()) {
-    errores.push("Falta la firma digital o elige firma física (autógrafa en el papel).");
+  if (firmaModo !== "fisica" && !String(firmaDataUrl || "").trim()) {
+    errores.push("Falta la firma digital.");
   }
   return { ok: errores.length === 0, errores };
 }
@@ -109,8 +109,13 @@ function recetaCampos(opts = {}) {
   const cita = opts.cita || {};
   const medico = opts.medico || {};
   const meds = lineasMed(opts.medicamentos);
-  // Papel: firma autógrafa (RIS art. 29). La firma digital solo va en la copia del expediente.
-  const firmaModo = opts.copiaExpediente === true && opts.firmaModo === "digital" ? "digital" : "fisica";
+  // Firma digital en hoja cuando viene capturada; si no, espacio para autógrafa.
+  const firmaModo =
+    opts.firmaModo === "digital" && String(opts.firmaDataUrl || "").trim()
+      ? "digital"
+      : opts.copiaExpediente === true && opts.firmaModo === "digital"
+        ? "digital"
+        : "fisica";
   const folio = opts.folio || folioFromCita(cita.id);
   return {
     cita,
@@ -289,7 +294,7 @@ function pieHoja(c, n, total) {
       <div class="pie-hoja">Hoja ${n} de ${total}</div>
       <div class="firma">
         <div class="espacio">${firma}</div>
-        <div class="raya"><strong>${esc(c.nombreMed)}</strong><br/>${c.ced ? `Cédula profesional ${esc(c.ced)}` : "Cédula ________________"}<br/>${c.firmaModo === "digital" && c.firmaDataUrl ? "Firma (copia de expediente)" : "Firma autógrafa"}</div>
+        <div class="raya"><strong>${esc(c.nombreMed)}</strong><br/>${c.ced ? `Cédula profesional ${esc(c.ced)}` : "Cédula ________________"}<br/>${c.firmaModo === "digital" && c.firmaDataUrl ? "Firma digital" : "Firma autógrafa"}</div>
       </div>
     </div>`;
 }

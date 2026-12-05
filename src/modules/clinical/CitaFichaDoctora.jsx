@@ -120,7 +120,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   const [citaLocal, setCitaLocal] = useState(null);
   const [medicos, setMedicos] = useState([]);
   const [medicoId, setMedicoId] = useState("");
-  const [firmaModo, setFirmaModo] = useState("fisica");
+  const [firmaModo, setFirmaModo] = useState("digital");
   const [firmaDataUrl, setFirmaDataUrl] = useState("");
   const [seguimientoDias, setSeguimientoDias] = useState(null);
   const [seguimientoNota, setSeguimientoNota] = useState("");
@@ -440,8 +440,9 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     alergias: exp.alergias,
     pacienteExtra: { edad: exp.edad, sexo: exp.sexo, peso: pesoTexto },
     indicacionesGenerales: indicGen,
-    firmaModo,
+    firmaModo: "digital",
     firmaDataUrl,
+    copiaExpediente: true,
     seguimiento: etiquetaSeguimiento(seguimientoDias, fechaSeguimiento(seguimientoDias, (citaLocal || cita)?.fecha)),
   });
 
@@ -489,8 +490,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         alergias_snapshot: exp.alergias,
         medicamentos: serializeMeds(medsRows),
         indicaciones_generales: indicGen.trim(),
-        firma_modo: firmaModo,
-        firma_data_url: firmaModo === "digital" ? firmaDataUrl : null,
+        firma_modo: "digital",
+        firma_data_url: firmaDataUrl || null,
         seguimiento_dias: seguimientoDias,
         seguimiento_nota: seguimientoNota,
       },
@@ -991,30 +992,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                   Este médico no tiene cédula. Captúrala en Consultorio → Médicos (admin).
                 </div>
               )}
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-                {[
-                  ["fisica", "Firma física en papel (predeterminada)"],
-                  ["digital", "Además firma digital (solo copia de expediente)"],
-                ].map(([v, lab]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setFirmaModo(v)}
-                    style={{
-                      padding: "6px 10px",
-                      borderRadius: 8,
-                      border: `1px solid ${firmaModo === v ? BRAND.primary : C.border}`,
-                      background: firmaModo === v ? BRAND.primary + "18" : "transparent",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {lab}
-                  </button>
-                ))}
-              </div>
-              {firmaModo === "digital" && <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />}
+              <div style={{ fontSize: 11, color: C.textMid, marginBottom: 6 }}>Firma digital (obligatoria)</div>
+              <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />
               {recetaEmitida?.folio && (
                 <div style={{ margin: "8px 0", fontSize: 12, fontWeight: 700, color: C.green }}>
                   En cola de mostrador · folio {recetaEmitida.folio}

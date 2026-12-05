@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../../supabase";
 import { C_LIGHT } from "../../constants";
 import { Inp, showToast } from "../../ui";
 import { renglonesConAlergiaSinConfirmar } from "../../utils/alergiaAlerta";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
-import { serializeMeds, filaDesdeProducto, filaLibre } from "../../utils/recetaFilas";
+import { serializeMeds, filaDesdeProducto, filaLibre, fraseFila } from "../../utils/recetaFilas";
 import {
   validarRecetaMx,
   buildRecetaHtml,
@@ -15,6 +15,14 @@ import { ymdMexico } from "../../lib/ventasVsMeta";
 import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import FirmaPad from "./FirmaPad";
+import {
+  borradorVacio,
+  leerBorradorRecetaLibre,
+  guardarBorradorRecetaLibre,
+  borrarBorradorRecetaLibre,
+  resumenFilaMedicamento,
+  filaListaParaConfirmar,
+} from "./recetaLibreBorrador";
 import { AMBAR, AMBAR_BG, C, INK, JADE } from "./fichaTema";
 
 const fieldStyle = {
@@ -34,10 +42,32 @@ const fieldStyle = {
 
 const areaStyle = {
   ...fieldStyle,
-  minHeight: 72,
+  minHeight: 64,
   resize: "vertical",
   fontFamily: "var(--fc-body)",
   lineHeight: 1.45,
+};
+
+const btnJade = {
+  minHeight: 44,
+  padding: "0 14px",
+  borderRadius: 10,
+  border: "none",
+  background: JADE,
+  color: "#fff",
+  fontWeight: 800,
+  cursor: "pointer",
+};
+
+const btnLinea = {
+  minHeight: 44,
+  padding: "0 14px",
+  borderRadius: 10,
+  border: `1px solid ${C.border}`,
+  background: "#fff",
+  color: INK,
+  fontWeight: 700,
+  cursor: "pointer",
 };
 
 function tokenSesion() {
@@ -48,30 +78,74 @@ function tokenSesion() {
   }
 }
 
+function MedResumen({ row, indice, onEditar, onQuitar }) {
+  const { nombre, detalle } = resumenFilaMedicamento(row);
+  const frase = fraseFila(row);
+  return (
+    <div
+      data-testid="med-resumen"
+      style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff" }}
+    >
+      <div style={{ width: 28, height: 28, borderRadius: 8, background: "#e8eef8", color: INK, fontWeight: 800, fontSize: 13, display: "grid", placeItems: "center", flexShrink: 0 }}>
+        {indice}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 15, fontWeight: 800, color: INK, overflowWrap: "anywhere" }}>{nombre}</div>
+        <div style={{ fontSize: 13, color: C.textMid, marginTop: 2 }}>{detalle}</div>
+        {frase ? <div style={{ fontSize: 12, color: C.textMid, marginTop: 4, overflowWrap: "anywhere" }}>{frase}</div> : null}
+      </div>
+      <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+        <button type="button" onClick={onEditar} style={{ ...btnLinea, minWidth: 72, padding: "0 10px" }}>
+          Editar
+        </button>
+        <button type="button" aria-label="Quitar" onClick={onQuitar} style={{ ...btnLinea, minWidth: 44, padding: 0, color: "#b91c1c", borderColor: "#fecaca" }}>
+          ✕
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Módulo solo para la doctora: emitir receta sin cita.
- * Paciente + medicamentos + firma → folio real e impresión.
+ * Módulo solo doctora: receta sin cita.
+ * Firma siempre digital · borrador en sessionStorage · un medicamento abierto a la vez.
  */
 export default function RecetasDoctoraModule({ usuario }) {
+  const inicial = useRef(null);
+  if (inicial.current == null) {
+    inicial.current = leerBorradorRecetaLibre() || borradorVacio();
+  }
+
   const [medicos, setMedicos] = useState([]);
-  const [medicoId, setMedicoId] = useState("");
-  const [paciente, setPaciente] = useState({
-    nombre: "",
-    telefono: "",
-    edad: "",
-    sexo: "",
-    peso: "",
-    alergias: "",
-  });
-  const [diagnostico, setDiagnostico] = useState("");
-  const [indicGen, setIndicGen] = useState("");
-  const [medsRows, setMedsRows] = useState([]);
+  const [medicoId, setMedicoId] = useState(inicial.current.medicoId || "");
+  const [paciente, setPaciente] = useState(inicial.current.paciente);
+  const [diagnostico, setDiagnostico] = useState(inicial.current.diagnostico || "");
+  const [indicGen, setIndicGen] = useState(inicial.current.indicGen || "");
+  const [medsRows, setMedsRows] = useState(inicial.current.medsRows || []);
+  const [editUid, setEditUid] = useState(inicial.current.editUid || null);
   const [buscadorOpen, setBuscadorOpen] = useState(false);
-  const [firmaModo, setFirmaModo] = useState("fisica");
-  const [firmaDataUrl, setFirmaDataUrl] = useState("");
+  const [firmaDataUrl, setFirmaDataUrl] = useState(inicial.current.firmaDataUrl || "");
   const [enviando, setEnviando] = useState(false);
   const [ultima, setUltima] = useState(null);
   const [prodList, setProdList] = useState([]);
+  const [listoBorrador, setListoBorrador] = useState(false);
+
+  useEffect(() => {
+    setListoBorrador(true);
+  }, []);
+
+  useEffect(() => {
+    if (!listoBorrador) return;
+    guardarBorradorRecetaLibre({
+      paciente,
+      diagnostico,
+      indicGen,
+      medsRows,
+      medicoId,
+      firmaDataUrl,
+      editUid,
+    });
+  }, [listoBorrador, paciente, diagnostico, indicGen, medsRows, medicoId, firmaDataUrl, editUid]);
 
   useEffect(() => {
     let vivo = true;
@@ -89,11 +163,14 @@ export default function RecetasDoctoraModule({ usuario }) {
       if (!vivo) return;
       const lista = Array.isArray(meds) ? meds.filter((m) => m.activo !== false) : [];
       setMedicos(lista);
-      const propio =
-        lista.find((m) => String(m.usuario_id || "") === String(usuario?.id || "")) ||
-        lista.find((m) => String(m.cedula || "").trim()) ||
-        lista[0];
-      if (propio?.id) setMedicoId(String(propio.id));
+      setMedicoId((prev) => {
+        if (prev && lista.some((m) => String(m.id) === String(prev))) return prev;
+        const propio =
+          lista.find((m) => String(m.usuario_id || "") === String(usuario?.id || "")) ||
+          lista.find((m) => String(m.cedula || "").trim()) ||
+          lista[0];
+        return propio?.id ? String(propio.id) : "";
+      });
       setProdList(Array.isArray(prods) ? prods : []);
     })().catch((e) => console.warn("[RecetasDoctora]", e));
     return () => {
@@ -109,23 +186,57 @@ export default function RecetasDoctoraModule({ usuario }) {
   }, [prodList]);
 
   const setPac = (patch) => setPaciente((p) => ({ ...p, ...patch }));
+  const editando = medsRows.find((r) => r._uid === editUid) || null;
+
+  const confirmarFila = () => {
+    if (!editando) return;
+    if (!filaListaParaConfirmar(editando)) {
+      showToast("Escribe el nombre del medicamento antes de confirmar.", "warning");
+      return;
+    }
+    setEditUid(null);
+  };
 
   const agregarProducto = (item, { alergiaConfirmada = false } = {}) => {
     if (esControlado(item)) {
       showToast(MSG_CONTROLADO, "warning");
       return;
     }
+    if (medsRows.some((r) => r.producto_id != null && Number(r.producto_id) === Number(item.id))) {
+      showToast("Ese medicamento ya está en la receta.", "warning");
+      return;
+    }
+    const fila = filaDesdeProducto(item, { alergiaConfirmada });
     setMedsRows((rows) => {
-      if (rows.some((r) => r.producto_id != null && Number(r.producto_id) === Number(item.id))) {
-        showToast("Ese medicamento ya está en la receta.", "warning");
-        return rows;
+      if (editUid) {
+        return rows.map((r) => (r._uid === editUid ? fila : r));
       }
-      return [...rows, filaDesdeProducto(item, { alergiaConfirmada })];
+      return [...rows, fila];
     });
+    setEditUid(fila._uid);
     setBuscadorOpen(false);
   };
 
+  const empezarLibre = () => {
+    const fila = filaLibre();
+    setMedsRows((rows) => [...rows.filter((r) => r._uid !== editUid || filaListaParaConfirmar(r)), fila]);
+    setEditUid(fila._uid);
+    setBuscadorOpen(false);
+  };
+
+  const abrirAgregar = () => {
+    if (editUid) {
+      showToast("Confirma el medicamento con «Listo» antes de agregar otro.", "warning");
+      return;
+    }
+    setBuscadorOpen(true);
+  };
+
   const recetaValida = () => {
+    if (editUid) {
+      showToast("Pulsa «Listo» en el medicamento abierto antes de emitir.", "warning");
+      return false;
+    }
     if (!String(paciente.nombre || "").trim()) {
       showToast("Captura el nombre del paciente.", "warning");
       return false;
@@ -134,7 +245,7 @@ export default function RecetasDoctoraModule({ usuario }) {
       medico: medicoSel,
       medicamentos: serializeMeds(medsRows),
       diagnostico,
-      firmaModo,
+      firmaModo: "digital",
       firmaDataUrl,
     });
     if (!v.ok) {
@@ -144,7 +255,7 @@ export default function RecetasDoctoraModule({ usuario }) {
     const sinConfirmar = renglonesConAlergiaSinConfirmar(paciente.alergias, medsRows);
     if (sinConfirmar.length) {
       showToast(
-        `Alerta de alergia sin confirmar en ${sinConfirmar.map((f) => f.medicamento).join(", ")}. Pulsa «Recetar de todos modos» o quítalo.`,
+        `Alerta de alergia sin confirmar en ${sinConfirmar.map((f) => f.medicamento).join(", ")}. Edita el renglón y confirma.`,
         "warning"
       );
       return false;
@@ -167,8 +278,8 @@ export default function RecetasDoctoraModule({ usuario }) {
     alergias_snapshot: paciente.alergias.trim() || null,
     medicamentos: serializeMeds(medsRows),
     indicaciones_generales: indicGen.trim() || null,
-    firma_modo: firmaModo,
-    firma_data_url: firmaModo === "digital" ? firmaDataUrl : null,
+    firma_modo: "digital",
+    firma_data_url: firmaDataUrl,
   });
 
   const optsImpresion = (folio) => ({
@@ -188,8 +299,10 @@ export default function RecetasDoctoraModule({ usuario }) {
       peso: String(paciente.peso || "").replace(/\s*kg\s*$/i, "").trim(),
     },
     indicacionesGenerales: indicGen,
-    firmaModo,
+    firmaModo: "digital",
     firmaDataUrl,
+    // Incluye la firma digital en la hoja impresa.
+    copiaExpediente: true,
   });
 
   const emitir = async () => {
@@ -206,6 +319,17 @@ export default function RecetasDoctoraModule({ usuario }) {
     return emitida;
   };
 
+  const despuesDeEmitir = () => {
+    borrarBorradorRecetaLibre();
+    const vacio = borradorVacio();
+    setPaciente(vacio.paciente);
+    setDiagnostico("");
+    setIndicGen("");
+    setMedsRows([]);
+    setEditUid(null);
+    setFirmaDataUrl("");
+  };
+
   const imprimir = async () => {
     if (enviando || !recetaValida()) return;
     setEnviando(true);
@@ -215,6 +339,7 @@ export default function RecetasDoctoraModule({ usuario }) {
         showToast("No se pudo abrir la impresión del navegador.", "error");
       } else {
         showToast(`Receta ${folio} emitida.`, "success");
+        despuesDeEmitir();
       }
     } catch (e) {
       const msg = String(e.message || e);
@@ -234,6 +359,7 @@ export default function RecetasDoctoraModule({ usuario }) {
     try {
       const { folio } = await emitir();
       showToast(`Receta ${folio} enviada a mostrador.`, "success");
+      despuesDeEmitir();
     } catch (e) {
       const msg = String(e.message || e);
       if (/empleado_emitir_receta_libre|does not exist|404|PGRST/i.test(msg)) {
@@ -247,22 +373,35 @@ export default function RecetasDoctoraModule({ usuario }) {
   };
 
   const limpia = () => {
-    setPaciente({ nombre: "", telefono: "", edad: "", sexo: "", peso: "", alergias: "" });
+    borrarBorradorRecetaLibre();
+    const vacio = borradorVacio();
+    setPaciente(vacio.paciente);
     setDiagnostico("");
     setIndicGen("");
     setMedsRows([]);
+    setEditUid(null);
     setFirmaDataUrl("");
     setUltima(null);
   };
 
+  const confirmados = medsRows.filter((r) => r._uid !== editUid);
+  const hayBorrador =
+    Boolean(paciente.nombre || diagnostico || medsRows.length || firmaDataUrl || indicGen);
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 980, margin: "0 auto", padding: "0 4px 32px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720, margin: "0 auto", padding: "0 4px 32px" }}>
       <div>
         <div style={{ fontSize: 22, fontWeight: 800, color: INK }}>Recetas</div>
         <div style={{ fontSize: 13, color: C.textMid, marginTop: 4 }}>
-          Emite una receta sin cita. Solo doctora / admin. El folio queda en cola de mostrador.
+          Sin cita. La firma es digital. El borrador se guarda si sales a otro módulo.
         </div>
       </div>
+
+      {hayBorrador && !ultima && (
+        <div style={{ padding: "8px 12px", borderRadius: 10, background: "#eef6ff", border: `1px solid ${C.border}`, fontSize: 12, color: C.textMid }}>
+          Borrador guardado en este dispositivo · se recupera al volver a Recetas
+        </div>
+      )}
 
       {ultima?.folio && (
         <div style={{ padding: "10px 14px", borderRadius: 10, background: `${JADE}18`, border: `1px solid ${JADE}`, color: INK, fontWeight: 700, fontSize: 13 }}>
@@ -272,7 +411,7 @@ export default function RecetasDoctoraModule({ usuario }) {
 
       <section style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: INK, marginBottom: 12 }}>Paciente</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Nombre</span>
             <Inp className="farmacapital-field-input" value={paciente.nombre} onChange={(e) => setPac({ nombre: e.target.value })} style={fieldStyle} placeholder="Nombre completo" />
@@ -297,7 +436,7 @@ export default function RecetasDoctoraModule({ usuario }) {
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Sexo</span>
-            <Inp className="farmacapital-field-input" value={paciente.sexo} onChange={(e) => setPac({ sexo: e.target.value })} style={fieldStyle} placeholder="F / M / NB" />
+            <Inp className="farmacapital-field-input" value={paciente.sexo} onChange={(e) => setPac({ sexo: e.target.value })} style={fieldStyle} placeholder="F / M" />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Peso (kg)</span>
@@ -305,13 +444,7 @@ export default function RecetasDoctoraModule({ usuario }) {
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Alergias</span>
-            <textarea
-              className="farmacapital-field-input"
-              value={paciente.alergias}
-              onChange={(e) => setPac({ alergias: e.target.value })}
-              style={areaStyle}
-              placeholder="Penicilina, AINEs…"
-            />
+            <Inp className="farmacapital-field-input" value={paciente.alergias} onChange={(e) => setPac({ alergias: e.target.value })} style={fieldStyle} placeholder="Penicilina, AINEs…" />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Diagnóstico</span>
@@ -327,58 +460,99 @@ export default function RecetasDoctoraModule({ usuario }) {
       </section>
 
       <section style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: INK }}>Medicamentos</div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => setBuscadorOpen(true)}
-              style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: "none", background: JADE, color: "#fff", fontWeight: 800, cursor: "pointer" }}
-            >
-              Buscar medicamento
-            </button>
-            <button
-              type="button"
-              onClick={() => setMedsRows((r) => [...r, filaLibre()])}
-              style={{ minHeight: 44, padding: "0 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff", color: INK, fontWeight: 700, cursor: "pointer" }}
-            >
-              Escribir a mano
-            </button>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: INK }}>
+            Medicamentos{confirmados.length ? ` · ${confirmados.length}` : ""}
           </div>
         </div>
-        {medsRows.length === 0 && (
-          <div style={{ padding: 16, borderRadius: 10, background: C_LIGHT.bg, color: C.textMid, fontSize: 13 }}>
-            Agrega al menos un medicamento para emitir.
-          </div>
-        )}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {medsRows.map((row) => (
-            <RecetaFilaCard
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {confirmados.map((row, i) => (
+            <MedResumen
               key={row._uid}
               row={row}
-              alergias={paciente.alergias}
-              puedeEditar
-              readOnly={false}
-              catalogById={catalogById}
-              onChange={(patch) => setMedsRows((rows) => rows.map((r) => (r._uid === row._uid ? { ...r, ...patch } : r)))}
+              indice={i + 1}
+              onEditar={() => {
+                if (editUid && editUid !== row._uid) {
+                  showToast("Confirma el medicamento abierto con «Listo» primero.", "warning");
+                  return;
+                }
+                setEditUid(row._uid);
+              }}
               onQuitar={() => setMedsRows((rows) => rows.filter((r) => r._uid !== row._uid))}
             />
           ))}
         </div>
-        <label style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 12 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Indicaciones generales</span>
-          <textarea
-            className="farmacapital-field-input"
-            value={indicGen}
-            onChange={(e) => setIndicGen(e.target.value)}
-            style={areaStyle}
-            placeholder="Reposo, hidratación…"
-          />
-        </label>
+
+        {editando ? (
+          <div data-testid="med-editor" style={{ marginTop: confirmados.length ? 12 : 0 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: C.textMid, marginBottom: 8 }}>
+              Editando medicamento · completa dosis y pulsa Listo
+            </div>
+            <RecetaFilaCard
+              row={editando}
+              alergias={paciente.alergias}
+              puedeEditar
+              readOnly={false}
+              catalogById={catalogById}
+              onChange={(patch) =>
+                setMedsRows((rows) => rows.map((r) => (r._uid === editando._uid ? { ...r, ...patch } : r)))
+              }
+              onQuitar={() => {
+                setMedsRows((rows) => rows.filter((r) => r._uid !== editando._uid));
+                setEditUid(null);
+              }}
+            />
+            <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+              <button type="button" data-testid="btn-listo-med" onClick={confirmarFila} style={{ ...btnJade, flex: 1, minWidth: 140 }}>
+                Listo
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!filaListaParaConfirmar(editando)) {
+                    setMedsRows((rows) => rows.filter((r) => r._uid !== editando._uid));
+                  }
+                  setEditUid(null);
+                }}
+                style={btnLinea}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ marginTop: confirmados.length ? 12 : 0, display: "flex", flexDirection: "column", gap: 8 }}>
+            {medsRows.length === 0 && (
+              <div style={{ padding: 14, borderRadius: 10, background: C_LIGHT.bg, color: C.textMid, fontSize: 13 }}>
+                Agrega el primer medicamento. Luego «Listo» y puedes sumar otro.
+              </div>
+            )}
+            <button type="button" data-testid="btn-agregar-med" onClick={abrirAgregar} style={{ ...btnJade, width: "100%" }}>
+              {medsRows.length === 0 ? "Agregar medicamento" : "Agregar otro medicamento"}
+            </button>
+            <button type="button" onClick={empezarLibre} style={{ ...btnLinea, width: "100%" }}>
+              Escribir a mano
+            </button>
+          </div>
+        )}
+
+        {!editando && (
+          <label style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 14 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Indicaciones generales (opcional)</span>
+            <Inp
+              className="farmacapital-field-input"
+              value={indicGen}
+              onChange={(e) => setIndicGen(e.target.value)}
+              style={fieldStyle}
+              placeholder="Reposo, hidratación…"
+            />
+          </label>
+        )}
       </section>
 
       <section style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: INK, marginBottom: 12 }}>Médico que prescribe</div>
+        <div style={{ fontSize: 13, fontWeight: 800, color: INK, marginBottom: 12 }}>Médico y firma digital</div>
         <select
           className="farmacapital-field-input farmacapital-field-select"
           value={medicoId}
@@ -397,35 +571,8 @@ export default function RecetasDoctoraModule({ usuario }) {
             Falta la cédula profesional de este médico en Consultorio → médicos.
           </div>
         )}
-        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          {[
-            ["fisica", "Firma física (papel)"],
-            ["digital", "Firma digital"],
-          ].map(([v, lab]) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => setFirmaModo(v)}
-              style={{
-                minHeight: 44,
-                padding: "0 14px",
-                borderRadius: 10,
-                border: `1px solid ${firmaModo === v ? INK : C.border}`,
-                background: firmaModo === v ? INK : "#fff",
-                color: firmaModo === v ? "#fff" : C.textMid,
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
-            >
-              {lab}
-            </button>
-          ))}
-        </div>
-        {firmaModo === "digital" && (
-          <div style={{ marginTop: 12 }}>
-            <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} />
-          </div>
-        )}
+        <div style={{ marginTop: 12, fontSize: 12, color: C.textMid, marginBottom: 8 }}>Firma en el recuadro (obligatoria)</div>
+        <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} />
       </section>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", bottom: 8, background: "rgba(247,249,252,0.96)", padding: "10px 0", zIndex: 5 }}>
@@ -433,24 +580,19 @@ export default function RecetasDoctoraModule({ usuario }) {
           type="button"
           onClick={imprimir}
           disabled={enviando}
-          style={{ flex: 1, minWidth: 160, minHeight: 48, borderRadius: 10, border: `2px solid ${INK}`, background: "#fff", color: INK, fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
+          style={{ flex: 1, minWidth: 140, minHeight: 48, borderRadius: 10, border: `2px solid ${INK}`, background: "#fff", color: INK, fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
         >
-          {enviando ? "Procesando…" : "Imprimir receta"}
+          {enviando ? "Procesando…" : "Imprimir"}
         </button>
         <button
           type="button"
           onClick={enviarMostrador}
           disabled={enviando}
-          style={{ flex: 1, minWidth: 160, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
+          style={{ flex: 1, minWidth: 140, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
         >
           Enviar a mostrador
         </button>
-        <button
-          type="button"
-          onClick={limpia}
-          disabled={enviando}
-          style={{ minHeight: 48, padding: "0 16px", borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff", color: C.textMid, fontWeight: 700, cursor: "pointer" }}
-        >
+        <button type="button" onClick={limpia} disabled={enviando} style={{ ...btnLinea, minHeight: 48, color: C.textMid }}>
           Nueva
         </button>
       </div>
@@ -461,10 +603,7 @@ export default function RecetasDoctoraModule({ usuario }) {
         alergias={paciente.alergias}
         idsEnReceta={medsRows.map((r) => r.producto_id).filter((x) => x != null)}
         onElegir={agregarProducto}
-        onEscribirAMano={() => {
-          setMedsRows((r) => [...r, filaLibre()]);
-          setBuscadorOpen(false);
-        }}
+        onEscribirAMano={empezarLibre}
       />
     </div>
   );

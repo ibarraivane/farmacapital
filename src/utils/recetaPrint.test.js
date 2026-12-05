@@ -27,8 +27,16 @@ describe("recetaPrint", () => {
       medico: { nombre: "Dra. Lucio", cedula: "1234567" },
       diagnostico: "IRA",
       medicamentos: [{ medicamento: "Paracetamol 500", dosis: "1 tab", frecuencia: "c/8 h" }],
+      firmaModo: "digital",
+      firmaDataUrl: "data:image/png;base64,AAAA",
     });
     expect(ok.ok).toBe(true);
+    expect(validarRecetaMx({
+      medico: { nombre: "Dra. Lucio", cedula: "1234567" },
+      diagnostico: "IRA",
+      medicamentos: [{ medicamento: "Paracetamol 500", dosis: "1 tab", frecuencia: "c/8 h" }],
+      firmaModo: "digital",
+    }).errores.join(" ")).toMatch(/firma digital/i);
   });
 
   test("stock badge", () => {
@@ -59,7 +67,7 @@ describe("recetaPrint", () => {
     expect(html).not.toContain("FarmaCapital · Consultorio médico");
   });
 
-  test("en papel la firma es siempre autógrafa; la digital solo en la copia del expediente", () => {
+  test("con firma digital capturada, la hoja lleva la imagen", () => {
     const base = {
       folio: "FC-RX-2026-000002",
       cita: { nombre: "Ana", telefono: "1", fecha: "2026-09-01" },
@@ -68,9 +76,9 @@ describe("recetaPrint", () => {
       firmaModo: "digital",
       firmaDataUrl: "data:image/png;base64,AAAA",
     };
-    expect(buildRecetaHtml(base)).toContain("Firma autógrafa");
-    expect(buildRecetaHtml(base)).not.toContain("data:image/png;base64,AAAA");
-    expect(buildRecetaHtml({ ...base, copiaExpediente: true })).toContain("data:image/png;base64,AAAA");
+    expect(buildRecetaHtml(base)).toContain("data:image/png;base64,AAAA");
+    expect(buildRecetaHtml(base)).toContain("Firma digital");
+    expect(buildRecetaHtml({ ...base, firmaDataUrl: "" })).toContain("Firma autógrafa");
   });
 
   describe("Receta A", () => {
