@@ -411,10 +411,10 @@ function ColumnaReceta({ ctx }) {
               disabled={enviandoReceta}
               style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
             >
-              {enviandoReceta ? "Enviando…" : "Imprimir"}
+              {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
             </button>
             <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
-              Notifica a mostrador. La vendedora imprime en Brother, surte y cobra procedimientos pendientes junto con los medicamentos.
+              Notifica a vendedores. Imprimen en Brother, surten y cobran procedimientos pendientes junto con los medicamentos.
             </p>
           </>
         ) : (

@@ -302,14 +302,14 @@ export default function RecetasDoctoraModule({ usuario }) {
     setFirmaDataUrl("");
   };
 
-  /** «Imprimir» = notifica a mostrador; la vendedora imprime en la Brother desde el POS. */
-  const imprimir = async () => {
+  /** «Bajar a farmacia» = notifica a mostrador; la vendedora imprime en la Brother desde el POS. */
+  const bajarAFarmacia = async () => {
     if (enviando || !recetaValida()) return;
     setEnviando(true);
     try {
       const { folio } = await emitir();
       showToast(
-        `Receta ${folio} en cola de mostrador. La vendedora la imprime en la Brother y surte.`,
+        `Receta ${folio} bajó a farmacia. La vendedora la imprime en la Brother y surte.`,
         "success"
       );
       despuesDeEmitir();
@@ -531,18 +531,18 @@ export default function RecetasDoctoraModule({ usuario }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", bottom: 8, background: "rgba(247,249,252,0.96)", padding: "10px 0", zIndex: 5 }}>
         <button
           type="button"
-          onClick={imprimir}
+          onClick={bajarAFarmacia}
           disabled={enviando}
           style={{ flex: 1, minWidth: 180, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
         >
-          {enviando ? "Enviando…" : "Imprimir"}
+          {enviando ? "Enviando…" : "Bajar a farmacia"}
         </button>
         <button type="button" onClick={limpia} disabled={enviando} style={{ ...btnLinea, minHeight: 48, color: C.textMid }}>
           Nueva
         </button>
       </div>
       <p style={{ margin: "0 0 12px", fontSize: 12, color: C.textMid, lineHeight: 1.4 }}>
-        Imprimir manda la receta a POS → Consultas. La vendedora la imprime en la Brother y surte; no se imprime desde el consultorio.
+        Manda la receta a POS → Consultas. La vendedora la imprime en la Brother y surte; no se imprime desde el consultorio.
       </p>
 
       <BuscadorMedicamentoPanel

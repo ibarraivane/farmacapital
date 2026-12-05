@@ -482,14 +482,14 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     return emitida;
   };
 
-  /** «Imprimir» = cola de mostrador; la vendedora imprime en Brother desde el POS. */
+  /** «Bajar a farmacia» = cola de mostrador; la vendedora imprime en Brother desde el POS. */
   const imprimirReceta = async () => {
     if (enviandoReceta || !recetaValida()) return;
     setEnviandoReceta(true);
     try {
       const { folio } = await emitirReceta();
       showToast(
-        `Receta ${folio} en cola de mostrador. La vendedora imprime en la Brother, surte y cobra procedimientos pendientes con los medicamentos.`,
+        `Receta ${folio} bajó a farmacia. La vendedora imprime en la Brother, surte y cobra procedimientos pendientes con los medicamentos.`,
         "success"
       );
     } catch (e) {
@@ -504,7 +504,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     }
   };
 
-  /** Alias legacy: mismo flujo que Imprimir. */
+  /** Alias legacy: mismo flujo que «Bajar a farmacia». */
   const emitirRecetaACaja = imprimirReceta;
 
   const quitarMed = (_uid) => setMedsRows((rows) => rows.filter((r) => r._uid !== _uid));
@@ -922,7 +922,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         </Box>
 
         <Box style={{ padding: 14, marginBottom: 12 }}>
-          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>IMPRIMIR (COLA DE MOSTRADOR)</div>
+          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>BAJAR A FARMACIA</div>
           <p style={{ color: C.textMid, fontSize: 11, lineHeight: 1.45, margin: "0 0 10px" }}>
             Receta carta (consultorio, no ticket de caja). Cédula obligatoria. Al enviar, le llega a la vendedora en POS → Consultas: ella imprime en la Brother y surte lo que sí tenemos.
           </p>
@@ -955,11 +955,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
               )}
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
                 <Btn col={BRAND.primary} onClick={imprimirReceta} dis={enviandoReceta}>
-                  {enviandoReceta ? "Enviando…" : "Imprimir"}
+                  {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
                 </Btn>
               </div>
               <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
-                Va a mostrador: la vendedora imprime en Brother, surte y cobra procedimientos pendientes con los medicamentos.
+                Notifica a vendedores: imprimen en Brother, surten y cobran procedimientos pendientes con los medicamentos.
               </p>
             </>
           )}
