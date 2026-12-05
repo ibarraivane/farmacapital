@@ -33,4 +33,33 @@ describe("RecetaColaMostrador", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ver recetas/i }));
     expect(onVerTodas).toHaveBeenCalled();
   });
+
+  test("muestra procedimientos pendientes con monto antes de surtir", () => {
+    const conCita = { ...receta, cita_id: 10, id: 9 };
+    const citasCargos = [
+      {
+        cita_id: 10,
+        telefono: "5512345678",
+        cargos: [{ id: 1, nombre: "Sutura", precio: 300, estado: "pendiente", tipo: "procedimiento" }],
+      },
+    ];
+    render(<RecetaColaMostrador recetas={[conCita]} citasCargos={citasCargos} />);
+    expect(screen.getByTestId("proc-tag-9")).toHaveTextContent(/procedimiento/);
+    expect(screen.getByTestId("proc-lista-9")).toHaveTextContent("Sutura");
+    expect(screen.getByTestId("proc-lista-9")).toHaveTextContent(/300/);
+    expect(screen.getByText(/Por cobrar del consultorio/i)).toBeInTheDocument();
+  });
+
+  test("compacto menciona si hay procedimiento por cobrar", () => {
+    const conCita = { ...receta, cita_id: 10 };
+    render(
+      <RecetaColaMostrador
+        compact
+        recetas={[conCita]}
+        citasCargos={[{ cita_id: 10, cargos: [{ id: 1, nombre: "Sutura", precio: 300 }] }]}
+        onVerTodas={jest.fn()}
+      />
+    );
+    expect(screen.getByText(/con procedimiento por cobrar/i)).toBeInTheDocument();
+  });
 });

@@ -30,3 +30,20 @@ export function encontrarCitaCargosParaReceta(citasCargos, rxRow) {
 export function totalCargos(cargos) {
   return cargosProcedimientoPendientes(cargos).reduce((s, g) => s + (Number(g.precio) || 0), 0);
 }
+
+/**
+ * Procedimientos pendientes ligados a una receta en cola (para avisar el total al paciente).
+ * @returns {{ cargos: object[], total: number }}
+ */
+export function procedimientosPendientesDeReceta(citasCargos, rxRow) {
+  const fila = encontrarCitaCargosParaReceta(citasCargos, rxRow);
+  if (!fila) return { cargos: [], total: 0 };
+  const cargos = cargosProcedimientoPendientes(
+    (fila.cargos || []).map((g) => ({
+      ...g,
+      estado: g.estado || "pendiente",
+      tipo: g.tipo || "procedimiento",
+    }))
+  );
+  return { cargos, total: totalCargos(cargos) };
+}
