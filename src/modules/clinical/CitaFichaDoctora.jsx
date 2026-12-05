@@ -922,7 +922,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>RECETA · ¿LO VENDEMOS?</div>
           {!readOnly && (
             <div style={{ color: C.textMid, fontSize: 11, marginBottom: 10, lineHeight: 1.45 }}>
-              Busca en el <strong>inventario de FarmaCapital</strong>: el panel agrupa por principio activo y muestra contenido, caducidad y existencia de cada presentación. Si no aparece, usa «No está aquí · escribir a mano». Los controlados no se recetan aquí.
+              Busca en el <strong>inventario de FarmaCapital</strong>: el panel agrupa por principio cuando lo hay (vendas y material van aparte; el principio no es obligatorio) y muestra contenido, caducidad y existencia. Si no aparece, usa «No está aquí · escribir a mano». Los controlados no se recetan aquí.
             </div>
           )}
           {puedeEditar && (

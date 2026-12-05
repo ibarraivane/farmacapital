@@ -38,7 +38,7 @@ describe("Buscador A", () => {
     render(
       <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
     );
-    fireEvent.change(screen.getByPlaceholderText(/Busca por marca/i), { target: { value: "naproxeno" } });
+    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "naproxeno" } });
     await waitFor(() => expect(screen.getByText("Alliviax")).toBeInTheDocument());
     expect(screen.getByText(/USAR PRIMERO/)).toBeInTheDocument();
     expect(screen.getByText("Sin fecha de caducidad")).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe("Buscador A", () => {
     render(
       <BuscadorMedicamentoPanel open onClose={() => {}} alergias="Penicilina" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
     );
-    fireEvent.change(screen.getByPlaceholderText(/Busca por marca/i), { target: { value: "amoxicilina" } });
+    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "amoxicilina" } });
     await waitFor(() => expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Recetar de todos modos"));
     expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), { alergiaConfirmada: true });

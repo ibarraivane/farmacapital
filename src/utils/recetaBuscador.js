@@ -5,8 +5,12 @@
 import { disponibilidadDeStock } from "./recetaDisponibilidad";
 
 export const MSG_CONTROLADO = "Requiere receta especial con código de barras";
-/** Grupo de fichas sin `principio_activo` (ni `grupo` del servidor). */
-export const SIN_PRINCIPIO = "Sin principio en catálogo";
+/**
+ * Grupo de fichas sin `principio_activo` (ni `grupo` del servidor).
+ * Es válido: vendas, gasas y material de curación no llevan principio.
+ * El principio activo no es obligatorio para recetar.
+ */
+export const SIN_PRINCIPIO = "Materiales y sin principio";
 
 export function esControlado(item) {
   return item?.controlado === true;
@@ -142,7 +146,8 @@ export function lineaConcentracionForma(item) {
 /**
  * @returns {{ clave: string, principio: string, items: object[], presentaciones: number, vencenPronto: number, formas: string[], sinPrincipioCatalogo?: boolean }[]}
  * Respeta el orden del servidor. Los sin principio que coinciden por nombre se
- * pegan al grupo existente; el resto queda al final como «Sin principio en catálogo».
+ * pegan al grupo existente; el resto (venda, gasa, etc.) queda al final como
+ * «Materiales y sin principio» — recetar sin principio activo está permitido.
  */
 export function agruparPorPrincipio(items) {
   const listaIn = Array.isArray(items) ? items : [];
