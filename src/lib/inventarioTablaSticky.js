@@ -1,3 +1,24 @@
+/**
+ * `top` de la barra de herramientas sticky de Inventario (título, KPIs, buscador, filtros).
+ *
+ * Con pestañas del hub (admin) la barra va debajo de ellas. Sin pestañas (vendedor:
+ * solo «Catálogo») NO hay nada arriba: si se deja el offset de las pestañas, la barra
+ * se empuja hacia abajo y tapa el encabezado y la primera fila de la tabla. Pasa aunque
+ * no se haga scroll, porque `.farmacapital-admin-root`/`main` tienen overflow-x:hidden
+ * y son el contenedor de scroll del sticky (no la ventana).
+ */
+export const INV_TOOLBAR_STICKY_TOP_TABS = { mobile: 92, desktop: 112 };
+/** Celular: debajo de la barra fija superior del admin (.fc-mobile-topbar, 52 px). */
+export const INV_TOOLBAR_STICKY_TOP_SIN_TABS = {
+  mobile: "calc(52px + env(safe-area-inset-top, 0px))",
+  desktop: 0,
+};
+
+export function invToolbarStickyTop({ isMobile, conTabsHub }) {
+  const t = conTabsHub ? INV_TOOLBAR_STICKY_TOP_TABS : INV_TOOLBAR_STICKY_TOP_SIN_TABS;
+  return isMobile ? t.mobile : t.desktop;
+}
+
 /** Columnas que se quedan fijas al hacer scroll horizontal en Inventario. */
 export const INV_STICKY_COL_IDS = ["foto", "acciones", "skuFarmaCapital", "nombre"];
 

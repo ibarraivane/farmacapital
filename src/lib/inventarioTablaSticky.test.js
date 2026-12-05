@@ -99,3 +99,19 @@ describe("invTablePixelWidth / stickyWidthsEqual", () => {
     expect(stickyWidthsEqual({ foto: 44 }, { foto: 46 })).toBe(false);
   });
 });
+
+describe("invToolbarStickyTop", () => {
+  const { invToolbarStickyTop } = require("./inventarioTablaSticky");
+
+  test("con pestañas del hub (admin) conserva el offset bajo las pestañas", () => {
+    expect(invToolbarStickyTop({ isMobile: false, conTabsHub: true })).toBe(112);
+    expect(invToolbarStickyTop({ isMobile: true, conTabsHub: true })).toBe(92);
+  });
+
+  test("sin pestañas (vendedor) no empuja la barra sobre la tabla", () => {
+    expect(invToolbarStickyTop({ isMobile: false, conTabsHub: false })).toBe(0);
+    expect(invToolbarStickyTop({ isMobile: true, conTabsHub: false })).toBe(
+      "calc(52px + env(safe-area-inset-top, 0px))"
+    );
+  });
+});

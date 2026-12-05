@@ -151,6 +151,7 @@ export default function InventarioHub({ initialTab, usuario, onNavigate }) {
         {tab === "catalogo" && (
           <InventarioModule
             modoConsulta={modoConsulta}
+            conTabsHub={mostrarTabs}
             onIrARecibir={irARecibir}
             onIrAReabasto={() => selectTab("reabasto")}
           />

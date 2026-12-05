@@ -66,6 +66,7 @@ import {
   invColumnPixelWidth,
   inventarioStickyStyle,
   invTablePixelWidth,
+  invToolbarStickyTop,
   stickyWidthsEqual,
 } from "./lib/inventarioTablaSticky";
 
@@ -377,8 +378,6 @@ const tdEllipsisStyle = {
   whiteSpace: "nowrap",
 };
 
-/** Offset bajo tabs sticky de InventarioHub */
-const INV_TOOLBAR_STICKY_TOP = { mobile: 92, desktop: 112 };
 /** Encima de th sticky (checkbox z=40, Foto/SKU ~20–25) para que no se empalmen con el buscador. */
 const INV_TOOLBAR_Z_INDEX = 50;
 
@@ -3078,7 +3077,7 @@ function renderInventarioColumnCell(colId, ctx) {
 
 const INV_COLS_OCULTAS_CONSULTA = ["costo", "margen", "acciones", "precio", "desc"];
 
-export default function InventarioModule({ modoConsulta = false, onIrARecibir, onIrAReabasto }) {
+export default function InventarioModule({ modoConsulta = false, conTabsHub = true, onIrARecibir, onIrAReabasto }) {
   const C = C_LIGHT;
   const inputStyle = mkInputStyle(C);
   const labelStyle = mkLabelStyle(C);
@@ -4358,7 +4357,7 @@ export default function InventarioModule({ modoConsulta = false, onIrARecibir, o
       <div
         style={{
           position: "sticky",
-          top: isMobileInv ? INV_TOOLBAR_STICKY_TOP.mobile : INV_TOOLBAR_STICKY_TOP.desktop,
+          top: invToolbarStickyTop({ isMobile: isMobileInv, conTabsHub }),
           zIndex: INV_TOOLBAR_Z_INDEX,
           background: C.bg,
           margin: "0 -24px",
