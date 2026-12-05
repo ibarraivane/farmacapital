@@ -19,10 +19,22 @@ describe("recetaBuscador", () => {
     { id: 4, nombre: "Ibuprofeno", principio_activo: "Ibuprofeno", existencia: 2 },
   ];
 
-  test("agrupa por principio activo sin distinguir mayúsculas y manda «otros» al final", () => {
+  test("agrupa por principio activo sin distinguir mayúsculas y manda sin principio al final", () => {
     const g = agruparPorPrincipio(items);
     expect(g.map((x) => x.principio)).toEqual(["Paracetamol", "Ibuprofeno", SIN_PRINCIPIO]);
     expect(g[0].items.map((i) => i.id)).toEqual([2, 1]);
+    expect(g[2].sinPrincipioCatalogo).toBe(true);
+  });
+
+  test("ficha sin principio se pega al grupo si el nombre contiene esa clave", () => {
+    const g = agruparPorPrincipio([
+      { id: 1, nombre: "Tempra 500", principio_activo: "Paracetamol", grupo: "paracetamol", existencia: 5 },
+      { id: 2, nombre: "Paracetamol Genérico 500 mg", principio_activo: null, existencia: 3 },
+      { id: 3, nombre: "Vendas elásticas", principio_activo: null, existencia: 10 },
+    ]);
+    expect(g.map((x) => x.principio)).toEqual(["Paracetamol", SIN_PRINCIPIO]);
+    expect(g[0].items.map((i) => i.id).sort()).toEqual([1, 2]);
+    expect(g[1].items.map((i) => i.id)).toEqual([3]);
   });
 
   test("etiqueta de disponibilidad usa la existencia real", () => {
