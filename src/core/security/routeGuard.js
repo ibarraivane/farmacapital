@@ -1,8 +1,8 @@
 export function canAccessRoute(role, route) {
   const permissions = {
-    doctora: ["/", "/patients", "/consultas", "/citas", "/expedientes", "/expediente", "/config"],
+    doctora: ["/", "/patients", "/consultas", "/citas", "/expedientes", "/expediente", "/recetas", "/config"],
     vendedor: ["/", "/pos", "/ventas", "/cobros"],
-    gerente: ["/", "/expediente"],
+    gerente: ["/", "/expediente", "/recetas"],
     admin: "*",
   };
 

@@ -16,8 +16,6 @@ import { code128SvgString } from "./code128";
 import { fraseFila } from "./recetaFilas";
 import { formatTelefonoMx } from "./telefonoMx";
 
-const LOGO_SRC = "/brand/farmacapital-icon.png?v=6";
-
 function esc(s) {
   return String(s ?? "")
     .replace(/&/g, "&amp;")
@@ -196,12 +194,10 @@ const CSS_RECETA = `
     .hoja { width:100%; height:255mm; display:flex; flex-direction:column; page-break-after:always; break-after:page; overflow:hidden; }
     .hoja:last-child { page-break-after:auto; break-after:auto; }
     .enc { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; padding-bottom:8px; border-bottom:2px solid #000; }
-    .marca { display:flex; align-items:center; gap:10px; }
-    .marca img { height:44px; width:44px; object-fit:contain; display:block; filter:grayscale(1) contrast(1.4); }
-    .marca-nombre { font-size:16px; font-weight:800; letter-spacing:0.01em; }
-    .marca-sub { font-size:11px; color:#333; }
-    .medica { text-align:right; font-size:11px; color:#222; line-height:1.4; }
-    .medica .nombre { font-size:14px; font-weight:800; color:#000; }
+    .medico-cab { min-width:0; }
+    .medico-cab .nombre { font-size:18px; font-weight:800; letter-spacing:0.01em; color:#000; }
+    .medico-cab .dato { font-size:11px; color:#222; line-height:1.4; margin-top:2px; }
+    .consultorio { text-align:right; font-size:11px; color:#222; line-height:1.4; max-width:46%; }
     .enc-c { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:6px; border-bottom:2px solid #000; font-size:11px; }
     .enc-c .hoja-n { border:1.5px solid #000; padding:3px 9px; font-weight:800; font-size:12px; white-space:nowrap; }
     .franja { display:grid; grid-template-columns: 2.4fr 0.7fr 0.7fr 0.8fr 1.2fr 1.5fr; border:1px solid #000; margin-top:8px; }
@@ -254,18 +250,13 @@ function franjaPaciente(c) {
 
 function encabezadoCompleto(c) {
   return `<div class="enc">
-      <div class="marca">
-        <img src="${LOGO_SRC}" alt=""/>
-        <div>
-          <div class="marca-nombre">FarmaCapital · Consultorio médico</div>
-          <div class="marca-sub">${esc(c.web)}</div>
-        </div>
-      </div>
-      <div class="medica">
+      <div class="medico-cab">
         <div class="nombre">${esc(c.nombreMed)}</div>
-        <div>${esc(c.esp)}</div>
-        <div>${c.ced ? `Cédula profesional: <strong>${esc(c.ced)}</strong>` : "Cédula profesional: ________________"}</div>
-        ${c.institucion ? `<div>Título: ${esc(c.institucion)}</div>` : ""}
+        <div class="dato">${esc(c.esp)}</div>
+        <div class="dato">${c.ced ? `Cédula profesional: <strong>${esc(c.ced)}</strong>` : "Cédula profesional: ________________"}</div>
+        ${c.institucion ? `<div class="dato">Título: ${esc(c.institucion)}</div>` : ""}
+      </div>
+      <div class="consultorio">
         <div>${esc(c.domicilio)}</div>
         ${c.tel ? `<div>Tel. ${esc(formatTelefonoMx(c.tel))}</div>` : ""}
       </div>
@@ -275,7 +266,7 @@ function encabezadoCompleto(c) {
 function encabezadoCompacto(c, n, total) {
   return `<div class="enc-c">
       <div>
-        <strong>FarmaCapital · Consultorio médico</strong> · ${esc(c.nombreMed)}${c.ced ? ` · Céd. ${esc(c.ced)}` : ""}<br/>
+        <strong>${esc(c.nombreMed)}</strong>${c.ced ? ` · Céd. ${esc(c.ced)}` : ""}<br/>
         Paciente: <strong>${esc(c.cita.nombre || "—")}</strong> · ${esc(fechaLarga(c.cita.fecha || undefined))} · Folio ${esc(c.folio)}
       </div>
       <div class="hoja-n">Hoja ${n} de ${total}</div>
@@ -345,7 +336,7 @@ export function buildRecetaHtml(opts = {}) {
     <ol class="meds">${items}</ol>
     ${generales}
     ${cierre}
-    ${n === 1 && esUltima ? `<p class="aviso">Receta ordinaria del consultorio FarmaCapital. Antibióticos: sello de farmacia al surtir. Presentar en mostrador FarmaCapital para surtir.</p>` : ""}
+    ${n === 1 && esUltima ? `<p class="aviso">Receta ordinaria. Antibióticos: sello de farmacia al surtir. Presentar en mostrador para surtir.</p>` : ""}
     ${pieHoja(c, n, total)}
   </section>`;
     })

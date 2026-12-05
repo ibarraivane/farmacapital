@@ -52,9 +52,11 @@ describe("recetaPrint", () => {
     });
     expect(html).toContain("FC-RX-2026-000001");
     expect(html).toContain("1234567");
-    expect(html).toContain("Consultorio médico");
+    expect(html).toContain("Dra. Lucio");
     expect(html).toContain("AMOXICILINA 500");
     expect(html).not.toContain("Punto de Venta");
+    expect(html).not.toContain("farmacapital-icon");
+    expect(html).not.toContain("FarmaCapital · Consultorio médico");
   });
 
   test("en papel la firma es siempre autógrafa; la digital solo en la copia del expediente", () => {
@@ -110,7 +112,9 @@ describe("recetaPrint", () => {
       expect(html).toContain("500 mg · Tabletas");
       expect(html).toContain("Marca 1 · Caja con 8 tabletas · Surtir: 2 cajas");
       expect(html).toContain("Tomar 1 tableta cada 8 horas durante 7 días.");
-      expect(html).toContain("FarmaCapital · Consultorio médico");
+      expect(html).toContain("Dra. Lucio");
+      expect(html).not.toContain("FarmaCapital · Consultorio médico");
+      expect(html).not.toContain("farmacapital-icon");
       expect(html).toContain("Título: UNAM");
       expect(html).toContain("<strong>Alergias:</strong> Penicilina");
       expect(html).toContain("62 kg");

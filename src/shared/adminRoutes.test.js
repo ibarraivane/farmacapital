@@ -19,3 +19,10 @@ describe("ruta de expediente en página completa", () => {
     expect(adminPathnameToClienteId("/admin/expedientes")).toBeNull();
   });
 });
+
+describe("ruta de recetas (módulo doctora)", () => {
+  it("arma y lee /admin/recetas", () => {
+    expect(pageIdToAdminPath("rec_dr")).toBe("/admin/recetas");
+    expect(adminPathnameToPageId("/admin/recetas")).toBe("rec_dr");
+  });
+});
