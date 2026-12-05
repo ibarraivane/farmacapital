@@ -1,0 +1,19 @@
+# Tickets 05-dic-2026 — pegar en Supabase
+
+## Pegar ahora
+
+1. Raw: https://raw.githubusercontent.com/ibarraivane/farmacapital/main/sql/patch_recibir_tickets_0512_SOLO_pegar_esto.sql
+2. Selecciona TODO → copiar → Supabase SQL Editor → **Run**
+3. VERIFICACION (5 filas en `borrador`):
+
+| Proveedor | Folio | Piezas | Total |
+|---|---|---|---|
+| Equilibrio | `454338` | 43 | $1,608.05 |
+| Farma Mayoreo | `V01000007625` | 15 | $1,037.56 |
+| El Surtidor | `171453` | 14 | $497.10 |
+| Farmalive | `15175` | 76 | $3,368.30 |
+| City Mark | `000655` | 27 | $1,257.48 |
+
+4. Tablet: Recibir → recargar → las 5 tarjetas
+
+MMAA de la caja. Farmalive: promos `$0.01` consolidadas en el mismo EAN. Si Run marca rojo, manda el texto.
