@@ -278,7 +278,7 @@ export default function BuscadorMedicamentoPanel({
             <Inp
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Busca por marca, genérico o principio activo (ej. naproxeno, amoxicilina clavulánico)…"
+              placeholder="Busca por nombre, marca o principio (ej. naproxeno, venda, gasa)…"
               style={{ minHeight: 48, fontSize: 16 }}
             />
           </div>
@@ -295,7 +295,7 @@ export default function BuscadorMedicamentoPanel({
           <div style={{ borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", minHeight: 0, background: C.bg }}>
             <div style={{ flex: 1, overflowY: "auto" }}>
               {q.trim().length < 2 && (
-                <div style={{ padding: 16, fontSize: 13, color: C.textMid }}>Escribe al menos 2 letras. Los resultados salen agrupados por principio activo.</div>
+                <div style={{ padding: 16, fontSize: 13, color: C.textMid }}>Escribe al menos 2 letras. Se agrupan por principio cuando lo tienen; vendas y material quedan en «Materiales y sin principio».</div>
               )}
               {q.trim().length >= 2 && buscando && grupos.length === 0 && (
                 <div style={{ padding: 16, fontSize: 13, color: C.textMid }}>Buscando…</div>
@@ -365,8 +365,8 @@ export default function BuscadorMedicamentoPanel({
                 <div style={{ padding: "12px 16px", borderBottom: `1px solid ${C.border}` }}>
                   <div style={{ fontSize: 17, fontWeight: 800, color: INK }}>{grupoActivo.principio}</div>
                   {grupoActivo.sinPrincipioCatalogo && (
-                    <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700, lineHeight: 1.35 }}>
-                      Estas fichas no tienen principio activo en el catálogo, por eso no entraron a un grupo de arriba. Si es un medicamento, conviene capturar el principio en Inventario; material de curación u otros insumos sí pueden quedarse aquí.
+                    <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: C.bg, color: C.textMid, fontSize: 12, fontWeight: 600, lineHeight: 1.35, border: `1px solid ${C.border}` }}>
+                      Aquí van vendas, gasas y productos sin principio activo: se pueden recetar igual. El principio no es obligatorio. Si es un medicamento y quieres agruparlo mejor, captura el principio en Inventario.
                     </div>
                   )}
                   {grupoActivo.formas.length > 1 && (
