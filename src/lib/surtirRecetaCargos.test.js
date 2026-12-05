@@ -1,6 +1,7 @@
 import {
   cargosProcedimientoPendientes,
   encontrarCitaCargosParaReceta,
+  procedimientosPendientesDeReceta,
   totalCargos,
 } from "./surtirRecetaCargos";
 
@@ -23,4 +24,21 @@ test("encuentra cargos por cita_id o por teléfono", () => {
   expect(encontrarCitaCargosParaReceta(filas, { cita_id: 10 })?.cliente.id).toBe(5);
   expect(encontrarCitaCargosParaReceta(filas, { paciente_telefono: "5511111111" })?.cita_id).toBe(11);
   expect(encontrarCitaCargosParaReceta(filas, { cita_id: 99 })).toBeNull();
+});
+
+test("resumen de procedimientos para una receta en cola", () => {
+  const filas = [
+    {
+      cita_id: 10,
+      telefono: "5512345678",
+      cargos: [
+        { id: 1, nombre: "Sutura", precio: 300, estado: "pendiente", tipo: "procedimiento" },
+        { id: 2, nombre: "Inyección", precio: 80, estado: "pendiente", tipo: "procedimiento" },
+      ],
+    },
+  ];
+  const r = procedimientosPendientesDeReceta(filas, { cita_id: 10 });
+  expect(r.cargos.map((g) => g.nombre)).toEqual(["Sutura", "Inyección"]);
+  expect(r.total).toBe(380);
+  expect(procedimientosPendientesDeReceta(filas, { cita_id: 99 }).total).toBe(0);
 });

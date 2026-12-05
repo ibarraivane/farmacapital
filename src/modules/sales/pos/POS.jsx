@@ -4075,6 +4075,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         <RecetaColaMostrador
           compact
           recetas={recetasPorSurtir}
+          citasCargos={citasCargos}
           onVerTodas={() => setTab("consultas")}
         />
         <div
@@ -4660,6 +4661,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
 
           <RecetaColaMostrador
             recetas={recetasPorSurtir}
+            citasCargos={citasCargos}
             imprimiendoId={imprimiendoRecetaId}
             onImprimir={imprimirRecetaBrother}
             onSurtir={surtirRecetaEnMostrador}

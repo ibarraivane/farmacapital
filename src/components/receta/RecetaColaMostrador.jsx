@@ -1,14 +1,18 @@
 import { Box, Btn, Tag } from "../../ui";
 import { C_LIGHT, BRAND } from "../../constants";
+import { $ } from "../../utils";
 import { lineasRecetaParaMostrador } from "../../utils/recetaDisponibilidad";
+import { procedimientosPendientesDeReceta } from "../../lib/surtirRecetaCargos";
 
 const C = C_LIGHT;
 
 /**
  * Cola de recetas del consultorio en mostrador: imprimir carta en Brother y surtir.
+ * `citasCargos` permite mostrar procedimientos pendientes (+ monto) antes de surtir.
  */
 export default function RecetaColaMostrador({
   recetas = [],
+  citasCargos = [],
   onImprimir,
   onSurtir,
   imprimiendoId,
@@ -18,6 +22,7 @@ export default function RecetaColaMostrador({
   if (!recetas.length) return null;
 
   const pendientesPrint = recetas.filter((r) => r.estado !== "impresa").length;
+  const conProc = recetas.filter((r) => procedimientosPendientesDeReceta(citasCargos, r).cargos.length > 0).length;
 
   if (compact) {
     return (
@@ -36,9 +41,10 @@ export default function RecetaColaMostrador({
                 ? "1 receta del consultorio"
                 : `${recetas.length} recetas del consultorio`}
               {pendientesPrint ? ` · ${pendientesPrint} por imprimir en Brother` : " · ya impresas, surtir"}
+              {conProc ? ` · ${conProc} con procedimiento por cobrar` : ""}
             </div>
             <div style={{ color: C.textMid, fontSize: 11, marginTop: 3, lineHeight: 1.4 }}>
-              La doctora ya mandó la receta. Imprime carta en la Brother y surte en el carrito.
+              La doctora ya bajó la receta. Imprime en Brother, surte y cobra procedimientos pendientes en el mismo ticket.
             </div>
           </div>
           <Btn sm col={BRAND.primary} onClick={onVerTodas}>
@@ -63,11 +69,12 @@ export default function RecetaColaMostrador({
       </div>
       <div style={{ color: C.textMid, fontSize: 12, marginBottom: 12, lineHeight: 1.45 }}>
         Llegan del 2.º piso cuando la doctora toca <strong>Bajar a farmacia</strong>.
-        Primero imprime en la <strong>Brother</strong> (hoja carta, no el ticket Epson). Luego surte: medicamentos y procedimientos pendientes de esa consulta van al mismo ticket.
+        Primero imprime en la <strong>Brother</strong> (hoja carta, no el ticket Epson). Luego surte: medicamentos y procedimientos pendientes van al mismo ticket — avisa al paciente el total al entregar.
       </div>
       {recetas.map((rxRow) => {
         const lineas = lineasRecetaParaMostrador(rxRow.medicamentos);
         const impresa = rxRow.estado === "impresa";
+        const { cargos: procs, total: totalProc } = procedimientosPendientesDeReceta(citasCargos, rxRow);
         return (
           <div
             key={rxRow.id}
@@ -83,6 +90,13 @@ export default function RecetaColaMostrador({
                   <Tag col={impresa ? C.blue : C.amber} sm>
                     {impresa ? "Impresa · surtir" : "Por imprimir en Brother"}
                   </Tag>
+                  {procs.length > 0 && (
+                    <span data-testid={`proc-tag-${rxRow.id}`}>
+                      <Tag col={C.amber} sm>
+                        + {$(totalProc)} procedimiento{procs.length === 1 ? "" : "s"}
+                      </Tag>
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: 12, color: C.textMid, marginTop: 3 }}>
                   {rxRow.medico_nombre || "Médico"}
@@ -106,6 +120,33 @@ export default function RecetaColaMostrador({
                   {!lineas.length ? (
                     <div style={{ fontSize: 11, color: C.textDim, fontStyle: "italic" }}>Sin renglones</div>
                   ) : null}
+                  {procs.length > 0 && (
+                    <div
+                      data-testid={`proc-lista-${rxRow.id}`}
+                      style={{
+                        marginTop: 4,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: C.amberDim || "#fff7e6",
+                        border: `1px solid ${C.amber}40`,
+                        fontSize: 12,
+                        color: C.text,
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      <div style={{ fontWeight: 800, color: C.amber, marginBottom: 4 }}>
+                        Por cobrar del consultorio · {$(totalProc)}
+                      </div>
+                      {procs.map((g) => (
+                        <div key={g.id}>
+                          + {g.nombre} {$(g.precio)}
+                        </div>
+                      ))}
+                      <div style={{ marginTop: 4, color: C.textMid, fontSize: 11 }}>
+                        Al surtir se agregan al ticket junto con los medicamentos.
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
