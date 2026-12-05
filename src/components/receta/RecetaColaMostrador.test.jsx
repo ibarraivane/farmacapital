@@ -5,6 +5,7 @@ const receta = {
   id: 9,
   folio: "FC-RX-2026-000042",
   paciente_nombre: "Ana Pérez",
+  paciente_telefono: "525512345678",
   medico_nombre: "Dra. Lucio",
   estado: "en_caja",
   medicamentos: [
@@ -14,10 +15,12 @@ const receta = {
 };
 
 describe("RecetaColaMostrador", () => {
-  test("muestra folio, posología y acciones Brother / surtir", () => {
+  test("pone el nombre del paciente grande para cruzarlo en mostrador", () => {
     const onImprimir = jest.fn();
     const onSurtir = jest.fn();
     render(<RecetaColaMostrador recetas={[receta]} onImprimir={onImprimir} onSurtir={onSurtir} />);
+    expect(screen.getByTestId("cola-nombre-9")).toHaveTextContent("Ana Pérez");
+    expect(screen.getByTestId("cola-tel-9")).toHaveTextContent(/55/);
     expect(screen.getByText(/FC-RX-2026-000042/)).toBeInTheDocument();
     expect(screen.getByText(/Amoxicilina 500/)).toBeInTheDocument();
     expect(screen.getByText(/no lo vendemos/i)).toBeInTheDocument();
@@ -27,10 +30,11 @@ describe("RecetaColaMostrador", () => {
     expect(onSurtir).toHaveBeenCalledWith(receta);
   });
 
-  test("compacto avisa y manda a ver recetas", () => {
+  test("compacto lista nombres de pacientes", () => {
     const onVerTodas = jest.fn();
     render(<RecetaColaMostrador compact recetas={[receta]} onVerTodas={onVerTodas} />);
-    fireEvent.click(screen.getByRole("button", { name: /Ver recetas/i }));
+    expect(screen.getByTestId("cola-nombres-compact")).toHaveTextContent("Ana Pérez");
+    fireEvent.click(screen.getByRole("button", { name: /Ver pacientes/i }));
     expect(onVerTodas).toHaveBeenCalled();
   });
 
@@ -60,6 +64,6 @@ describe("RecetaColaMostrador", () => {
         onVerTodas={jest.fn()}
       />
     );
-    expect(screen.getByText(/con procedimiento por cobrar/i)).toBeInTheDocument();
+    expect(screen.getByText(/con procedimiento/i)).toBeInTheDocument();
   });
 });
