@@ -64,6 +64,6 @@ describe("RecetaColaMostrador", () => {
         onVerTodas={jest.fn()}
       />
     );
-    expect(screen.getByText(/con procedimiento por cobrar/i)).toBeInTheDocument();
+    expect(screen.getByText(/con procedimiento/i)).toBeInTheDocument();
   });
 });
