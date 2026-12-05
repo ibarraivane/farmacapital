@@ -7,6 +7,10 @@ import { Box, Tag, Inp, SkeletonTable } from "../../../ui";
 import { CLAVE_BUSQUEDA_EXPEDIENTES, resolverClienteId } from "./expedienteNavegacion";
 import { productMatchesSearchQuery } from "../../../utils/fuzzySearch";
 import { formatTelefonoMx } from "../../../utils/telefonoMx";
+import {
+  borrarPacienteConExpediente,
+  pedirConfirmacionBorradoExpediente,
+} from "../../../lib/borrarPacienteExpediente";
 
 const C = C_LIGHT;
 
@@ -53,12 +57,14 @@ function leerBusqueda() {
 }
 
 /** Lista de pacientes por teléfono; «Ver expediente» abre la página completa /admin/expediente/:clienteId. */
-export default function ExpedientesDoctora({ onNavigate }) {
+export default function ExpedientesDoctora({ usuario, onNavigate }) {
   const [pacientes, setPacientes] = useState([]);
   const [loading, setLoad] = useState(true);
   const [loadErr, setLoadErr] = useState("");
   const [busq, setBusq] = useState(leerBusqueda);
   const [abriendo, setAbriendo] = useState("");
+  const [borrandoTel, setBorrandoTel] = useState("");
+  const esAdmin = String(usuario?.rol || "").toLowerCase() === "admin";
 
   useEffect(() => {
     try {
@@ -77,6 +83,31 @@ export default function ExpedientesDoctora({ onNavigate }) {
       setLoadErr(`No se pudo abrir el expediente: ${e?.message || e}. Si el error menciona medico_resolver_cliente_expediente, falta correr sql/patch_consultorio_v2_20261204_expediente.sql en Supabase.`);
     } finally {
       setAbriendo("");
+    }
+  };
+
+  const borrarPaciente = async (r) => {
+    const typed = pedirConfirmacionBorradoExpediente(r.nombre);
+    if (typed == null) return;
+    setBorrandoTel(r.telefono);
+    setLoadErr("");
+    try {
+      const clienteId = await resolverClienteId(r);
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      const resp = await borrarPacienteConExpediente({
+        sessionToken: tok,
+        clienteId,
+        confirmacion: typed,
+      });
+      if (!resp.success) {
+        setLoadErr(resp.error || "No se pudo borrar el paciente.");
+        return;
+      }
+      setPacientes((prev) => prev.filter((p) => p.telefono !== r.telefono));
+    } catch (e) {
+      setLoadErr(e?.message || "No se pudo borrar el paciente.");
+    } finally {
+      setBorrandoTel("");
     }
   };
 
@@ -189,24 +220,48 @@ export default function ExpedientesDoctora({ onNavigate }) {
                   <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{r.primera}</td>
                   <td style={{ padding: "10px 14px", color: C.blue, fontWeight: 700, fontSize: 12 }}>{r.ultima}</td>
                   <td style={{ padding: "10px 14px" }}>
-                    <button
-                      type="button"
-                      onClick={() => verExpediente(r)}
-                      disabled={abriendo === r.telefono}
-                      style={{
-                        minHeight: 44,
-                        padding: "6px 14px",
-                        borderRadius: 8,
-                        border: `1px solid ${BRAND.primary}`,
-                        background: BRAND.primary + "18",
-                        color: BRAND.primary,
-                        fontWeight: 700,
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {abriendo === r.telefono ? "Abriendo…" : "Ver expediente"}
-                    </button>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button
+                        type="button"
+                        onClick={() => verExpediente(r)}
+                        disabled={abriendo === r.telefono || borrandoTel === r.telefono}
+                        style={{
+                          minHeight: 44,
+                          padding: "6px 14px",
+                          borderRadius: 8,
+                          border: `1px solid ${BRAND.primary}`,
+                          background: BRAND.primary + "18",
+                          color: BRAND.primary,
+                          fontWeight: 700,
+                          fontSize: 11,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {abriendo === r.telefono ? "Abriendo…" : "Ver expediente"}
+                      </button>
+                      {esAdmin && (
+                        <button
+                          type="button"
+                          data-testid={`borrar-paciente-${r.telefono}`}
+                          onClick={() => borrarPaciente(r)}
+                          disabled={borrandoTel === r.telefono || abriendo === r.telefono}
+                          style={{
+                            minHeight: 44,
+                            padding: "6px 14px",
+                            borderRadius: 8,
+                            border: `1px solid ${C.red}`,
+                            background: "#fff",
+                            color: C.red,
+                            fontWeight: 700,
+                            fontSize: 11,
+                            cursor: "pointer",
+                            opacity: borrandoTel === r.telefono ? 0.7 : 1,
+                          }}
+                        >
+                          {borrandoTel === r.telefono ? "Borrando…" : "Borrar"}
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -53,3 +53,14 @@ test("la búsqueda se conserva al volver de la página", async () => {
   expect(screen.getByPlaceholderText(/Buscar por nombre/i)).toHaveValue("Viejo");
   expect(screen.queryByText("Ivan ibarra")).toBeNull();
 });
+
+test("admin ve botones Borrar; médico no", async () => {
+  const { unmount } = render(<ExpedientesDoctora usuario={{ rol: "admin" }} onNavigate={jest.fn()} />);
+  await screen.findByText("Ivan ibarra");
+  expect(screen.getAllByRole("button", { name: /^Borrar$/i }).length).toBeGreaterThan(0);
+  unmount();
+
+  render(<ExpedientesDoctora usuario={{ rol: "medico" }} onNavigate={jest.fn()} />);
+  await screen.findByText("Ivan ibarra");
+  expect(screen.queryByRole("button", { name: /^Borrar$/i })).toBeNull();
+});

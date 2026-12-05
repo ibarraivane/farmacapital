@@ -10,6 +10,10 @@ import { nombreCompletoPacienteValido, telefonoMxValido, soloDigitosTel, normali
 import { productMatchesSearchQuery } from "./utils/fuzzySearch";
 import { validarPasswordTienda, PASSWORD_MIN_LENGTH } from "./utils/passwordPolicy";
 import { pesosDePuntos } from "./utils/puntosCanje";
+import {
+  borrarPacienteConExpediente,
+  pedirConfirmacionBorradoExpediente,
+} from "./lib/borrarPacienteExpediente";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
@@ -230,30 +234,22 @@ function ClienteDetalle({ cliente, onReload, onDeleted }) {
     }
   };
 
-  const eliminarCliente = async () => {
-    const ok = window.confirm(
-      `¿Eliminar a ${cliente.nombre}?\n\n` +
-      "• Sin compras ni citas: se borra del sistema.\n" +
-      "• Con historial: se oculta del listado pero se conservan ventas/citas.\n\n" +
-      "Solo administradores pueden hacer esto."
-    );
-    if (!ok) return;
+  const eliminarPacienteYExpediente = async () => {
+    const typed = pedirConfirmacionBorradoExpediente(cliente.nombre);
+    if (typed == null) return;
     setSaving(true);
     try {
       const tok = sessionStorage.getItem("farmacapital_session_token");
-      const { data: resp, error } = await supabase.rpc("admin_eliminar_cliente", {
-        p_session_token: tok,
-        p_cliente_id: cliente.id,
+      const resp = await borrarPacienteConExpediente({
+        sessionToken: tok,
+        clienteId: cliente.id,
+        confirmacion: typed,
       });
-      if (error || !resp?.success) {
-        showToast("No se pudo eliminar: " + (resp?.error || error?.message || "error"), "error");
+      if (!resp.success) {
+        showToast("No se pudo eliminar: " + (resp.error || "error"), "error");
         return;
       }
-      if (resp.modo === "soft") {
-        showToast(resp.mensaje || "Cliente eliminado (historial conservado)", "success");
-      } else {
-        showToast("Cliente eliminado", "success");
-      }
+      showToast(resp.mensaje || "Paciente y expediente eliminados", "success");
       onDeleted?.();
     } catch (e) {
       showToast(e?.message || "Se cayó la conexión. Intenta de nuevo.", "error");
@@ -312,13 +308,13 @@ function ClienteDetalle({ cliente, onReload, onDeleted }) {
         )}
         {esAdmin && (
           <div style={{ marginTop:14, padding:"12px 14px", background:"#fef2f2", border:`1px solid ${C.red}44`, borderRadius:10 }}>
-            <div style={{ color:C.text, fontWeight:700, fontSize:12, marginBottom:6 }}>Eliminar cliente</div>
+            <div style={{ color:C.text, fontWeight:700, fontSize:12, marginBottom:6 }}>Borrar paciente y expediente</div>
             <div style={{ color:C.textMid, fontSize:11, lineHeight:1.45, marginBottom:10 }}>
-              Para duplicados o altas por error. Si tiene compras o citas, el historial se conserva y el teléfono queda libre para registrar de nuevo.
+              Elimina citas, recetas, ficha clínica y documentos anexos. Las compras en caja se conservan (el cliente se oculta si las tiene). Solo administradores.
             </div>
             <button
               type="button"
-              onClick={eliminarCliente}
+              onClick={eliminarPacienteYExpediente}
               disabled={saving}
               style={{
                 padding:"8px 14px",
@@ -332,7 +328,7 @@ function ClienteDetalle({ cliente, onReload, onDeleted }) {
                 opacity: saving ? 0.7 : 1,
               }}
             >
-              {saving ? "…" : "Eliminar cliente"}
+              {saving ? "…" : "Borrar paciente y expediente"}
             </button>
           </div>
         )}
