@@ -5,7 +5,7 @@ import {
   Target, Undo2, Receipt, Image as ImageIcon, Sparkles,
   Download, UserPlus, HeartPulse,
   SlidersHorizontal, Gauge, FolderOpen, CalendarDays, Globe, BookOpen, ScanLine,
-  ClipboardList, FileText, Calculator, Search, Star, Percent,
+  ClipboardList, FileText, Calculator, Search, Star, Percent, Pill,
 } from "lucide-react";
 
 export const C_LIGHT = {
@@ -48,11 +48,11 @@ export const NEG = {
 // trans = Transacciones (listado de pedidos); ped_online = POS pestaña pedidos web.
 // VENTAS: pos (consultas en POS), ped_online
 // INVENTARIO: recibir (cajas) + inv (hub: catálogo / lotes / reabasto)
-// DOCTORA: agenda (cons_dr) + expedientes; sin PWA ni consultorio duplicado
+// DOCTORA: agenda (cons_dr) + expedientes + recetas; sin PWA ni consultorio duplicado
 export const NAV_ADMIN = [
   "dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal",
   "recibir", "inv", "sinonimos",
-  "agenda", "cons", "exp_dr",
+  "agenda", "cons", "exp_dr", "rec_dr",
   "cof", "dev", "fact",
   "promo", "banners", "fichas", "resenas", "bot", "config_cons",
   "usuarios", "rrhh",
@@ -63,7 +63,7 @@ export const NAV_ADMIN = [
 export const ADMIN_NAV_SECTIONS = [
   { title: "Operación diaria", ids: ["dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal"] },
   { title: "Inventario", ids: ["recibir", "inv", "sinonimos"] },
-  { title: "Consultorio", ids: ["agenda", "cons", "exp_dr"] },
+  { title: "Consultorio", ids: ["agenda", "cons", "exp_dr", "rec_dr"] },
   { title: "Control y cumplimiento", ids: ["cof", "dev", "fact"] },
   { title: "Comercial y crecimiento", ids: ["promo", "banners", "fichas", "resenas", "bot", "config_cons"] },
   { title: "Administración interna", ids: ["usuarios", "rrhh"] },
@@ -73,7 +73,7 @@ export const ADMIN_NAV_SECTIONS = [
 export const NAV_VENDEDOR = [
   "midia", "pos", "dev", "ped_mostrador", "compra_personal", "agenda", "recibir", "inv", "caja", "ayuda", "pwa",
 ];
-export const NAV_DOCTORA = ["cons_dr", "exp_dr", "ayuda"];
+export const NAV_DOCTORA = ["cons_dr", "exp_dr", "rec_dr", "ayuda"];
 
 // Iconos: lucide-react (el Sidebar acepta componente o string).
 export const NAV_ITEMS = [
@@ -114,5 +114,6 @@ export const NAV_ITEMS = [
   {id:"agenda",     icon: CalendarDays,    label:"Agenda de consultas"},
   {id:"cons_dr",    icon: HeartPulse,      label:"Agenda médica"},
   {id:"exp_dr",     icon: FolderOpen,      label:"Expedientes"},
+  {id:"rec_dr",     icon: Pill,            label:"Recetas"},
   {id:"ped_online", icon: Globe,           label:"Pedidos online"},
 ];

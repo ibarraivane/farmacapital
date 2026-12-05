@@ -14,6 +14,7 @@ import AgendaConsultasModule from "./modules/clinical/AgendaConsultasModule";
 import FichaConsultaPage from "./modules/clinical/FichaConsultaPage";
 import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
 import ExpedientePagina from "./modules/clinical/patients/ExpedientePagina";
+import RecetasDoctoraModule from "./modules/clinical/RecetasDoctoraModule";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
@@ -2475,6 +2476,11 @@ export default function FarmaCapitalAdmin(){
       case "consulta":
         return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
       case "exp_dr":    return <ExpedientesDoctora onNavigate={setPageAndSave} />;
+      case "rec_dr":
+        if (!puedeVerModulo(usuario, "rec_dr")) {
+          return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;
+        }
+        return <RecetasDoctoraModule usuario={usuario} />;
       case "expediente":
         if (!canAccessRoute(usuario.rol, "/expediente")) return null;
         return (

@@ -29,6 +29,7 @@ export const MODULOS_BLOQUEADOS_VENDEDOR = [
   "trans",        // Transacciones / consolidado
   "cons",         // Consultorio (configuración clínica)
   "exp_dr",       // Expedientes
+  "rec_dr",       // Recetas (solo doctora)
   "cotiz",        // Cotizaciones: costos y margen (oficina del dueño)
   "sinonimos",    // Sinónimos de búsqueda (solo admin escribe)
 ];
@@ -57,6 +58,7 @@ export const MODULOS_DISPONIBLES_VENDEDOR = [
 export const MODULOS_DISPONIBLES_DOCTORA = [
   "cons_dr",
   "exp_dr",
+  "rec_dr",
   "ayuda",
 ];
 
@@ -90,6 +92,11 @@ export function puedeVerModulo(usuario, moduloId) {
   }
   if (moduloId === "expediente") {
     return puedeVerModulo(usuario, "exp_dr");
+  }
+  if (moduloId === "rec_dr") {
+    if (usuario.rol === "vendedor") return false;
+    if (usuario.rol === "doctora") return true;
+    return rolEsAdmin(usuario.rol);
   }
   if (moduloId === "recibir") {
     if (usuario.rol === "doctora") return false;
