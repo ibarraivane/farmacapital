@@ -85,6 +85,12 @@ export function defaultIdsPorRolPermisos(rol) {
 export function puedeVerModulo(usuario, moduloId) {
   if (!usuario || !moduloId) return false;
   if (moduloId === "ayuda") return true;
+  if (moduloId === "consulta") {
+    return puedeVerModulo(usuario, "agenda") || puedeVerModulo(usuario, "cons_dr");
+  }
+  if (moduloId === "expediente") {
+    return puedeVerModulo(usuario, "exp_dr");
+  }
   if (moduloId === "recibir") {
     if (usuario.rol === "doctora") return false;
     return puedeVerModulo(usuario, "inv");

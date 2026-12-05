@@ -4,25 +4,24 @@ import { C_LIGHT, BRAND } from "../../constants";
 import { $ } from "../../utils";
 import { Btn, Modal, Box, Tag, Inp, showToast } from "../../ui";
 import { citaPagoOk } from "../../utils/consultaConstants";
-import { alergiasQueCruzan, mensajeAlertaAlergia } from "../../utils/alergiaAlerta";
+import { renglonesConAlergiaSinConfirmar, evaluarAlergiaMedicamento } from "../../utils/alergiaAlerta";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
 import {
   validarRecetaMx,
   buildRecetaHtml,
-  openRecetaPrint,
   imprimirRecetaDirecto,
 } from "../../utils/recetaPrint";
-import { disponibilidadLineaReceta } from "../../utils/recetaDisponibilidad";
-import {
-  MSG_CONTROLADO,
-  agruparPorPrincipio,
-  disponibilidadResultado,
-  esControlado,
-  subtituloResultado,
-  textoAlergiaProducto,
-} from "../../utils/recetaBuscador";
-import { INDICACIONES_RAPIDAS, aplicarChip, chipActivo, filasDesdeReceta } from "../../utils/indicacionesRapidas";
+import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
+import { parseMedsPrescritos, serializeMeds, uidFila as uid, filaDesdeProducto, filaLibre } from "../../utils/recetaFilas";
+import { formatTelefonoMx } from "../../utils/telefonoMx";
+import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
+import RecetaFilaCard from "./RecetaFilaCard";
+import ProcedimientosBlock from "./ProcedimientosBlock";
+import FichaPantalla from "./FichaPantalla";
+import FirmaPad from "./FirmaPad";
+import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
+import { CLAVE_REPETIR_RECETA } from "./patients/expedienteNavegacion";
 
 const C = C_LIGHT;
 
@@ -42,67 +41,6 @@ const fieldTextareaStyle = {
   lineHeight: 1.45,
 };
 
-function uid() {
-  const c = typeof window !== "undefined" ? window.crypto : undefined;
-  return c?.randomUUID?.() || `m_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
-
-/** Normaliza medicamentos_prescritos (JSON, texto legacy o array) a filas de UI. */
-function parseMedsPrescritos(mp) {
-  if (!mp) return [];
-  if (Array.isArray(mp)) {
-    return mp
-      .map((m) => ({
-        _uid: uid(),
-        producto_id: m.producto_id != null ? Number(m.producto_id) : null,
-        medicamento: String(m.medicamento || m.nombre || "").trim(),
-        cantidad: Math.max(1, Number(m.cantidad) || 1),
-        dosis: m.dosis != null ? String(m.dosis) : "",
-        via: m.via != null ? String(m.via) : "",
-        frecuencia: m.frecuencia != null ? String(m.frecuencia) : "",
-        duracion: m.duracion != null ? String(m.duracion) : "",
-        indicaciones: m.indicaciones != null ? String(m.indicaciones) : "",
-        surtido: m.surtido === "farmacapital" || m.surtido === "externa" ? m.surtido : "pendiente",
-        stock_snapshot: m.stock_snapshot != null ? Number(m.stock_snapshot) : (m.stock != null ? Number(m.stock) : null),
-      }))
-      .filter((m) => m.medicamento || m.producto_id);
-  }
-  if (typeof mp === "string") {
-    const t = mp.trim();
-    if (t.startsWith("[")) {
-      try {
-        const arr = JSON.parse(t);
-        if (Array.isArray(arr)) return parseMedsPrescritos(arr);
-      } catch {
-        /* texto legacy */
-      }
-    }
-    return mp
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => ({ _uid: uid(), producto_id: null, medicamento: line, cantidad: 1, dosis: "", via: "", frecuencia: "", duracion: "", indicaciones: "", surtido: "pendiente" }));
-  }
-  return [];
-}
-
-function serializeMeds(rows) {
-  return rows
-    .map(({ _uid, ...rest }) => ({
-      producto_id: rest.producto_id != null ? Number(rest.producto_id) : null,
-      medicamento: String(rest.medicamento || "").trim(),
-      cantidad: Math.max(1, Number(rest.cantidad) || 1),
-      dosis: rest.dosis != null ? String(rest.dosis) : "",
-      via: rest.via != null ? String(rest.via) : "",
-      frecuencia: rest.frecuencia != null ? String(rest.frecuencia) : "",
-      duracion: rest.duracion != null ? String(rest.duracion) : "",
-      indicaciones: rest.indicaciones != null ? String(rest.indicaciones) : "",
-      surtido: rest.surtido === "farmacapital" || rest.surtido === "externa" ? rest.surtido : "pendiente",
-      stock_snapshot: rest.stock_snapshot != null ? Number(rest.stock_snapshot) : null,
-    }))
-    .filter((m) => m.medicamento || m.producto_id);
-}
-
 function patchConsultaFin(citaRow) {
   const finIso = new Date().toISOString();
   let durSec = null;
@@ -119,89 +57,6 @@ function emptyVitals() {
 
 function emptyExp() {
   return { alergias: "", antecedentes: "", sexo: "", edad: "", fecha_nacimiento: "" };
-}
-
-function FirmaPad({ value, onChange, disabled }) {
-  const canvasRef = useRef(null);
-  const drawing = useRef(false);
-
-  const pos = (e) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const r = canvas.getBoundingClientRect();
-    const t = e.touches?.[0];
-    const x = (t ? t.clientX : e.clientX) - r.left;
-    const y = (t ? t.clientY : e.clientY) - r.top;
-    return { x: x * (canvas.width / r.width), y: y * (canvas.height / r.height) };
-  };
-
-  const start = (e) => {
-    if (disabled) return;
-    drawing.current = true;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = pos(e);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-  };
-  const move = (e) => {
-    if (!drawing.current || disabled) return;
-    e.preventDefault();
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = pos(e);
-    ctx.lineWidth = 2;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = "#0f172a";
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  };
-  const end = () => {
-    if (!drawing.current) return;
-    drawing.current = false;
-    const data = canvasRef.current?.toDataURL("image/png");
-    if (data) onChange?.(data);
-  };
-
-  return (
-    <div>
-      <canvas
-        ref={canvasRef}
-        width={320}
-        height={90}
-        onMouseDown={start}
-        onMouseMove={move}
-        onMouseUp={end}
-        onMouseLeave={end}
-        onTouchStart={start}
-        onTouchMove={move}
-        onTouchEnd={end}
-        style={{
-          width: "100%",
-          maxWidth: 320,
-          height: 90,
-          border: "1px solid #e2e8f0",
-          borderRadius: 8,
-          background: "#fff",
-          touchAction: "none",
-          cursor: disabled ? "not-allowed" : "crosshair",
-        }}
-      />
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          const ctx = canvasRef.current?.getContext("2d");
-          if (ctx && canvasRef.current) ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-          onChange?.("");
-        }}
-        style={{ marginTop: 6, fontSize: 11, border: "none", background: "transparent", color: "#64748b", cursor: "pointer" }}
-      >
-        Borrar firma
-      </button>
-      {value ? <span style={{ fontSize: 10, color: "#16a34a", marginLeft: 8 }}>Firma capturada</span> : null}
-    </div>
-  );
 }
 
 /** Acepta objeto o JSON string (PostgREST a veces devuelve texto). */
@@ -244,17 +99,15 @@ function edadDesdeNacimiento(iso) {
 /**
  * Ficha clínica por cita: signos vitales, expediente, diagnóstico, medicamentos, receta surtida, procedimientos, consumibles.
  */
-export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSaved, readOnly = false, closeLabel }) {
+export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSaved, readOnly = false, closeLabel, pantalla = false }) {
   const [vit, setVit] = useState(emptyVitals);
   const [exp, setExp] = useState(emptyExp);
   const [diagnostico, setDx] = useState("");
   const [notas, setNotas] = useState("");
   const [medsRows, setMedsRows] = useState([]);
-  const [prodBusq, setProdBusq] = useState("");
-  const [resultados, setResultados] = useState([]);
-  const [buscando, setBuscando] = useState(false);
+  const [buscadorOpen, setBuscadorOpen] = useState(false);
+  const [indicGen, setIndicGen] = useState("");
   const [catalogLive, setCatalogLive] = useState(() => new Map());
-  const [confirmAlergia, setConfirmAlergia] = useState(null);
   const [recetaSurtido, setRecetaSurtido] = useState("pendiente");
   const [procLegacy, setProcLegacy] = useState([]);
   const [cargos, setCargos] = useState([]);
@@ -271,7 +124,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   const [firmaDataUrl, setFirmaDataUrl] = useState("");
   const [seguimientoDias, setSeguimientoDias] = useState(null);
   const [seguimientoNota, setSeguimientoNota] = useState("");
-  const [alertaAlergia, setAlertaAlergia] = useState("");
   const [recetaEmitida, setRecetaEmitida] = useState(null);
   const [enviandoReceta, setEnviandoReceta] = useState(false);
 
@@ -305,6 +157,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       edad: ej.edad ?? "",
       fecha_nacimiento: ej.fecha_nacimiento ?? "",
     });
+    setIndicGen(ej.indicaciones_generales ?? "");
     setDx(data.diagnostico || "");
     setNotas(data.notas_medico || "");
     setMedsRows(parseMedsPrescritos(data.medicamentos_prescritos));
@@ -367,46 +220,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   }, [open, cita?.id, reload]);
 
   useEffect(() => {
-    if (!open || readOnly) return;
-    const q = prodBusq.trim();
-    if (q.length < 2) {
-      setResultados([]);
-      setBuscando(false);
-      return;
-    }
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    if (!tok) return;
-    let cancelled = false;
-    setBuscando(true);
-    const h = setTimeout(async () => {
-      const { data, error } = await supabase.rpc("empleado_buscar_medicamento_receta", {
-        p_session_token: tok,
-        p_q: q,
-        p_limit: 30,
-      });
-      if (cancelled) return;
-      if (error) {
-        console.error("[ficha] buscar medicamento:", error);
-        showToast("No se pudo buscar en el inventario. Reintenta o usa «No disponible en farmacia».", "warning");
-        setResultados([]);
-      } else {
-        const arr = Array.isArray(data) ? data : [];
-        setResultados(arr);
-        setCatalogLive((prev) => {
-          const m = new Map(prev);
-          for (const it of arr) m.set(Number(it.id), { id: it.id, stock: it.existencia });
-          return m;
-        });
-      }
-      setBuscando(false);
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(h);
-    };
-  }, [prodBusq, open, readOnly]);
-
-  useEffect(() => {
     if (!open) return;
     let cancelled = false;
     (async () => {
@@ -436,7 +249,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   );
 
   const catalogById = catalogLive;
-  const grupos = useMemo(() => agruparPorPrincipio(resultados), [resultados]);
 
   const conToken = () => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -536,37 +348,16 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
 
   const medicoSel = medicos.find((m) => String(m.id) === String(medicoId)) || null;
 
-  const avisarAlergia = (nombreMed) => {
-    const cruces = alergiasQueCruzan(exp.alergias, nombreMed);
-    const msg = mensajeAlertaAlergia(cruces);
-    setAlertaAlergia(msg);
-    if (msg) showToast(msg, "warning");
-    return cruces;
-  };
+  const registrarExistencias = useCallback((arr) => {
+    setCatalogLive((prev) => {
+      const m = new Map(prev);
+      for (const it of arr) m.set(Number(it.id), { id: it.id, stock: it.existencia });
+      return m;
+    });
+  }, []);
 
-  const agregarMedCatalogo = (prod) => {
+  const agregarDesdeBuscador = (prod, { alergiaConfirmada = false } = {}) => {
     if (!prod?.id) return;
-    setMedsRows((rows) => [
-      ...rows,
-      {
-        _uid: uid(),
-        producto_id: prod.id,
-        medicamento: prod.nombre,
-        cantidad: 1,
-        dosis: "",
-        via: "",
-        frecuencia: "",
-        duracion: "",
-        indicaciones: "",
-        surtido: "pendiente",
-        stock_snapshot: prod.existencia != null ? Number(prod.existencia) : null,
-      },
-    ]);
-    setProdBusq("");
-    setResultados([]);
-  };
-
-  const elegirResultado = (prod) => {
     if (esControlado(prod)) {
       showToast(MSG_CONTROLADO, "warning");
       return;
@@ -575,21 +366,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       showToast("Ese producto ya está en la receta.", "warning");
       return;
     }
-    const cruces = alergiasQueCruzan(exp.alergias, textoAlergiaProducto(prod));
-    const msg = mensajeAlertaAlergia(cruces);
-    if (msg) {
-      setConfirmAlergia({ prod, msg });
-      return;
-    }
-    setAlertaAlergia("");
-    agregarMedCatalogo(prod);
-  };
-
-  const confirmarAlergia = () => {
-    if (!confirmAlergia) return;
-    setAlertaAlergia(confirmAlergia.msg);
-    agregarMedCatalogo(confirmAlergia.prod);
-    setConfirmAlergia(null);
+    setMedsRows((rows) => [...rows, filaDesdeProducto(prod, { alergiaConfirmada })]);
+    setBuscadorOpen(false);
   };
 
   const repetirReceta = async (receta) => {
@@ -634,12 +412,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     const yaEnReceta = new Set(medsRows.map((r) => r.producto_id).filter((x) => x != null));
     const agregar = nuevas.filter((f) => f.producto_id == null || !yaEnReceta.has(f.producto_id));
     setMedsRows((rows) => [...rows, ...agregar]);
-    const cruces = agregar.flatMap((f) => alergiasQueCruzan(exp.alergias, f.medicamento));
-    if (cruces.length) {
-      const msg = mensajeAlertaAlergia([...new Set(cruces)]);
-      setAlertaAlergia(msg);
-      showToast(msg, "warning");
-    }
+    const rojas = renglonesConAlergiaSinConfirmar(exp.alergias, agregar).length;
+    if (rojas) showToast(`${rojas} renglón(es) con alerta de alergia: revísalos y confirma o quítalos.`, "warning");
     const avisos = [];
     if (controlados) avisos.push(`${controlados} controlado(s) omitido(s): ${MSG_CONTROLADO.toLowerCase()}`);
     if (libres) avisos.push(`${libres} ya no está(n) en farmacia`);
@@ -650,8 +424,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   };
 
   const agregarLineaLibre = () => {
-    setMedsRows((rows) => [...rows, { _uid: uid(), producto_id: null, medicamento: "", cantidad: 1, dosis: "", via: "", frecuencia: "", duracion: "", indicaciones: "", surtido: "pendiente" }]);
+    setMedsRows((rows) => [...rows, filaLibre()]);
+    setBuscadorOpen(false);
   };
+
+  const pesoTexto = String(vit.peso || "").replace(/\s*kg\s*$/i, "").trim();
 
   const recetaOptsActuales = (folio) => ({
     folio,
@@ -661,13 +438,14 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     diagnostico,
     notas,
     alergias: exp.alergias,
-    pacienteExtra: { edad: exp.edad, sexo: exp.sexo },
+    pacienteExtra: { edad: exp.edad, sexo: exp.sexo, peso: pesoTexto },
+    indicacionesGenerales: indicGen,
     firmaModo,
     firmaDataUrl,
     seguimiento: etiquetaSeguimiento(seguimientoDias, fechaSeguimiento(seguimientoDias, (citaLocal || cita)?.fecha)),
   });
 
-  const imprimirReceta = () => {
+  const recetaValida = () => {
     const v = validarRecetaMx({
       medico: medicoSel,
       medicamentos: serializeMeds(medsRows),
@@ -677,64 +455,95 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     });
     if (!v.ok) {
       showToast(v.errores[0], "warning");
-      return;
+      return false;
     }
-    const opts = recetaOptsActuales(recetaEmitida?.folio);
-    if (!imprimirRecetaDirecto(buildRecetaHtml(opts))) {
-      showToast("No se pudo abrir la impresión del navegador.", "error");
+    const sinConfirmar = renglonesConAlergiaSinConfirmar(exp.alergias, medsRows);
+    if (sinConfirmar.length) {
+      showToast(
+        `Alerta de alergia sin confirmar en ${sinConfirmar.map((f) => f.medicamento).join(", ")}. Pulsa «Recetar de todos modos» en el renglón o quítalo.`,
+        "warning"
+      );
+      return false;
+    }
+    return true;
+  };
+
+  /** Emite (o re-emite) la receta de esta cita: misma cita = mismo folio. */
+  const emitirReceta = async () => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok || !citaLocal?.id) throw new Error("Sesión expirada.");
+    const { data: resp, error } = await supabase.rpc("empleado_emitir_receta", {
+      p_session_token: tok,
+      p_cita_id: citaLocal.id,
+      p_payload: {
+        medico_id: medicoSel?.id || null,
+        medico_nombre: medicoSel?.nombre,
+        medico_cedula: medicoSel?.cedula,
+        medico_especialidad: medicoSel?.especialidad,
+        medico_institucion: medicoSel?.institucion,
+        paciente_edad: exp.edad,
+        paciente_sexo: exp.sexo,
+        paciente_peso: pesoTexto,
+        diagnostico: diagnostico.trim(),
+        notas: notas.trim(),
+        alergias_snapshot: exp.alergias,
+        medicamentos: serializeMeds(medsRows),
+        indicaciones_generales: indicGen.trim(),
+        firma_modo: firmaModo,
+        firma_data_url: firmaModo === "digital" ? firmaDataUrl : null,
+        seguimiento_dias: seguimientoDias,
+        seguimiento_nota: seguimientoNota,
+      },
+    });
+    if (error) throw error;
+    if (!resp?.success) throw new Error(resp?.error || "No se pudo emitir");
+    const emitida = { id: resp.receta_id, folio: resp.folio };
+    setRecetaEmitida(emitida);
+    onSaved?.();
+    return emitida;
+  };
+
+  const imprimirReceta = async () => {
+    if (enviandoReceta || !recetaValida()) return;
+    setEnviandoReceta(true);
+    try {
+      let folio;
+      try {
+        folio = (await emitirReceta()).folio;
+      } catch (e) {
+        const msg = String(e.message || e);
+        if (recetaEmitida?.folio && /ya fue surtida/i.test(msg)) {
+          folio = recetaEmitida.folio;
+          showToast(`${msg} Se reimprime tal como quedó.`, "warning");
+        } else {
+          throw e;
+        }
+      }
+      if (!imprimirRecetaDirecto(buildRecetaHtml(recetaOptsActuales(folio)))) {
+        showToast("No se pudo abrir la impresión del navegador.", "error");
+      }
+    } catch (e) {
+      const msg = String(e.message || e);
+      if (/empleado_emitir_receta|does not exist|404|PGRST/i.test(msg)) {
+        showToast("Falta correr sql/patch_consultorio_v2_20261204.sql: sin folio real no se imprime la receta.", "error");
+      } else {
+        showToast(msg, "error");
+      }
+    } finally {
+      setEnviandoReceta(false);
     }
   };
 
   const emitirRecetaACaja = async () => {
-    const v = validarRecetaMx({
-      medico: medicoSel,
-      medicamentos: serializeMeds(medsRows),
-      diagnostico,
-      firmaModo,
-      firmaDataUrl,
-    });
-    if (!v.ok) {
-      showToast(v.errores[0], "warning");
-      return;
-    }
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    if (!tok || !citaLocal?.id) {
-      showToast("Sesión expirada.", "error");
-      return;
-    }
+    if (enviandoReceta || !recetaValida()) return;
     setEnviandoReceta(true);
     try {
-      const { data: resp, error } = await supabase.rpc("empleado_emitir_receta", {
-        p_session_token: tok,
-        p_cita_id: citaLocal.id,
-        p_payload: {
-          medico_id: medicoSel?.id || null,
-          medico_nombre: medicoSel?.nombre,
-          medico_cedula: medicoSel?.cedula,
-          medico_especialidad: medicoSel?.especialidad,
-          medico_institucion: medicoSel?.institucion,
-          paciente_edad: exp.edad,
-          paciente_sexo: exp.sexo,
-          diagnostico: diagnostico.trim(),
-          notas: notas.trim(),
-          alergias_snapshot: exp.alergias,
-          medicamentos: serializeMeds(medsRows),
-          firma_modo: firmaModo,
-          firma_data_url: firmaModo === "digital" ? firmaDataUrl : null,
-          seguimiento_dias: seguimientoDias,
-          seguimiento_nota: seguimientoNota,
-        },
-      });
-      if (error) throw error;
-      if (!resp?.success) throw new Error(resp?.error || "No se pudo emitir");
-      setRecetaEmitida({ id: resp.receta_id, folio: resp.folio });
-      showToast(`Receta ${resp.folio} enviada a mostrador. La vendedora imprime en la Brother y surte.`, "success");
-      onSaved?.();
+      const { folio } = await emitirReceta();
+      showToast(`Receta ${folio} enviada a mostrador. La vendedora imprime en la Brother y surte.`, "success");
     } catch (e) {
       const msg = String(e.message || e);
       if (/empleado_emitir_receta|does not exist|404|PGRST/i.test(msg)) {
-        showToast("SQL de recetas pendiente. Vista previa local — corre sql/patch_recetas_doctora_20260902.sql para la cola de caja.", "warning");
-        openRecetaPrint(buildRecetaHtml(recetaOptsActuales()));
+        showToast("Falta correr sql/patch_consultorio_v2_20261204.sql para la cola de mostrador.", "error");
       } else {
         showToast(msg, "error");
       }
@@ -776,6 +585,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           sexo: exp.sexo || null,
           edad: exp.edad || null,
           fecha_nacimiento: exp.fecha_nacimiento || null,
+          indicaciones_generales: indicGen.trim() || null,
         },
         p_receta_surtido: recetaSurtido === "pendiente" ? null : recetaSurtido,
         p_completar:     false,
@@ -799,6 +609,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     if (readOnly || !citaLocal?.id) return;
     if (!diagnostico.trim()) {
       showToast("Indica un diagnóstico antes de terminar la consulta.", "warning");
+      return;
+    }
+    const sinConfirmar = renglonesConAlergiaSinConfirmar(exp.alergias, medsRows);
+    if (sinConfirmar.length) {
+      showToast(`Alerta de alergia sin confirmar en ${sinConfirmar.map((f) => f.medicamento).join(", ")}. Confirma o quita el renglón.`, "warning");
       return;
     }
     setGuard(true);
@@ -828,6 +643,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           sexo: exp.sexo || null,
           edad: exp.edad || null,
           fecha_nacimiento: exp.fecha_nacimiento || null,
+          indicaciones_generales: indicGen.trim() || null,
         },
         p_receta_surtido: recetaSurtido === "pendiente" ? null : recetaSurtido,
         p_completar:     true,
@@ -859,12 +675,132 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     setGuard(false);
   };
 
+  // «Repetir» desde el expediente completo: deja la receta en sessionStorage y abre esta ficha.
+  useEffect(() => {
+    if (!open || readOnly || !citaLocal?.id) return undefined;
+    let raw = null;
+    try {
+      raw = sessionStorage.getItem(CLAVE_REPETIR_RECETA);
+    } catch {
+      return undefined;
+    }
+    if (!raw) return undefined;
+    let pedido = null;
+    try {
+      pedido = JSON.parse(raw);
+    } catch {
+      pedido = null;
+    }
+    if (!pedido || Number(pedido.citaId) !== Number(citaLocal.id)) return undefined;
+    const puedeEditarAhora = !readOnly && citaPagoOk(citaLocal);
+    const aplicar = () => {
+      try {
+        sessionStorage.removeItem(CLAVE_REPETIR_RECETA);
+      } catch {
+        /* noop */
+      }
+      if (!puedeEditarAhora) {
+        showToast("La consulta de hoy aún no está pagada: no se pudo copiar la receta.", "warning");
+        return;
+      }
+      repetirReceta({ medicamentos: pedido.medicamentos });
+    };
+    if (fichaLista) {
+      aplicar();
+      return undefined;
+    }
+    const t = setTimeout(aplicar, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, citaLocal?.id, fichaLista, readOnly]);
+
   if (!open || !cita) return null;
 
   const pagoOk = citaPagoOk(citaLocal || cita);
   const puedeEditar = !readOnly && pagoOk;
 
+  const procProps = {
+    cargos,
+    procsList,
+    prodList,
+    puedeEditar,
+    agregandoProc,
+    insumoSel,
+    setInsumoSel,
+    onAgregarProc: agregarProcedimiento,
+    onQuitarProc: quitarProcedimiento,
+    onAjustarInsumo: ajustarInsumo,
+    onAgregarInsumo: agregarInsumo,
+  };
+
+  const buscadorPanel = (
+    <BuscadorMedicamentoPanel
+      open={buscadorOpen && puedeEditar}
+      onClose={() => setBuscadorOpen(false)}
+      alergias={exp.alergias}
+      idsEnReceta={medsRows.map((r) => r.producto_id).filter((x) => x != null)}
+      onResultados={registrarExistencias}
+      onElegir={agregarDesdeBuscador}
+      onEscribirAMano={agregarLineaLibre}
+    />
+  );
+
+  if (pantalla) {
+    return (
+      <FichaPantalla
+        ctx={{
+          cita: citaLocal || cita,
+          readOnly,
+          puedeEditar,
+          pagoOk,
+          vit,
+          setVit,
+          exp,
+          setExp,
+          diagnostico,
+          setDx,
+          notas,
+          setNotas,
+          indicGen,
+          setIndicGen,
+          medsRows,
+          setMedRow,
+          quitarMed,
+          agregarLineaLibre,
+          abrirBuscador: () => setBuscadorOpen(true),
+          repetirReceta,
+          citasPrevias,
+          recetasPrevias,
+          catalogById,
+          procProps,
+          seguimientoDias,
+          setSeguimientoDias,
+          seguimientoNota,
+          setSeguimientoNota,
+          medicos,
+          medicoId,
+          setMedicoId,
+          medicoSel,
+          firmaModo,
+          setFirmaModo,
+          firmaDataUrl,
+          setFirmaDataUrl,
+          recetaEmitida,
+          enviandoReceta,
+          imprimirReceta,
+          emitirRecetaACaja,
+          guardar,
+          terminarConsulta,
+          guardando,
+          onClose,
+          buscadorPanel,
+        }}
+      />
+    );
+  }
+
   return (
+    <>
     <Modal open={open} onClose={onClose} title="📋 Ficha clínica" ac={BRAND.primary}>
       <div style={{ maxHeight: "min(78vh, 720px)", overflowY: "auto", paddingRight: 4 }}>
         {!readOnly && !pagoOk && (
@@ -880,7 +816,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         )}
 
         <div style={{ color: C.textMid, fontSize: 13, marginBottom: 16 }}>
-          <strong style={{ color: C.text }}>{(citaLocal || cita).nombre}</strong> · {(citaLocal || cita).telefono || "—"} · {(citaLocal || cita).hora}
+          <strong style={{ color: C.text }}>{(citaLocal || cita).nombre}</strong> · {formatTelefonoMx((citaLocal || cita).telefono) || "—"} · {(citaLocal || cita).hora}
         </div>
         {String(exp.alergias || "").trim() && (
           <div style={{ background: C.redDim, border: `1px solid ${C.red}45`, borderRadius: 10, padding: 10, marginBottom: 14, color: C.red, fontSize: 12, fontWeight: 800 }}>
@@ -954,11 +890,6 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
               placeholder="Ej: Penicilina, AINES, látex…"
               style={fieldTextareaStyle}
             />
-            {alertaAlergia && (
-              <div style={{ marginTop: 8, padding: 8, background: C.redDim, border: `1px solid ${C.red}40`, borderRadius: 8, color: C.red, fontSize: 11, fontWeight: 700 }}>
-                {alertaAlergia}
-              </div>
-            )}
           </div>
           <div>
             <div style={{ color: C.amber, fontSize: 10, fontWeight: 700 }}>Antecedentes</div>
@@ -990,297 +921,49 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>RECETA · ¿LO VENDEMOS?</div>
           {!readOnly && (
             <div style={{ color: C.textMid, fontSize: 11, marginBottom: 10, lineHeight: 1.45 }}>
-              Busca en el <strong>inventario de FarmaCapital</strong>. Verde = hay en mostrador. Ámbar = lo vendemos pero quedan pocas. Rojo = lo vendemos, hoy sin piezas. Los resultados salen agrupados por principio activo. Si no aparece, usa «No disponible en farmacia»: el paciente lo busca afuera. Los controlados no se recetan aquí.
-              En cada renglón pon dosis, cada cuánto y por cuántos días. Al enviar, baja a la vendedora para imprimir en la Brother y surtir.
+              Busca en el <strong>inventario de FarmaCapital</strong>: el panel agrupa por principio activo y muestra contenido, caducidad y existencia de cada presentación. Si no aparece, usa «No está aquí · escribir a mano». Los controlados no se recetan aquí.
             </div>
           )}
           {puedeEditar && (
-            <div style={{ marginBottom: 12 }}>
-              <Inp
-                value={prodBusq}
-                onChange={(e) => setProdBusq(e.target.value)}
-                placeholder="🔍 ¿Lo vendemos? Busca nombre, marca o principio activo…"
-                style={{ width: "100%" }}
-              />
-              {confirmAlergia && (
-                <div style={{ marginTop: 8, padding: 10, background: C.redDim, border: `2px solid ${C.red}`, borderRadius: 8 }}>
-                  <div style={{ color: C.red, fontSize: 12, fontWeight: 800, marginBottom: 6 }}>
-                    ⚠️ {confirmAlergia.msg}
-                  </div>
-                  <div style={{ color: C.text, fontSize: 12, marginBottom: 8 }}>
-                    {confirmAlergia.prod.nombre}
-                  </div>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    <Btn col={C.red} onClick={confirmarAlergia}>
-                      Recetar de todas formas
-                    </Btn>
-                    <Btn ol col={C.textMid} onClick={() => setConfirmAlergia(null)}>
-                      Cancelar
-                    </Btn>
-                  </div>
-                </div>
-              )}
-              {prodBusq.trim().length >= 2 && (
-                <div
-                  style={{
-                    marginTop: 6,
-                    border: `1px solid ${C.border}`,
-                    borderRadius: 8,
-                    maxHeight: 340,
-                    overflowY: "auto",
-                    background: "#ffffff",
-                  }}
-                >
-                  {buscando && resultados.length === 0 && (
-                    <div style={{ padding: 10, fontSize: 12, color: C.textMid }}>Buscando…</div>
-                  )}
-                  {!buscando && resultados.length === 0 && (
-                    <div style={{ padding: 10, fontSize: 12, color: C.textMid }}>
-                      No disponible en farmacia con ese nombre. Prueba el genérico o usa «No disponible en farmacia» para escribirlo a mano.
-                    </div>
-                  )}
-                  {grupos.map((g) => (
-                    <div key={g.principio}>
-                      <div
-                        style={{
-                          padding: "6px 10px",
-                          background: C.bg,
-                          fontSize: 10,
-                          fontWeight: 800,
-                          letterSpacing: 0.4,
-                          textTransform: "uppercase",
-                          color: C.textMid,
-                          position: "sticky",
-                          top: 0,
-                        }}
-                      >
-                        {g.principio}
-                      </div>
-                      {g.items.map((it) => {
-                        const d = disponibilidadResultado(it);
-                        const bloqueado = esControlado(it);
-                        const col = d.tone === "green" ? C.green : d.tone === "amber" ? C.amber : d.tone === "red" ? C.red : C.textMid;
-                        return (
-                          <button
-                            key={it.id}
-                            type="button"
-                            onClick={() => elegirResultado(it)}
-                            style={{
-                              display: "flex",
-                              width: "100%",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              gap: 8,
-                              textAlign: "left",
-                              padding: "8px 10px",
-                              border: "none",
-                              borderTop: `1px solid ${C.border}`,
-                              background: bloqueado ? C.redDim : "#ffffff",
-                              cursor: "pointer",
-                              opacity: bloqueado ? 0.85 : 1,
-                            }}
-                          >
-                            <span style={{ minWidth: 0 }}>
-                              <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: C.text }}>{it.nombre}</span>
-                              <span style={{ display: "block", fontSize: 10, color: C.textMid }}>
-                                {bloqueado ? MSG_CONTROLADO : subtituloResultado(it) || "—"}
-                              </span>
-                            </span>
-                            <Tag col={bloqueado ? C.red : col} sm>
-                              {bloqueado ? "Controlado" : d.short}
-                            </Tag>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+              <Btn col={BRAND.primary} onClick={() => setBuscadorOpen(true)}>
+                + Agregar medicamento
+              </Btn>
               {recetasPrevias.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => repetirReceta(recetasPrevias[0])}
-                  style={{
-                    marginTop: 8,
-                    marginRight: 8,
-                    padding: "6px 12px",
-                    borderRadius: 8,
-                    border: `1px solid ${C.blue}`,
-                    background: C.blueDim,
-                    color: C.blue,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
+                <Btn ol col={C.blue} onClick={() => repetirReceta(recetasPrevias[0])}>
                   Repetir última receta ({recetasPrevias[0].fecha || String(recetasPrevias[0].created_at || "").slice(0, 10)})
-                </button>
+                </Btn>
               )}
-              <button
-                type="button"
-                onClick={agregarLineaLibre}
-                style={{
-                  marginTop: 8,
-                  padding: "6px 12px",
-                  borderRadius: 8,
-                  border: `1px dashed ${C.border}`,
-                  background: "transparent",
-                  color: C.textMid,
-                  fontSize: 11,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                + No disponible en farmacia (escribir a mano)
-              </button>
             </div>
           )}
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {medsRows.length === 0 && <div style={{ color: C.textDim, fontSize: 11, fontStyle: "italic" }}>Sin medicamentos registrados.</div>}
             {medsRows.map((row) => (
-              <div
+              <RecetaFilaCard
                 key={row._uid}
-                style={{
-                  padding: 10,
-                  borderRadius: 8,
-                  border: `1px solid ${C.border}`,
-                  background: C.bg,
-                  display: "grid",
-                  gridTemplateColumns: "1fr auto",
-                  gap: 8,
-                  alignItems: "start",
-                }}
-              >
-                <div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 6 }}>
-                    {row.producto_id ? (
-                      <Tag col={C.blue} sm>
-                        {row.medicamento}
-                      </Tag>
-                    ) : (
-                      <Inp
-                        value={row.medicamento}
-                        onChange={(e) => {
-                          const nombre = e.target.value;
-                          setMedRow(row._uid, { medicamento: nombre });
-                          if (nombre.trim().length >= 4) avisarAlergia(nombre);
-                        }}
-                        disabled={!puedeEditar}
-                        placeholder="Nombre del medicamento"
-                        style={{ flex: 1, minWidth: 160 }}
-                      />
-                    )}
-                    {(() => {
-                      const disp = disponibilidadLineaReceta(row, catalogById);
-                      return (
-                        <Tag col={disp.col} sm>
-                          {disp.label}
-                        </Tag>
-                      );
-                    })()}
-                    {!readOnly && row.surtido === "farmacapital" && (
-                      <Tag col={C.green} sm>
-                        Surtido FarmaCapital
-                      </Tag>
-                    )}
-                    {!readOnly && row.surtido === "externa" && (
-                      <Tag col={C.amber} sm>
-                        Otra farmacia
-                      </Tag>
-                    )}
-                  </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    <div style={{ width: 72 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Cant.</div>
-                      <Inp
-                        type="number"
-                        min={1}
-                        value={String(row.cantidad)}
-                        onChange={(e) => setMedRow(row._uid, { cantidad: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-                        disabled={!puedeEditar}
-                        style={{ width: "100%" }}
-                      />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 90 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Dosis</div>
-                      <Inp value={row.dosis} onChange={(e) => setMedRow(row._uid, { dosis: e.target.value })} disabled={!puedeEditar} style={{ width: "100%" }} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 80 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Vía</div>
-                      <Inp value={row.via || ""} onChange={(e) => setMedRow(row._uid, { via: e.target.value })} disabled={!puedeEditar} placeholder="oral" style={{ width: "100%" }} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 80 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Frecuencia</div>
-                      <Inp value={row.frecuencia || ""} onChange={(e) => setMedRow(row._uid, { frecuencia: e.target.value })} disabled={!puedeEditar} placeholder="c/8 h" style={{ width: "100%" }} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 80 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Duración</div>
-                      <Inp value={row.duracion || ""} onChange={(e) => setMedRow(row._uid, { duracion: e.target.value })} disabled={!puedeEditar} placeholder="7 días" style={{ width: "100%" }} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 120 }}>
-                      <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Indicaciones</div>
-                      <Inp value={row.indicaciones} onChange={(e) => setMedRow(row._uid, { indicaciones: e.target.value })} disabled={!puedeEditar} style={{ width: "100%" }} />
-                    </div>
-                    {!readOnly && (
-                      <div style={{ minWidth: 130 }}>
-                        <div style={{ fontSize: 9, color: C.textDim, marginBottom: 2 }}>Surtido</div>
-                        <select
-                          value={row.surtido || "pendiente"}
-                          onChange={(e) => setMedRow(row._uid, { surtido: e.target.value })}
-                          disabled={!puedeEditar}
-                          style={{ width: "100%", padding: "6px 8px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 11 }}
-                        >
-                          <option value="pendiente">Pendiente</option>
-                          <option value="farmacapital">FarmaCapital</option>
-                          <option value="externa">Otra farmacia</option>
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                  {puedeEditar && (
-                    <div style={{ display: "grid", gap: 4, marginTop: 8 }}>
-                      {[
-                        ["frecuencia", "Cada cuánto"],
-                        ["duracion", "Cuántos días"],
-                        ["indicaciones", "Indicaciones"],
-                      ].map(([campo, etiqueta]) => (
-                        <div key={campo} style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
-                          <span style={{ fontSize: 9, color: C.textDim, width: 70 }}>{etiqueta}</span>
-                          {INDICACIONES_RAPIDAS[campo].map((v) => {
-                            const on = chipActivo(row, campo, v);
-                            return (
-                              <button
-                                key={v}
-                                type="button"
-                                onClick={() => setMedRow(row._uid, aplicarChip(row, campo, v))}
-                                style={{
-                                  padding: "3px 9px",
-                                  borderRadius: 14,
-                                  border: `1px solid ${on ? BRAND.primary : C.border}`,
-                                  background: on ? BRAND.primary + "18" : "#ffffff",
-                                  color: on ? BRAND.primary : C.textMid,
-                                  fontSize: 10,
-                                  fontWeight: 700,
-                                  cursor: "pointer",
-                                }}
-                              >
-                                {v}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {puedeEditar && (
-                  <button type="button" onClick={() => quitarMed(row._uid)} style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontSize: 16, padding: 4 }}>
-                    ✕
-                  </button>
-                )}
-              </div>
+                row={row}
+                alergias={exp.alergias}
+                puedeEditar={puedeEditar}
+                readOnly={readOnly}
+                catalogById={catalogById}
+                onChange={(patch) => setMedRow(row._uid, patch)}
+                onQuitar={() => quitarMed(row._uid)}
+              />
             ))}
           </div>
+          {puedeEditar && (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 11, color: C.textMid, fontWeight: 600, marginBottom: 3 }}>Indicaciones generales (opcional, salen al pie de la receta)</div>
+              <textarea
+                className="farmacapital-field-input"
+                value={indicGen}
+                onChange={(e) => setIndicGen(e.target.value)}
+                rows={2}
+                placeholder="Ej. Reposo relativo, abundantes líquidos, acudir a urgencias si hay fiebre mayor a 39 °C"
+                style={fieldTextareaStyle}
+              />
+            </div>
+          )}
         </Box>
 
         <Box style={{ padding: 14, marginBottom: 12 }}>
@@ -1421,126 +1104,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         {(puedeEditar || cargos.some((g) => g.tipo === "procedimiento")) && (
           <Box style={{ padding: 14, marginBottom: 12 }}>
             <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>PROCEDIMIENTOS</div>
-            {puedeEditar && (
-              <div style={{ color: C.textMid, fontSize: 11, lineHeight: 1.45, marginBottom: 10 }}>
-                Al agregar un procedimiento queda <strong>por cobrar en mostrador</strong> (aparece en el POS cuando busquen al paciente). Los insumos van <strong>incluidos en el precio</strong>: no se cobran aparte y se descuentan del inventario al terminar la consulta.
-              </div>
-            )}
-            {puedeEditar && procsList?.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-                {procsList.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    disabled={agregandoProc}
-                    onClick={() => agregarProcedimiento(p)}
-                    style={{
-                      padding: "6px 12px",
-                      borderRadius: 20,
-                      border: `1px solid ${C.border}`,
-                      background: "#ffffff",
-                      color: C.textMid,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: agregandoProc ? "wait" : "pointer",
-                    }}
-                  >
-                    + {p.nombre} — {$(p.precio)}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div style={{ display: "grid", gap: 8 }}>
-              {cargos
-                .filter((g) => g.tipo === "procedimiento")
-                .map((g) => {
-                  const pendiente = g.estado === "pendiente";
-                  return (
-                    <div key={g.id} style={{ padding: 10, border: `1px solid ${C.border}`, borderRadius: 8, background: C.bg }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>
-                          {g.nombre} · {$(g.precio)}
-                        </div>
-                        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                          <Tag col={pendiente ? C.amber : C.green} sm>
-                            {pendiente ? "Por cobrar en mostrador" : "Cobrado"}
-                          </Tag>
-                          {puedeEditar && pendiente && (
-                            <button
-                              type="button"
-                              onClick={() => quitarProcedimiento(g)}
-                              style={{ border: "none", background: "transparent", color: C.red, cursor: "pointer", fontSize: 11, fontWeight: 700 }}
-                            >
-                              Quitar
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {g.costo_insumos != null && Number(g.costo_insumos) > 0 && (
-                        <div style={{ fontSize: 10, color: C.textDim, marginTop: 4 }}>
-                          Costo real de insumos {$(g.costo_insumos)}
-                          {g.parte_medico != null && !pendiente ? ` · tu parte ${$(g.parte_medico)}` : ""}
-                        </div>
-                      )}
-                      {(g.insumos || []).length > 0 && (
-                        <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
-                          {g.insumos.map((i) => (
-                            <div key={i.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: C.textMid }}>
-                              <span>
-                                {i.nombre} ×{i.cantidad}
-                                {i.descontado ? <span style={{ color: C.green }}> · descontado</span> : null}
-                              </span>
-                              {puedeEditar && pendiente && !i.descontado && (
-                                <span style={{ display: "flex", gap: 4 }}>
-                                  <button type="button" onClick={() => ajustarInsumo(i, Number(i.cantidad) - 1)} style={{ padding: "1px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: "#fff", cursor: "pointer" }}>
-                                    −
-                                  </button>
-                                  <button type="button" onClick={() => ajustarInsumo(i, Number(i.cantidad) + 1)} style={{ padding: "1px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: "#fff", cursor: "pointer" }}>
-                                    +
-                                  </button>
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      {puedeEditar && pendiente && prodList?.length > 0 && (
-                        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                          <select
-                            className="farmacapital-field-input farmacapital-field-select"
-                            value={insumoSel[g.id] || ""}
-                            onChange={(e) => setInsumoSel((m) => ({ ...m, [g.id]: e.target.value }))}
-                            style={{
-                              flex: 1,
-                              padding: "5px 8px",
-                              borderRadius: 8,
-                              border: `1px solid ${C.border}`,
-                              fontSize: 11,
-                              background: "#ffffff",
-                              color: C.text,
-                              WebkitTextFillColor: C.text,
-                              colorScheme: "light",
-                            }}
-                          >
-                            <option value="">+ Insumo extra (gasas, jeringas…)</option>
-                            {prodList.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.nombre}
-                              </option>
-                            ))}
-                          </select>
-                          <Btn ol col={C.blue} onClick={() => agregarInsumo(g)} dis={!insumoSel[g.id]}>
-                            Agregar
-                          </Btn>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              {cargos.filter((g) => g.tipo === "procedimiento").length === 0 && (
-                <div style={{ color: C.textDim, fontSize: 11, fontStyle: "italic" }}>Sin procedimientos en esta consulta.</div>
-              )}
-            </div>
+            <ProcedimientosBlock {...procProps} />
           </Box>
         )}
 
@@ -1566,5 +1130,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         )}
       </div>
     </Modal>
+    {buscadorPanel}
+    </>
   );
 }

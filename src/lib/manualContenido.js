@@ -417,9 +417,9 @@ export const TEMAS = [
     resumen: "Tus consultas del día. Sin POS, sin caja y sin agendar.",
     pasos: [
       "Agenda médica es tu inicio: ves las consultas del día, no un calendario de huecos.",
-      "Entrá a la siguiente consulta pagada. Si falta el pago, el botón no avanza.",
+      "Entra a la siguiente consulta pagada. Si falta el pago, el botón no avanza.",
       "En la ficha: signos, diagnóstico, receta con folio y seguimiento. La receta baja a caja para surtirse.",
-      "Quien anula o marca [[no-show]] es mostrador, no vos.",
+      "Quien anula o marca [[no-show]] es mostrador, no tú.",
     ],
   },
   {

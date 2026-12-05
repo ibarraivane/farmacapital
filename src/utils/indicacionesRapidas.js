@@ -1,4 +1,5 @@
 /** Chips de indicaciones rápidas y «Repetir receta». */
+import { normalizarFila } from "./recetaFilas";
 
 export const INDICACIONES_RAPIDAS = {
   frecuencia: ["c/6 h", "c/8 h", "c/12 h", "c/24 h", "dosis única", "si hay dolor"],
@@ -37,17 +38,10 @@ export function chipActivo(row, campo, valor) {
 export function filasDesdeReceta(medicamentos, uid) {
   return (Array.isArray(medicamentos) ? medicamentos : [])
     .map((m) => ({
-      _uid: uid(),
-      producto_id: m.producto_id != null ? Number(m.producto_id) : null,
-      medicamento: String(m.medicamento || m.nombre || "").trim(),
-      cantidad: Math.max(1, Number(m.cantidad) || 1),
-      dosis: m.dosis != null ? String(m.dosis) : "",
-      via: m.via != null ? String(m.via) : "",
-      frecuencia: m.frecuencia != null ? String(m.frecuencia) : "",
-      duracion: m.duracion != null ? String(m.duracion) : "",
-      indicaciones: m.indicaciones != null ? String(m.indicaciones) : "",
+      ...normalizarFila(m, uid),
       surtido: "pendiente",
       stock_snapshot: null,
+      alergia_confirmada: false,
     }))
     .filter((m) => m.medicamento || m.producto_id);
 }

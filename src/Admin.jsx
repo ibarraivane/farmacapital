@@ -11,11 +11,13 @@ import { ymdMexico, rangoDiaFarmacia, inicioDiaFarmacia, inicioMesFarmaciaYmd } 
 import { lunesISODe } from "./lib/fecha";
 import { pedidoEnColaOnline, fetchPedidosTiendaPendientesMerged } from "./utils/pedidosTiendaWeb";
 import AgendaConsultasModule from "./modules/clinical/AgendaConsultasModule";
+import FichaConsultaPage from "./modules/clinical/FichaConsultaPage";
 import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
+import ExpedientePagina from "./modules/clinical/patients/ExpedientePagina";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
-import { adminPathnameToPageId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
+import { adminPathnameToPageId, adminPathnameToCitaId, adminPathnameToClienteId, pageIdToAdminPath, pathnameSuggestsPosTab, pathnameSuggestsDashTab } from "./shared/adminRoutes";
 import { TIENDA_BANNER_DESTINOS, resolveTiendaPage } from "./shared/tiendaRoutes";
 import { initBillingListeners } from "./modules/billing/core/initBillingListeners";
 import { canAccessRoute } from "./core/security/routeGuard";
@@ -202,7 +204,7 @@ function LoginScreen({onLogin}){
         let msg = "No pudimos conectar con el servidor de datos.";
         if (isSupabaseLocalMisconfigured) {
           msg =
-            "Supabase no está configurado para desarrollo: en la carpeta del proyecto (donde está package.json) editá el archivo .env y poné REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase → Settings → API. Guardá, detené el servidor (Ctrl+C) y ejecutá npm start de nuevo.";
+            "Supabase no está configurado para desarrollo: en la carpeta del proyecto (donde está package.json) edita el archivo .env y pon REACT_APP_SUPABASE_URL y REACT_APP_SUPABASE_ANON_KEY desde Supabase → Settings → API. Guarda, detén el servidor (Ctrl+C) y ejecuta npm start de nuevo.";
         } else if (low.includes("failed to fetch") || low.includes("network")) {
           msg = "No se pudo llegar al servidor. Revisa tu conexión a internet.";
         } else if (rpcErr.code === "PGRST202" || low.includes("could not find the function")) {
@@ -265,7 +267,7 @@ function LoginScreen({onLogin}){
         isTimeout
           ? "El servidor tardó demasiado en responder. Espera 30 s y vuelve a intentar."
           : isSupabaseLocalMisconfigured
-            ? "Revisá el archivo .env en la raíz del proyecto: URL y anon key desde Supabase → Settings → API, guardá y volvé a ejecutar npm start."
+            ? "Revisa el archivo .env en la raíz del proyecto: URL y anon key desde Supabase → Settings → API, guarda y vuelve a ejecutar npm start."
             : "No pudimos conectar. Revisa tu internet o vuelve a intentar en unos segundos."
       );
       setErrorDetail(!isTimeout && e?.message ? String(e.message) : "");
@@ -853,7 +855,7 @@ function BannersAdmin(){
       <div style={{background:"#eff6ff",border:"1px solid #bfdbfe",borderRadius:10,padding:"10px 16px",marginBottom:16,fontSize:12,color:"#1d4ed8",lineHeight:1.55}}>
         💡 <strong>Zona:</strong> <em>Carrusel</em> (arriba, rotación automática) · <em>Franja</em> (tarjetas anchas bajo la barra de servicios) · <em>Mosaico</em> (rejilla bajo la búsqueda) · <em>Popup</em> (ventana de bienvenida al entrar).
         {" "}Elige la <strong>página destino</strong> del botón (catálogo, citas, puntos…). Un valor viejo inválido se corrige a Catálogo al guardar.
-        {" "}Si no ves el campo <strong>Zona</strong> en Supabase, ejecutá <code style={{background:"#fff",padding:"1px 6px",borderRadius:4}}>sql/banners_slot.sql</code>.
+        {" "}Si no ves el campo <strong>Zona</strong> en Supabase, ejecuta <code style={{background:"#fff",padding:"1px 6px",borderRadius:4}}>sql/banners_slot.sql</code>.
       </div>
       {loading?<SkeletonTable rows={5} cols={5}/>:(
         <div style={{display:"flex",flexDirection:"column",gap:10}}>
@@ -959,10 +961,10 @@ function BannersAdmin(){
                 onChange={(e)=>setForm((p)=>({...p,video_url:e.target.value}))}
               />
               <div style={{fontSize:11,color:C.textDim,marginTop:8,lineHeight:1.45}}>
-                💡 URL pública <strong>MP4</strong> o <strong>WebM</strong> (idealmente sin audio o silenciado en el archivo). Podés subir el archivo al bucket{" "}
+                💡 URL pública <strong>MP4</strong> o <strong>WebM</strong> (idealmente sin audio o silenciado en el archivo). Puedes subir el archivo al bucket{" "}
                 <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>banners</code>{" "}
                 en Storage y pegar el enlace. Si hay video, la tienda lo muestra en lugar de la imagen; la imagen puede servir de <strong>poster</strong> mientras carga.
-                {" "}GIF animados o WebP animados seguís usándolos como imagen normal (sin este campo).
+                {" "}GIF animados o WebP animados sigues usándolos como imagen normal (sin este campo).
               </div>
             </div>}
             <div style={{marginBottom:14,padding:14,background:C.bg,borderRadius:10,border:`1px solid ${C.border}`}}>
@@ -1878,11 +1880,11 @@ function DevSupabaseEnvBanner() {
       (misma carpeta que <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>package.json</code>):{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>REACT_APP_SUPABASE_URL</code> + anon key desde{" "}
       <strong>Supabase → Settings → API</strong> (no uses <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>replace_me</code>).{" "}
-      Tras guardar, <strong>detené el servidor (Ctrl+C) y volvé a ejecutar npm start</strong> para que React lea las variables.{" "}
+      Tras guardar, <strong>detén el servidor (Ctrl+C) y vuelve a ejecutar npm start</strong> para que React lea las variables.{" "}
       Si ya están bien en <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>.env</code> pero en la consola ves{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>dev-bootstrap.invalid</code>, la terminal puede tener{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>REACT_APP_SUPABASE_*</code> vacías exportadas (CRA no las pisa):{" "}
-      <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>unset REACT_APP_SUPABASE_URL REACT_APP_SUPABASE_ANON_KEY</code> y volvé a{" "}
+      <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>unset REACT_APP_SUPABASE_URL REACT_APP_SUPABASE_ANON_KEY</code> y vuelve a{" "}
       <code style={{ background: "#ffedd5", padding: "1px 6px", borderRadius: 4 }}>npm start</code>.
     </div>
   );
@@ -1917,8 +1919,12 @@ export default function FarmaCapitalAdmin(){
       sessionStorage.setItem("farmacapital_pos_initial_tab", posTab);
     } catch (_) { /* noop */ }
   }
+  const [consultaCitaId, setConsultaCitaId] = useState(() => adminPathnameToCitaId(window.location.pathname));
+  const [expedienteClienteId, setExpedienteClienteId] = useState(() => adminPathnameToClienteId(window.location.pathname));
   const [page, setPage] = useState(() => {
-    const fromUrl = adminPathnameToPageId(window.location.pathname);
+    let fromUrl = adminPathnameToPageId(window.location.pathname);
+    if (fromUrl === "consulta" && !adminPathnameToCitaId(window.location.pathname)) fromUrl = "agenda";
+    if (fromUrl === "expediente" && !adminPathnameToClienteId(window.location.pathname)) fromUrl = "exp_dr";
     const raw0 = fromUrl || sessionStorage.getItem("farmacapital_active_page") || "dash";
     const { page: p, invTab, posTab, dashTab } = migratePageId(raw0);
     applyPosTabHint(posTab);
@@ -1965,6 +1971,34 @@ export default function FarmaCapitalAdmin(){
 
   // setPageAndSave(id) o setPageAndSave(id, { tab: "reabasto" }) para deep-link a tabs del hub.
   const setPageAndSave = (p, opts = {}) => {
+    if (p === "expediente") {
+      const clienteId = Number(opts?.clienteId);
+      if (!clienteId) return;
+      setExpedienteClienteId(clienteId);
+      setPage("expediente");
+      try {
+        const url = pageIdToAdminPath("expediente", { clienteId });
+        if (window.location.pathname !== url) {
+          window.history.pushState({ farmacapitalPage: "expediente", clienteId }, "", url);
+        }
+      } catch (_) { /* noop */ }
+      if (sidebarOverlay) setMobileNavOpen(false);
+      return;
+    }
+    if (p === "consulta") {
+      const citaId = Number(opts?.citaId);
+      if (!citaId) return;
+      setConsultaCitaId(citaId);
+      setPage("consulta");
+      try {
+        const url = pageIdToAdminPath("consulta", { citaId });
+        if (window.location.pathname !== url) {
+          window.history.pushState({ farmacapitalPage: "consulta", citaId }, "", url);
+        }
+      } catch (_) { /* noop */ }
+      if (sidebarOverlay) setMobileNavOpen(false);
+      return;
+    }
     const migrated = migratePageId(p);
     const next = migrated.page;
     const tabHint = opts?.tab ?? migrated.invTab ?? null;
@@ -2030,6 +2064,22 @@ export default function FarmaCapitalAdmin(){
     const onPop = () => {
       const id = adminPathnameToPageId(window.location.pathname);
       if (!id) return;
+      if (id === "expediente") {
+        const clienteId = adminPathnameToClienteId(window.location.pathname);
+        if (clienteId) {
+          setExpedienteClienteId(clienteId);
+          setPage("expediente");
+          return;
+        }
+      }
+      if (id === "consulta") {
+        const citaId = adminPathnameToCitaId(window.location.pathname);
+        if (citaId) {
+          setConsultaCitaId(citaId);
+          setPage("consulta");
+          return;
+        }
+      }
       const migrated = migratePageId(id);
       applyPosTabHint(migrated.posTab);
       applyDashTabHint(migrated.dashTab);
@@ -2311,8 +2361,21 @@ export default function FarmaCapitalAdmin(){
   useEffect(() => {
     if (!usuario) return;
     const fromUrl = adminPathnameToPageId(window.location.pathname);
+    if (fromUrl === "consulta" && adminPathnameToCitaId(window.location.pathname)) {
+      setPage("consulta");
+      return;
+    }
+    if (fromUrl === "expediente" && adminPathnameToClienteId(window.location.pathname)) {
+      if (!canAccessRoute(usuario.rol, "/expediente") || !puedeVerModulo(usuario, "expediente")) {
+        const inicio = usuario.rol === "vendedor" ? "midia" : usuario.rol === "doctora" ? "cons_dr" : "dash";
+        setPageAndSave(inicio);
+        return;
+      }
+      setPage("expediente");
+      return;
+    }
     if (fromUrl) {
-      const migrated = migratePageId(fromUrl);
+      const migrated = migratePageId(fromUrl === "consulta" ? "agenda" : fromUrl === "expediente" ? "exp_dr" : fromUrl);
       let next = migrated.page;
       if (rolEsAdmin(usuario.rol) && next === "cons_dr") next = "agenda";
       applyPosTabHint(migrated.posTab);
@@ -2409,7 +2472,19 @@ export default function FarmaCapitalAdmin(){
       case "agenda":
       case "cons_dr":
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
-      case "exp_dr":    return <ExpedientesDoctora />;
+      case "consulta":
+        return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
+      case "exp_dr":    return <ExpedientesDoctora onNavigate={setPageAndSave} />;
+      case "expediente":
+        if (!canAccessRoute(usuario.rol, "/expediente")) return null;
+        return (
+          <ExpedientePagina
+            clienteId={expedienteClienteId}
+            usuario={usuario}
+            onVolver={() => setPageAndSave("exp_dr")}
+            onNavigate={setPageAndSave}
+          />
+        );
       case "ped_online":
         return <POS negocio={neg} usuario={usuario} initialTab="online" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout} />;
       case "inventario":

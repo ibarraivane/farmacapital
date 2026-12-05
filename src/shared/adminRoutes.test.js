@@ -1,0 +1,21 @@
+import { adminPathnameToCitaId, adminPathnameToClienteId, adminPathnameToPageId, pageIdToAdminPath } from "./adminRoutes";
+
+describe("ruta de consulta en pantalla", () => {
+  it("arma y lee /admin/consulta/:citaId", () => {
+    expect(pageIdToAdminPath("consulta", { citaId: 42 })).toBe("/admin/consulta/42");
+    expect(adminPathnameToPageId("/admin/consulta/42")).toBe("consulta");
+    expect(adminPathnameToCitaId("/admin/consulta/42")).toBe(42);
+    expect(adminPathnameToCitaId("/admin/consulta")).toBeNull();
+    expect(adminPathnameToCitaId("/admin/agenda-consultas")).toBeNull();
+  });
+});
+
+describe("ruta de expediente en página completa", () => {
+  it("arma y lee /admin/expediente/:clienteId", () => {
+    expect(pageIdToAdminPath("expediente", { clienteId: 7 })).toBe("/admin/expediente/7");
+    expect(adminPathnameToPageId("/admin/expediente/7")).toBe("expediente");
+    expect(adminPathnameToClienteId("/admin/expediente/7")).toBe(7);
+    expect(adminPathnameToClienteId("/admin/expediente")).toBeNull();
+    expect(adminPathnameToClienteId("/admin/expedientes")).toBeNull();
+  });
+});

@@ -92,16 +92,16 @@ export function horariosDisponiblesCita(fecha) {
 
 /** Texto de ayuda cuando no hay slots. */
 export function motivoSinHorariosCita(fecha) {
-  if (!fecha) return "Elegí una fecha para ver horarios.";
+  if (!fecha) return "Elige una fecha para ver horarios.";
   const hoy = hoyISOMexico();
-  if (fecha < hoy) return "Esa fecha ya pasó. Elegí otro día.";
+  if (fecha < hoy) return "Esa fecha ya pasó. Elige otro día.";
   if (dowFromYmd(fecha) === 0) {
-    return "Domingo el consultorio está cerrado. Elegí lunes a sábado.";
+    return "Domingo el consultorio está cerrado. Elige lunes a sábado.";
   }
   if (fecha === hoy && horariosDisponiblesCita(fecha).length === 0) {
-    return "Ya no hay horarios libres hoy. Elegí otro día.";
+    return "Ya no hay horarios libres hoy. Elige otro día.";
   }
-  return "No hay horarios disponibles. Elegí otra fecha.";
+  return "No hay horarios disponibles. Elige otra fecha.";
 }
 
 /**

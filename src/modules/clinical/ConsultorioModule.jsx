@@ -12,6 +12,7 @@ import { citaPagoOk, citaEstaPagada, labelEstadoPagoCita } from "../../utils/con
 import OnboardingTour from "../../components/OnboardingTour";
 import { CitaFichaModal } from "./CitaFichaDoctora";
 import { hoyISOMexico } from "../../lib/fecha";
+import { formatTelefonoMx } from "../../utils/telefonoMx";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
@@ -335,7 +336,7 @@ function ListaEspera({ onLlamoPaciente }) {
                       {c.nombre||c.paciente||"—"}
                       {historialMap[c.telefono]&&<span style={{marginLeft:6,fontSize:9,background:C.blueDim,color:C.blue,borderRadius:4,padding:"1px 5px",fontWeight:700}}>{historialMap[c.telefono].count} visita{historialMap[c.telefono].count>1?"s":""}</span>}
                     </td>
-                    <td data-label="Teléfono" style={{padding:"10px 14px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{c.telefono||"—"}</td>
+                    <td data-label="Teléfono" style={{padding:"10px 14px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{formatTelefonoMx(c.telefono)||"—"}</td>
                     <td data-label="Motivo" data-wide style={{padding:"10px 14px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{c.motivo||"—"}</td>
                     <td data-label="Estado" style={{padding:"10px 14px",borderBottom:`1px solid ${C.border}`}}>
                       <span style={{padding:"3px 10px",borderRadius:20,fontSize:10,fontWeight:700,background:s.bg,color:s.col}}>{s.txt}</span>

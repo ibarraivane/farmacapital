@@ -3654,7 +3654,7 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
       <div style={{display:"flex",justifyContent:busqActiva?"space-between":"flex-end",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:24}}>
         {busqActiva ? (
           <div style={{color:C.dim,fontSize:14,lineHeight:1.45,minWidth:0,flex:"1 1 200px"}}>
-            Refiná con filtros o escribí más palabras (ej. «ácido fólico»)
+            Refina con filtros o escribe más palabras (ej. «ácido fólico»)
           </div>
         ) : null}
         <div
@@ -5591,7 +5591,7 @@ function AgendarCita({setPage,user}){
             </div>
           </div>
           <div>
-            <div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Horario {fecha && horarios.length===0 ? "— Sin cupo" : ""}{!fecha ? "— elegí fecha" : ""}</div>
+            <div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Horario {fecha && horarios.length===0 ? "— Sin cupo" : ""}{!fecha ? "— elige fecha" : ""}</div>
             <select
               className="farmacapital-field-input farmacapital-field-select"
               value={hora}
@@ -5604,7 +5604,7 @@ function AgendarCita({setPage,user}){
               })}
             >
               <option value="">Seleccionar horario</option>
-              {!fecha?<option value="">Primero elegí una fecha</option>:horariosLibres.length===0?<option value="">{motivoSinHorariosCita(fecha)}</option>:horariosLibres.map(h=><option key={h} value={h}>{h} hrs</option>)}
+              {!fecha?<option value="">Primero elige una fecha</option>:horariosLibres.length===0?<option value="">{motivoSinHorariosCita(fecha)}</option>:horariosLibres.map(h=><option key={h} value={h}>{h} hrs</option>)}
             </select>
             {fecha&&horariosLibres.length===0&&<div style={{color:C.red,fontSize:11,marginTop:4}}>{motivoSinHorariosCita(fecha)}</div>}
           </div>
@@ -5895,19 +5895,19 @@ function Registro({setUser,setPage}){
         <h1 style={{color:C.dark,fontSize:24,fontWeight:800,marginBottom:6,textAlign:"center"}}>Crear cuenta</h1>
         {getPostLoginPage() === "cita" ? (
           <p style={{color:C.textMid,fontSize:14,marginBottom:20,textAlign:"center",lineHeight:1.5}}>
-            Creá tu cuenta para <strong style={{color:BRAND.primary}}>agendar tu cita médica</strong>.
+            Crea tu cuenta para <strong style={{color:BRAND.primary}}>agendar tu cita médica</strong>.
           </p>
         ) : (
-          <p style={{color:C.mid,fontSize:14,marginBottom:28,textAlign:"center"}}>Creá tu cuenta para guardar pedidos, citas y puntos.</p>
+          <p style={{color:C.mid,fontSize:14,marginBottom:28,textAlign:"center"}}>Crea tu cuenta para guardar pedidos, citas y puntos.</p>
         )}
         {enabledSocialProviders().length > 0 && (
           <SocialLoginButtons colors={C} onError={setError} disabled={creando} />
         )}
-        <p style={{color:C.textMid,fontSize:12,marginBottom:20,textAlign:"center",lineHeight:1.5}}>Usá <strong style={{color:C.text}}>correo</strong>, <strong style={{color:C.text}}>teléfono</strong> o <strong style={{color:C.text}}>ambos</strong> para tu cuenta (necesitamos al menos uno).</p>
+        <p style={{color:C.textMid,fontSize:12,marginBottom:20,textAlign:"center",lineHeight:1.5}}>Usa <strong style={{color:C.text}}>correo</strong>, <strong style={{color:C.text}}>teléfono</strong> o <strong style={{color:C.text}}>ambos</strong> para tu cuenta (necesitamos al menos uno).</p>
         <form className="farmacapital-login-form" autoComplete="on" onSubmit={(e)=>{ e.preventDefault(); registrar(); }}>
         <div style={{marginBottom:14}}><div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Nombre completo <span style={{color:C.red}}>*</span></div><Inp name="name" autoComplete="name" value={nombre} onChange={e=>setNombre(e.target.value)} placeholder="Tu nombre"/></div>
-        <div style={{marginBottom:14}}><div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Teléfono {correoTiendaValido(email)?"(opcional)":"(o completá correo abajo)"}</div><Inp name="tel" autoComplete="tel" value={tel} onChange={e=>setTel(e.target.value)} placeholder="55XXXXXXXX — 10 dígitos" type="tel"/></div>
-        <div style={{marginBottom:14}}><div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Correo electrónico {telefonoMxValido(tel)?"(opcional)":"(o completá teléfono arriba)"}</div><Inp name="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="tu@correo.com" type="email"/></div>
+        <div style={{marginBottom:14}}><div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Teléfono {correoTiendaValido(email)?"(opcional)":"(o completa correo abajo)"}</div><Inp name="tel" autoComplete="tel" value={tel} onChange={e=>setTel(e.target.value)} placeholder="55XXXXXXXX — 10 dígitos" type="tel"/></div>
+        <div style={{marginBottom:14}}><div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Correo electrónico {telefonoMxValido(tel)?"(opcional)":"(o completa teléfono arriba)"}</div><Inp name="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="tu@correo.com" type="email"/></div>
         <div style={{marginBottom:14}}>
           <div style={{color:C.mid,fontSize:12,fontWeight:700,marginBottom:6}}>Contraseña <span style={{color:C.red}}>*</span> <span style={{color:C.dim,fontWeight:400}}>({PASSWORD_RULES_TEXT})</span></div>
           <Inp name="password" autoComplete="new-password" value={pwd} onChange={e=>setPwd(e.target.value)} placeholder="••••••••" type="password" invalid={pwd.length>0&&!validarPasswordTienda(pwd).ok}/>

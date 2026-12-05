@@ -3,10 +3,10 @@ import { FolderOpen } from "lucide-react";
 import { C_LIGHT, BRAND } from "../../../constants";
 import { PageHero } from "../../../components/AdminChrome";
 import { supabase } from "../../../supabase";
-import { Box, Tag, Inp, Modal, SkeletonTable } from "../../../ui";
-import { CitaFichaModal } from "../CitaFichaDoctora";
-import { ExpedientePaciente } from "./ExpedientePaciente";
+import { Box, Tag, Inp, SkeletonTable } from "../../../ui";
+import { CLAVE_BUSQUEDA_EXPEDIENTES, resolverClienteId } from "./expedienteNavegacion";
 import { productMatchesSearchQuery } from "../../../utils/fuzzySearch";
+import { formatTelefonoMx } from "../../../utils/telefonoMx";
 
 const C = C_LIGHT;
 
@@ -44,14 +44,41 @@ function agruparPacientesDesdeCitas(data) {
   return Array.from(byPhone.values()).sort((a, b) => b.ultima.localeCompare(a.ultima));
 }
 
-/** Lista de pacientes por teléfono + expediente / ficha en solo lectura. */
-export default function ExpedientesDoctora() {
+function leerBusqueda() {
+  try {
+    return sessionStorage.getItem(CLAVE_BUSQUEDA_EXPEDIENTES) || "";
+  } catch {
+    return "";
+  }
+}
+
+/** Lista de pacientes por teléfono; «Ver expediente» abre la página completa /admin/expediente/:clienteId. */
+export default function ExpedientesDoctora({ onNavigate }) {
   const [pacientes, setPacientes] = useState([]);
   const [loading, setLoad] = useState(true);
   const [loadErr, setLoadErr] = useState("");
-  const [busq, setBusq] = useState("");
-  const [pacienteModal, setPacienteModal] = useState(null);
-  const [citaVerModal, setCitaVerModal] = useState(null);
+  const [busq, setBusq] = useState(leerBusqueda);
+  const [abriendo, setAbriendo] = useState("");
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CLAVE_BUSQUEDA_EXPEDIENTES, busq);
+    } catch {
+      /* noop */
+    }
+  }, [busq]);
+
+  const verExpediente = async (r) => {
+    setAbriendo(r.telefono);
+    try {
+      const clienteId = await resolverClienteId(r);
+      onNavigate?.("expediente", { clienteId });
+    } catch (e) {
+      setLoadErr(`No se pudo abrir el expediente: ${e?.message || e}. Si el error menciona medico_resolver_cliente_expediente, falta correr sql/patch_consultorio_v2_20261204_expediente.sql en Supabase.`);
+    } finally {
+      setAbriendo("");
+    }
+  };
 
   const cargarPacientes = useCallback(async () => {
     setLoad(true);
@@ -155,7 +182,7 @@ export default function ExpedientesDoctora() {
               {filtrados.map((r) => (
                 <tr key={r.telefono} style={{ borderBottom: `1px solid ${C.border}` }}>
                   <td style={{ padding: "10px 14px", color: C.text, fontWeight: 700, fontSize: 13 }}>{r.nombre}</td>
-                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{r.telefono}</td>
+                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{formatTelefonoMx(r.telefono) || r.telefono}</td>
                   <td style={{ padding: "10px 14px" }}>
                     <Tag col={C.blue} sm>{r.n_completadas ?? r.n}</Tag>
                   </td>
@@ -164,9 +191,11 @@ export default function ExpedientesDoctora() {
                   <td style={{ padding: "10px 14px" }}>
                     <button
                       type="button"
-                      onClick={() => setPacienteModal({ telefono: r.telefono, nombre: r.nombre })}
+                      onClick={() => verExpediente(r)}
+                      disabled={abriendo === r.telefono}
                       style={{
-                        padding: "6px 12px",
+                        minHeight: 44,
+                        padding: "6px 14px",
                         borderRadius: 8,
                         border: `1px solid ${BRAND.primary}`,
                         background: BRAND.primary + "18",
@@ -176,7 +205,7 @@ export default function ExpedientesDoctora() {
                         cursor: "pointer",
                       }}
                     >
-                      Ver expediente
+                      {abriendo === r.telefono ? "Abriendo…" : "Ver expediente"}
                     </button>
                   </td>
                 </tr>
@@ -185,32 +214,6 @@ export default function ExpedientesDoctora() {
           </table>
         </Box>
       )}
-
-      <Modal
-        open={!!pacienteModal && !citaVerModal}
-        onClose={() => setPacienteModal(null)}
-        title={`📂 Expediente clínico · ${pacienteModal?.nombre || ""}`}
-        ac={BRAND.primary}
-      >
-        {pacienteModal && (
-          <ExpedientePaciente
-            telefono={pacienteModal.telefono}
-            nombre={pacienteModal.nombre}
-            onVerCita={(cita) => setCitaVerModal(cita)}
-          />
-        )}
-      </Modal>
-
-      <CitaFichaModal
-        cita={citaVerModal}
-        open={!!citaVerModal}
-        onClose={() => setCitaVerModal(null)}
-        prodList={[]}
-        procsList={[]}
-        onSaved={() => setCitaVerModal(null)}
-        readOnly={true}
-        closeLabel="← Volver a citas"
-      />
     </div>
   );
 }
