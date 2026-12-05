@@ -393,22 +393,8 @@ function ColumnaReceta({ ctx }) {
             {medicoSel && !String(medicoSel.cedula || "").trim() && (
               <div style={{ fontSize: 12, color: ROJO, fontWeight: 700, marginTop: 4 }}>Esta médica no tiene cédula. Captúrala en Consultorio → Médicos.</div>
             )}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "8px 0" }}>
-              {[
-                ["fisica", "Firma física en papel"],
-                ["digital", "Además firma digital (copia de expediente)"],
-              ].map(([v, lab]) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => setFirmaModo(v)}
-                  style={{ minHeight: 40, padding: "0 12px", borderRadius: 8, border: `1px solid ${firmaModo === v ? INK : C.border}`, background: firmaModo === v ? INK : "#fff", color: firmaModo === v ? "#fff" : C.textMid, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-                >
-                  {lab}
-                </button>
-              ))}
-            </div>
-            {firmaModo === "digital" && <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />}
+            <div style={{ fontSize: 12, color: C.textMid, margin: "8px 0 6px" }}>Firma digital (obligatoria)</div>
+            <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />
           </section>
         )}
       </div>
