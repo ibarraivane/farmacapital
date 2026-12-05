@@ -2475,7 +2475,7 @@ export default function FarmaCapitalAdmin(){
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
       case "consulta":
         return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
-      case "exp_dr":    return <ExpedientesDoctora onNavigate={setPageAndSave} />;
+      case "exp_dr":    return <ExpedientesDoctora usuario={usuario} onNavigate={setPageAndSave} />;
       case "rec_dr":
         if (!puedeVerModulo(usuario, "rec_dr")) {
           return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;

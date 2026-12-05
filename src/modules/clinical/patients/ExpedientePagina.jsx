@@ -33,6 +33,10 @@ import {
 import { GraficaPeso, GraficaTA } from "./ExpedienteGraficas";
 import ExpedienteDocumentos from "./ExpedienteDocumentos";
 import { CLAVE_REPETIR_RECETA } from "./expedienteNavegacion";
+import {
+  borrarPacienteConExpediente,
+  pedirConfirmacionBorradoExpediente,
+} from "../../../lib/borrarPacienteExpediente";
 
 
 const PANEL = "#f4f6f9";
@@ -482,7 +486,9 @@ export default function ExpedientePagina({ clienteId, usuario, onVolver, onNavig
   const [errorEdicion, setErrorEdicion] = useState("");
   const [medicos, setMedicos] = useState([]);
   const [aviso, setAviso] = useState("");
+  const [borrando, setBorrando] = useState(false);
   const auditado = useRef(null);
+  const esAdmin = String(usuario?.rol || "").toLowerCase() === "admin";
 
   const token = () => sessionStorage.getItem("farmacapital_session_token") || localStorage.getItem("farmacapital_session_token") || "";
 
@@ -626,6 +632,29 @@ export default function ExpedientePagina({ clienteId, usuario, onVolver, onNavig
     if (!imprimirRecetaDirecto(html)) setAviso("No se pudo abrir la impresión.");
   };
 
+  const borrarPacienteAdmin = async () => {
+    const typed = pedirConfirmacionBorradoExpediente(paciente?.nombre);
+    if (typed == null) return;
+    setBorrando(true);
+    setAviso("");
+    try {
+      const resp = await borrarPacienteConExpediente({
+        sessionToken: token(),
+        clienteId,
+        confirmacion: typed,
+      });
+      if (!resp.success) {
+        setAviso(resp.error || "No se pudo borrar el paciente.");
+        return;
+      }
+      onVolver?.();
+    } catch (e) {
+      setAviso(e?.message || "No se pudo borrar el paciente.");
+    } finally {
+      setBorrando(false);
+    }
+  };
+
   const verReceta = (receta, cita) => {
     const html = buildRecetaHtml(
       recetaOptsDesdeFila(receta, { motivo: cita?.motivo || "", peso: chipsSignos(cita?.signos_vitales).find((c) => c.clave === "peso")?.valor?.replace(/\s*kg$/, "") })
@@ -740,6 +769,17 @@ export default function ExpedientePagina({ clienteId, usuario, onVolver, onNavig
           {pildora.texto}
         </span>
         <div style={{ flex: 1 }} />
+        {esAdmin && (
+          <button
+            type="button"
+            data-testid="borrar-paciente-expediente"
+            onClick={borrarPacienteAdmin}
+            disabled={borrando}
+            style={{ ...btnHeader, border: `1px solid ${ROJO}`, color: "#fecaca", opacity: borrando ? 0.7 : 1 }}
+          >
+            {borrando ? "Borrando…" : "Borrar paciente"}
+          </button>
+        )}
         <button type="button" onClick={imprimirResumen} style={btnHeader}>
           Imprimir resumen
         </button>

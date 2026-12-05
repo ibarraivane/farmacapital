@@ -3,12 +3,18 @@ import ExpedientePagina from "./ExpedientePagina";
 import { CLAVE_REPETIR_RECETA } from "./expedienteNavegacion";
 import { supabase } from "../../../supabase";
 import * as recetaPrint from "../../../utils/recetaPrint";
+import * as borrarLib from "../../../lib/borrarPacienteExpediente";
 
 jest.mock("../../../supabase", () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock("../../../utils/recetaPrint", () => ({
   ...jest.requireActual("../../../utils/recetaPrint"),
   openRecetaPrint: jest.fn(() => true),
   imprimirRecetaDirecto: jest.fn(() => true),
+}));
+jest.mock("../../../lib/borrarPacienteExpediente", () => ({
+  ...jest.requireActual("../../../lib/borrarPacienteExpediente"),
+  pedirConfirmacionBorradoExpediente: jest.fn(),
+  borrarPacienteConExpediente: jest.fn(),
 }));
 
 const hoyISO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(new Date());
@@ -181,6 +187,26 @@ test("paciente inexistente muestra el error y deja volver", async () => {
   montar({ existe: false });
   expect(await screen.findByText("No se encontró ese paciente.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /← Expedientes/ })).toBeInTheDocument();
+});
+
+test("admin ve «Borrar paciente» y al confirmar vuelve a la lista", async () => {
+  borrarLib.pedirConfirmacionBorradoExpediente.mockReturnValue("ELIMINAR EXPEDIENTE");
+  borrarLib.borrarPacienteConExpediente.mockResolvedValue({ success: true, mensaje: "ok" });
+  const { onVolver } = montar(expediente(), { usuario: { nombre: "Iván", rol: "admin" } });
+  await screen.findByRole("heading", { name: "Ana Pérez" });
+  fireEvent.click(screen.getByTestId("borrar-paciente-expediente"));
+  await waitFor(() =>
+    expect(borrarLib.borrarPacienteConExpediente).toHaveBeenCalledWith(
+      expect.objectContaining({ clienteId: 5, confirmacion: "ELIMINAR EXPEDIENTE" })
+    )
+  );
+  expect(onVolver).toHaveBeenCalled();
+});
+
+test("médico no ve el botón de borrar paciente", async () => {
+  montar(expediente(), { usuario: { nombre: "Dra. X", rol: "medico" } });
+  await screen.findByRole("heading", { name: "Ana Pérez" });
+  expect(screen.queryByTestId("borrar-paciente-expediente")).toBeNull();
 });
 
 test("sección Documentos muestra anexos y botón Anexar", async () => {
