@@ -182,3 +182,24 @@ test("paciente inexistente muestra el error y deja volver", async () => {
   expect(await screen.findByText("No se encontró ese paciente.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: /← Expedientes/ })).toBeInTheDocument();
 });
+
+test("sección Documentos muestra anexos y botón Anexar", async () => {
+  montar(
+    expediente({
+      documentos: [
+        {
+          id: 1,
+          titulo: "Química sanguínea",
+          tipo: "analisis",
+          mime: "application/pdf",
+          url_publica: "https://example.com/a.pdf",
+          bytes: 12000,
+          created_at: "2026-12-05T12:00:00Z",
+        },
+      ],
+    })
+  );
+  const sec = await screen.findByTestId("expediente-documentos");
+  expect(within(sec).getByText("Química sanguínea")).toBeInTheDocument();
+  expect(within(sec).getByRole("button", { name: "Anexar" })).toBeInTheDocument();
+});
