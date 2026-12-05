@@ -2,7 +2,7 @@
 
 ## Pegar ahora
 
-1. Raw: https://raw.githubusercontent.com/ibarraivane/farmacapital/main/sql/patch_recibir_tickets_0512_SOLO_pegar_esto.sql
+1. Raw (rama del PR; tras merge usa `main`): https://raw.githubusercontent.com/ibarraivane/farmacapital/cursor/tickets-recibir-0512-1131/sql/patch_recibir_tickets_0512_SOLO_pegar_esto.sql
 2. Selecciona TODO → copiar → Supabase SQL Editor → **Run**
 3. VERIFICACION (5 filas en `borrador`):
 
