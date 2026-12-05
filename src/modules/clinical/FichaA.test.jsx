@@ -124,8 +124,9 @@ describe("Ficha A en pantalla", () => {
     expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Recetar de todos modos"));
     expect(ctx.setMedRow).toHaveBeenCalledWith(ctx.medsRows[0]._uid, { alergia_confirmada: true });
-    fireEvent.click(screen.getByText("Imprimir receta"));
+    fireEvent.click(screen.getByText("Imprimir"));
     expect(ctx.imprimirReceta).toHaveBeenCalled();
+    expect(screen.queryByText("Enviar a mostrador")).toBeNull();
     fireEvent.click(screen.getByText("Terminar consulta"));
     expect(ctx.terminarConsulta).toHaveBeenCalled();
     fireEvent.click(screen.getByText("← Agenda"));
