@@ -43,7 +43,8 @@
     "test:cotizaciones": "node --test src/lib/cotizaciones.node.test.js && node scripts/check-cotizaciones.js",
     "test:metodos-pago": "node --test src/utils/pedidosTiendaWeb.node.test.js src/config/metodosPago.node.test.js src/lib/precioCatalogoOnline.node.test.js",
     "test:catalog-enrich": "node --test api/_lib/catalog/enrichJob.test.js",
-    "test:promos-pos": "node --test src/lib/promoPaquetePos.node.test.js"
+    "test:promos-pos": "node --test src/lib/promoPaquetePos.node.test.js",
+    "test:sugerir": "CI=true react-scripts test --watchAll=false --testPathPattern='sugerir.test|nombreMostrador.test'"
   },
   "devDependencies": {
     "@playwright/test": "^1.51.0",
