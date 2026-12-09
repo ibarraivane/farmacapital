@@ -3854,8 +3854,8 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     // Por comprar: ventas 90d desc, luego última venta desc.
     if (filtroAlerta === "agotados" && filtroAgotadoSub === "comprar") {
       list = [...list].sort((a, b) => {
-        const sa = senalesCompra?.[a.id] ?? senalesCompra?.[String(a.id)] || [false, 0, null];
-        const sb = senalesCompra?.[b.id] ?? senalesCompra?.[String(b.id)] || [false, 0, null];
+        const sa = (senalesCompra?.[a.id] ?? senalesCompra?.[String(a.id)]) || [false, 0, null];
+        const sb = (senalesCompra?.[b.id] ?? senalesCompra?.[String(b.id)]) || [false, 0, null];
         const va = Number(sa[1]) || 0;
         const vb = Number(sb[1]) || 0;
         if (vb !== va) return vb - va;
