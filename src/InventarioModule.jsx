@@ -19,6 +19,7 @@ import ImageUploader from "./components/ImageUploader";
 import GaleriaProducto from "./components/GaleriaProducto";
 import PrecioOferta from "./components/PrecioOferta";
 import { useImagenesPrincipales, useProductoImagenes, productoTieneFotoInventario, fotoGuardadaMandaEnTienda, invalidarImagenesProducto } from "./hooks/useProductoImagenes";
+import { subirFotoProducto } from "./lib/subirFotoProducto";
 import { useCatalogoVivo } from "./hooks/useCatalogoVivo";
 import { avisarCatalogoCambio } from "./utils/catalogoVivo";
 import {
@@ -54,7 +55,15 @@ import {
   stockVisibleInventario,
 } from "./lib/inventarioHubData";
 import { DIAS_CADUCIDAD_ALERTA, DIAS_CADUCIDAD_CRITICO, esPorCaducar } from "./lib/caducidad";
-import { esCodigoRepetido, stockParaComprar, stockVisiblePorIdentidad } from "./lib/reporteReabasto";
+import {
+  coberturaAgotado,
+  esCodigoRepetido,
+  estadoAgotado,
+  indiceSustanciaConStock,
+  stockParaComprar,
+  stockVisiblePorIdentidad,
+} from "./lib/reporteReabasto";
+import { claveSustancia } from "./utils/equivalentesPos";
 import { fmtPrecioInventario, PASO_PRECIO_VENTA, snapPrecioVenta } from "./lib/denominacionPrecio";
 import { guardarMostrarVitrina, leerMostrarVitrina, pasaVistaInventario } from "./lib/inventarioVista";
 import { aplicarModoCatalogo } from "./lib/catalogoConsulta";
@@ -1021,7 +1030,9 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
   const [saving, setSaving] = useState(false);
   const [caducidadLote, setCaducidadLote] = useState(() => loteCadRef?.fecha_caducidad || "");
   const [cadSaving, setCadSaving] = useState(false);
+  const [subiendoFotoCam, setSubiendoFotoCam] = useState(false);
   const barcodeRef = useRef(null);
+  const fotoCamRef = useRef(null);
   useEffect(() => {
     setCaducidadLote(loteCadRef?.fecha_caducidad || "");
   }, [loteCadRef?.id, loteCadRef?.fecha_caducidad]);
@@ -1348,6 +1359,54 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
             filenamePrefix={(form.sku||form.nombre||"prod").toString()}
             size="medium"
           />
+          {!(form.imagen_url || form.imagen_mobile_url) && (
+            <div style={{marginTop:10}}>
+              <input
+                ref={fotoCamRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                style={{display:"none"}}
+                onChange={async (e)=>{
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  setSubiendoFotoCam(true);
+                  try {
+                    const t = sessionStorage.getItem("farmacapital_session_token") || "";
+                    const { publicUrl } = await subirFotoProducto({
+                      supabase,
+                      sessionToken: t,
+                      productoId: form.id || null,
+                      file,
+                      sku: form.sku || form.nombre || "prod",
+                    });
+                    setForm((f)=>({...f, imagen_url: publicUrl, imagen_mobile_url: publicUrl}));
+                    if (form.id) invalidarImagenesProducto(form.id);
+                    showToast("✅ Foto guardada", "success");
+                  } catch (err) {
+                    showToast(err?.message || "No se pudo subir la foto", "error");
+                  } finally {
+                    setSubiendoFotoCam(false);
+                    if (fotoCamRef.current) fotoCamRef.current.value = "";
+                  }
+                }}
+              />
+              <button
+                type="button"
+                disabled={subiendoFotoCam}
+                onClick={()=>fotoCamRef.current?.click()}
+                style={{
+                  ...btnSecondary,
+                  padding:"8px 12px",
+                  fontSize:12,
+                  fontWeight:700,
+                  cursor: subiendoFotoCam ? "wait" : "pointer",
+                }}
+              >
+                {subiendoFotoCam ? "Subiendo…" : "📷 Tomar foto"}
+              </button>
+            </div>
+          )}
           <div style={{fontSize:11,color:C.textDim,marginTop:8,lineHeight:1.4}}>
             💡 También puedes pegar URL abajo si prefieres. Bucket <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>productos</code> · <code style={{background:C.card,padding:"1px 4px",borderRadius:4}}>sql/storage_buckets.sql</code>
           </div>
@@ -2538,6 +2597,11 @@ function renderInventarioColumnCell(colId, ctx) {
     proxCad,
     dias,
     nearCad,
+    estadoAgot,
+    coberturaInfo,
+    onAbrirProductoId,
+    onMarcarResurtir,
+    modoConsulta: modoConsultaCtx,
   } = ctx;
 
   const sticky = (extra = {}) => inventarioStickyStyleFor(colId, { header: false, bg: stickyRowBg, ...extra });
@@ -2721,7 +2785,11 @@ function renderInventarioColumnCell(colId, ctx) {
           readOnly={false}
         />
       );
-    case "nombre":
+    case "nombre": {
+      const sustLine = (coberturaInfo?.sustitutos || []).filter((s) => s.relacion !== "ninguna");
+      const topSust = sustLine.slice(0, 2);
+      const extraSust = Math.max(0, sustLine.length - 2);
+      const sinSustancia = !claveSustancia(p);
       return (
         <InventarioEditableCell
           key={colId}
@@ -2742,11 +2810,79 @@ function renderInventarioColumnCell(colId, ctx) {
                   {detalleNombre}
                 </span>
               ) : null}
+              {sinSustancia && estadoAgot ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); if (!modoConsultaCtx) abrirEdicionProducto(p); }}
+                  style={{
+                    marginTop: 4, padding: "2px 8px", borderRadius: 6, border: "none", cursor: modoConsultaCtx ? "default" : "pointer",
+                    background: "#e2e8f0", color: "#475569", fontSize: 10, fontWeight: 700,
+                  }}
+                  title={modoConsultaCtx ? "Sin principio activo" : "Editar ficha para cargar sustancia"}
+                >
+                  sin sustancia
+                </button>
+              ) : null}
+              {topSust.length > 0 && (estadoAgot === "cubierto" || coberturaInfo?.nivel === "otra_dosis") ? (
+                <div style={{ marginTop: 4, fontSize: 10, color: C.textMid, lineHeight: 1.35 }}>
+                  🔁 Hay:{" "}
+                  {topSust.map((s, i) => (
+                    <span key={s.id}>
+                      {i > 0 ? " · " : null}
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); onAbrirProductoId?.(s.id); }}
+                        style={{ background: "none", border: "none", padding: 0, color: C.blue, fontWeight: 700, cursor: "pointer", fontSize: 10 }}
+                      >
+                        {s.nombre} ({s.piezas})
+                      </button>
+                    </span>
+                  ))}
+                  {extraSust > 0 ? ` y ${extraSust} más` : ""}
+                </div>
+              ) : null}
+              {!modoConsultaCtx && estadoAgot === "comprar" ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMarcarResurtir?.(p, { no_resurtir: true, siempre_tener: null }); }}
+                  style={{ marginTop: 4, padding: "2px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.textMid, fontSize: 10, fontWeight: 700, cursor: "pointer" }}
+                >
+                  No resurtir
+                </button>
+              ) : null}
+              {!modoConsultaCtx && estadoAgot === "no_resurtir" ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMarcarResurtir?.(p, { no_resurtir: false, siempre_tener: null }); }}
+                  style={{ marginTop: 4, padding: "2px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.textMid, fontSize: 10, fontWeight: 700, cursor: "pointer" }}
+                >
+                  Volver a resurtir
+                </button>
+              ) : null}
+              {!modoConsultaCtx && estadoAgot === "cubierto" ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMarcarResurtir?.(p, { no_resurtir: null, siempre_tener: true }); }}
+                  style={{ marginTop: 4, padding: "2px 8px", borderRadius: 6, border: `1px solid ${C.amber}55`, background: C.amberDim, color: C.amber, fontSize: 10, fontWeight: 700, cursor: "pointer" }}
+                >
+                  Siempre tener
+                </button>
+              ) : null}
+              {!modoConsultaCtx && p.siempre_tener && estadoAgot === "comprar" ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onMarcarResurtir?.(p, { no_resurtir: null, siempre_tener: false }); }}
+                  style={{ marginTop: 4, marginLeft: 4, padding: "2px 8px", borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.textMid, fontSize: 10, fontWeight: 700, cursor: "pointer" }}
+                >
+                  Quitar siempre tener
+                </button>
+              ) : null}
             </span>
           }
           tdStyle={{ padding: "8px 12px", borderBottom: `1px solid ${C.border}`, verticalAlign: "middle", background: stickyRowBg, ...w("nombre"), ...sticky() }}
         />
       );
+    }
     case "marca":
       return (
         <InventarioEditableCell
@@ -3099,6 +3235,10 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
   ));
   const [filtroCategorias, setFiltroCategorias] = useState([]);
   const [filtroAlerta,    setFiltroAlerta]    = useState("todos");
+  /** Subfiltro de Agotados: comprar | cubierto | nunca_surtido | no_resurtir */
+  const [filtroAgotadoSub, setFiltroAgotadoSub] = useState("comprar");
+  const [senalesCompra, setSenalesCompra] = useState(null);
+  const senalesCompraRef = useRef(null);
   const [modal,           setModal]           = useState(null);
   const [modalRecibir,    setModalRecibir]    = useState(false);
   const [recibirPresetId, setRecibirPresetId] = useState(null);
@@ -3481,10 +3621,34 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
 
   const incluirVitrinaConsulta = mostrarVitrina || filtroAlerta === "bajo_pedido";
 
+  const fetchSenalesCompra = useCallback(async (tok) => {
+    if (!tok) {
+      senalesCompraRef.current = null;
+      setSenalesCompra(null);
+      return null;
+    }
+    try {
+      const { data, error } = await supabase.rpc("empleado_senales_compra", { p_session_token: tok });
+      if (error) throw error;
+      const map = data && typeof data === "object" ? data : {};
+      senalesCompraRef.current = map;
+      setSenalesCompra(map);
+      return map;
+    } catch (e) {
+      console.warn("[Inventario] empleado_senales_compra:", e?.message || e);
+      // Mejor mostrar de más que esconder un faltante.
+      senalesCompraRef.current = null;
+      setSenalesCompra(null);
+      return null;
+    }
+  }, []);
+
   const fetchProductos = useCallback(async (opts) => {
     const silencioso = !!(opts && typeof opts === "object" && opts.silencioso);
     if (!silencioso) setLoading(true);
     const tok = sessionStorage.getItem("farmacapital_session_token");
+    // Señales de compra van con el catálogo (no en cada render).
+    fetchSenalesCompra(tok);
     const stripCosto = (p) => {
       if (!p || typeof p !== "object") return p;
       const next = { ...p };
@@ -3597,7 +3761,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     setProductos(lista);
     if (!silencioso) setLoading(false);
     return lista;
-  }, [verInactivos, modoConsulta, incluirVitrinaConsulta]);
+  }, [verInactivos, modoConsulta, incluirVitrinaConsulta, fetchSenalesCompra]);
 
   const [aliasVer, setAliasVer] = useState(0);
   useEffect(() => {
@@ -3636,6 +3800,23 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
   });
 
   const stockPorIdentidad = useMemo(() => stockVisiblePorIdentidad(productos), [productos]);
+  const indiceSust = useMemo(
+    () => indiceSustanciaConStock(productos, stockPorIdentidad),
+    [productos, stockPorIdentidad],
+  );
+  const estadoAgotadoPorId = useMemo(() => {
+    const m = new Map();
+    for (const p of productos || []) {
+      const raw = senalesCompra
+        ? (senalesCompra[p.id] ?? senalesCompra[String(p.id)])
+        : null;
+      // Si el RPC falló / aún no llega: [true, 1] para no esconder faltantes.
+      const senal = raw || [true, 1];
+      const est = estadoAgotado(p, { stockPorIdentidad, indice: indiceSust, senal });
+      if (est) m.set(String(p.id), est);
+    }
+    return m;
+  }, [productos, stockPorIdentidad, indiceSust, senalesCompra]);
 
   const poolSinBusqueda = useMemo(() => productos.filter(p => {
     if (!pasaVistaInventario(p, { mostrarVitrina, filtroAlerta })) return false;
@@ -3643,10 +3824,11 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     const dias = diasParaCaducar(p.min_caducidad_lotes);
     const cubierto = esCodigoRepetido(p, stockPorIdentidad);
     const piezas = stockParaComprar(p, stockPorIdentidad);
+    const estAg = estadoAgotadoPorId.get(String(p.id));
     const alerta =
       filtroAlerta === "todos"            ? true :
-      filtroAlerta === "agotados"         ? (p.activo && !p.bajo_pedido && piezas === 0 && !cubierto) :
-      filtroAlerta === "bajo_stock"       ? (!p.bajo_pedido && !cubierto && piezas <= (p.stock_minimo??0)) :
+      filtroAlerta === "agotados"         ? (estAg === filtroAgotadoSub) :
+      filtroAlerta === "bajo_stock"       ? (!p.bajo_pedido && !p.no_resurtir && !cubierto && piezas > 0 && piezas <= (p.stock_minimo??0)) :
       filtroAlerta === "bajo_pedido"      ? (p.bajo_pedido === true) :
       filtroAlerta === "por_caducar"      ? esPorCaducar(dias) :
       filtroAlerta === "sin_codigo_barras" ? productoSinCodigoBarras(p) :
@@ -3655,20 +3837,37 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
       filtroAlerta === "margen_alto" ? esAlertaMargen(auditarMargenProducto(p)) :
       true;
     return cat && alerta;
-  }), [productos, filtroCategorias, filtroAlerta, stockPorIdentidad, mostrarVitrina]);
+  }), [productos, filtroCategorias, filtroAlerta, filtroAgotadoSub, stockPorIdentidad, mostrarVitrina, estadoAgotadoPorId]);
 
   const filtradosTodosInv = useMemo(() => {
     const q = busqueda.trim();
-    if (!q) return poolSinBusqueda;
-    if (q.length < 2) return poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
-    return buscarProductos(poolSinBusqueda, busqueda, {
-      modo: "inventario",
-      soloActivos: false,
-      desempateNombre: true,
-    });
+    let list;
+    if (!q) list = poolSinBusqueda;
+    else if (q.length < 2) list = poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
+    else {
+      list = buscarProductos(poolSinBusqueda, busqueda, {
+        modo: "inventario",
+        soloActivos: false,
+        desempateNombre: true,
+      });
+    }
+    // Por comprar: ventas 90d desc, luego última venta desc.
+    if (filtroAlerta === "agotados" && filtroAgotadoSub === "comprar") {
+      list = [...list].sort((a, b) => {
+        const sa = senalesCompra?.[a.id] ?? senalesCompra?.[String(a.id)] || [false, 0, null];
+        const sb = senalesCompra?.[b.id] ?? senalesCompra?.[String(b.id)] || [false, 0, null];
+        const va = Number(sa[1]) || 0;
+        const vb = Number(sb[1]) || 0;
+        if (vb !== va) return vb - va;
+        const da = sa[2] ? String(sa[2]) : "";
+        const db = sb[2] ? String(sb[2]) : "";
+        return db.localeCompare(da);
+      });
+    }
+    return list;
     // aliasVer: repite la búsqueda cuando llegan los sinónimos (se cargan aparte del catálogo)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poolSinBusqueda, busqueda, aliasVer]);
+  }, [poolSinBusqueda, busqueda, aliasVer, filtroAlerta, filtroAgotadoSub, senalesCompra]);
 
   const spellHintsInv = useMemo(
     () => (busqueda.trim().length >= 3 && filtradosTodosInv.length === 0
@@ -3713,9 +3912,16 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
   );
   const nVitrina = productos.filter((p) => esBajoPedido(p)).length;
   const activos    = catalogoConteo.filter(p => p.activo).length;
-  // Bajo pedido no cuenta como faltante de góndola.
-  const agotadosInv = productos.filter(p => !esServicio(p) && p.activo && !p.bajo_pedido && !esCodigoRepetido(p, stockPorIdentidad) && stockParaComprar(p, stockPorIdentidad) === 0).length;
-  const bajoStock  = productos.filter(p => !esServicio(p) && p.activo && !p.bajo_pedido && !esCodigoRepetido(p, stockPorIdentidad) && stockParaComprar(p, stockPorIdentidad) <= (p.stock_minimo??0)).length;
+  // Agotados = solo lo que hay que comprar (cubiertos / nunca surtidos / no resurtir van en pastillas).
+  const conteoAgotados = useMemo(() => {
+    const c = { comprar: 0, cubierto: 0, nunca_surtido: 0, no_resurtir: 0 };
+    for (const est of estadoAgotadoPorId.values()) {
+      if (c[est] != null) c[est] += 1;
+    }
+    return c;
+  }, [estadoAgotadoPorId]);
+  const agotadosInv = conteoAgotados.comprar;
+  const bajoStock  = productos.filter(p => !esServicio(p) && p.activo && !p.bajo_pedido && !p.no_resurtir && !esCodigoRepetido(p, stockPorIdentidad) && stockParaComprar(p, stockPorIdentidad) > 0 && stockParaComprar(p, stockPorIdentidad) <= (p.stock_minimo??0)).length;
   const nServiciosSalud = productos.filter((p) => esServicio(p)).length;
   const porCaducar = catalogoConteo.filter(p => esPorCaducar(diasParaCaducar(p.min_caducidad_lotes))).length;
   const sinCodigoBarras = catalogoConteo.filter(p => p.activo && productoSinCodigoBarras(p)).length;
@@ -3727,6 +3933,65 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
   const abrirEdicionProducto = useCallback((p, { focusBarcode = false } = {}) => {
     setModal({ ...p, _focusBarcode: focusBarcode });
   }, []);
+
+  const abrirProductoPorId = useCallback((id) => {
+    const p = productos.find((x) => String(x.id) === String(id));
+    if (p) abrirEdicionProducto(p);
+  }, [productos, abrirEdicionProducto]);
+
+  const marcarResurtir = useCallback(async (p, { no_resurtir, siempre_tener }) => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok || !p?.id) return;
+    const prev = { no_resurtir: !!p.no_resurtir, siempre_tener: !!p.siempre_tener };
+    const next = {
+      no_resurtir: no_resurtir == null ? prev.no_resurtir : !!no_resurtir,
+      siempre_tener: siempre_tener == null ? prev.siempre_tener : !!siempre_tener,
+    };
+    // Las dos marcas se excluyen entre sí (como en el RPC).
+    if (next.no_resurtir) next.siempre_tener = false;
+    if (next.siempre_tener) next.no_resurtir = false;
+    callarCatalogoLocal();
+    pintarProductoLocal(p.id, next);
+    const deshacer = () => {
+      callarCatalogoLocal();
+      pintarProductoLocal(p.id, prev);
+      showToast("Cambio deshecho", "info");
+    };
+    try {
+      const { data, error } = await supabase.rpc("admin_marcar_resurtir", {
+        p_session_token: tok,
+        p_producto_id: p.id,
+        p_no_resurtir: no_resurtir,
+        p_siempre_tener: siempre_tener,
+      });
+      if (error) throw error;
+      if (data && data.success === false) throw new Error(data.error || "No se pudo marcar");
+      const label = next.no_resurtir
+        ? "Marcado: no resurtir"
+        : next.siempre_tener
+          ? "Marcado: siempre tener"
+          : "Marca quitada";
+      showToast(
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>{label}</span>
+          <button
+            type="button"
+            onClick={deshacer}
+            style={{
+              border: "none", background: "transparent", color: "#1E3ABA",
+              fontWeight: 800, fontSize: 12, cursor: "pointer", textDecoration: "underline", padding: 0,
+            }}
+          >
+            Deshacer
+          </button>
+        </span>,
+        "success",
+      );
+    } catch (e) {
+      pintarProductoLocal(p.id, prev);
+      showToast(e?.message || "No se pudo marcar", "error");
+    }
+  }, [callarCatalogoLocal, pintarProductoLocal]);
 
   const abrirLotesDesdeEdicion = useCallback((p) => {
     if (!p?.id) return;
@@ -4495,7 +4760,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
       <div style={{display:"flex",gap:12,marginBottom:14,flexWrap:"wrap"}}>
         {[
           {label:"Activos",     val:activos,    col:C.blue,  click:()=>{ setFiltroAlerta("todos"); setFiltroCategorias([]); setBusqueda(""); setVerInactivos(false); setBuscarFocusNonce((n) => n + 1); }, on: filtroAlerta==="todos" && filtroCategorias.length===0 && !busqueda && !verInactivos},
-          {label:"Agotados",    val:agotadosInv, col:C.red, click:()=>setFiltroAlerta(filtroAlerta==="agotados"?"todos":"agotados"), on: filtroAlerta==="agotados"},
+          {label:"Agotados",    val:agotadosInv, col:C.red, click:()=>{ if (filtroAlerta==="agotados") setFiltroAlerta("todos"); else { setFiltroAlerta("agotados"); setFiltroAgotadoSub("comprar"); } }, on: filtroAlerta==="agotados"},
           {label:"Bajo stock",  val:bajoStock,  col:C.amber, click:()=>setFiltroAlerta(filtroAlerta==="bajo_stock"?"todos":"bajo_stock"), on: filtroAlerta==="bajo_stock"},
           {label:"Por caducar", val:porCaducar, col:C.red,   click:()=>setFiltroAlerta(filtroAlerta==="por_caducar"?"todos":"por_caducar"), on: filtroAlerta==="por_caducar"},
           {label:"Sin cód. barras", val:sinCodigoBarras, col:C.blue, click:()=>setFiltroAlerta(filtroAlerta==="sin_codigo_barras"?"todos":"sin_codigo_barras"), on: filtroAlerta==="sin_codigo_barras"},
@@ -4518,6 +4783,35 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
           </button>
         ))}
       </div>
+
+      {filtroAlerta === "agotados" && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+          {[
+            { id: "comprar", label: `🚨 Por comprar (${conteoAgotados.comprar})` },
+            { id: "cubierto", label: `🔁 Cubiertos por equivalente (${conteoAgotados.cubierto})` },
+            { id: "nunca_surtido", label: `💤 Nunca surtidos (${conteoAgotados.nunca_surtido})` },
+            { id: "no_resurtir", label: `⛔ No resurtir (${conteoAgotados.no_resurtir})` },
+          ].map((pill) => (
+            <button
+              key={pill.id}
+              type="button"
+              onClick={() => setFiltroAgotadoSub(pill.id)}
+              style={{
+                padding: "6px 12px",
+                borderRadius: 999,
+                border: `1.5px solid ${filtroAgotadoSub === pill.id ? C.red : C.border}`,
+                background: filtroAgotadoSub === pill.id ? C.redDim : C.card,
+                color: filtroAgotadoSub === pill.id ? C.red : C.textMid,
+                fontWeight: 700,
+                fontSize: 12,
+                cursor: "pointer",
+              }}
+            >
+              {pill.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div style={{
         display:"flex", flexWrap:"wrap", gap:10, marginBottom:12, fontSize:11, color:C.textMid,
@@ -4878,7 +5172,8 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
               )}
               {filtrados.map((p,_rowIdx)=>{
                 const cubierto = esCodigoRepetido(p, stockPorIdentidad);
-                const bajo    = p.activo && !cubierto && stockParaComprar(p, stockPorIdentidad) <= (p.stock_minimo??0);
+                const piezasRow = stockParaComprar(p, stockPorIdentidad);
+                const bajo    = p.activo && !p.no_resurtir && !cubierto && piezasRow > 0 && piezasRow <= (p.stock_minimo??0);
                 const inact   = !p.activo;
                 const proxCad = p.min_caducidad_lotes || resolverLoteCaducidadProducto(p)?.fecha_caducidad;
                 const dias    = diasParaCaducar(proxCad);
@@ -4905,6 +5200,10 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
                 const cbDisp = codigoBarrasLimpio(p.codigo_barras);
                 const sinCb = !cbDisp;
                 const stickyRowBg = bajo ? C.amberDim : nearCad ? C.redDim : C.bg;
+                const estadoAgot = filtroAlerta === "agotados" ? (estadoAgotadoPorId.get(String(p.id)) || null) : null;
+                const coberturaInfo = estadoAgot
+                  ? coberturaAgotado(p, indiceSust)
+                  : null;
                 const rowCtx = {
                   C,
                   BRAND,
@@ -4940,6 +5239,11 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
                   proxCad,
                   dias,
                   nearCad,
+                  estadoAgot,
+                  coberturaInfo,
+                  onAbrirProductoId: abrirProductoPorId,
+                  onMarcarResurtir: marcarResurtir,
+                  modoConsulta,
                 };
                 return (
                   <tr key={p.id} className="farmacapital-table-row" style={{opacity:inact?0.45:1,background:bajo?C.amberDim:nearCad?C.redDim:"transparent"}}>

@@ -35,13 +35,18 @@ import {
   eanPistolaListo,
   esSerialTerminalPoint,
 } from "./lib/recepcionScan";
+import { subirFotoProducto } from "./lib/subirFotoProducto";
 import { $ as fmt, getSessionToken, esErrorSesionEmpleado } from "./utils";
 import { notifySesionEmpleadoInvalida } from "./utils/sesionEmpleadoAuth";
 import { setBloqueaReloadApp } from "./utils/appUpdate";
 import { avisarCatalogoCambio } from "./utils/catalogoVivo";
 import { useCatalogoVivo } from "./hooks/useCatalogoVivo";
+import { productoTieneFotoInventario } from "./hooks/useProductoImagenes";
 import RecepcionHistorial from "./components/RecepcionHistorial";
 import { avisarRecibirActualizado } from "./lib/recibirBadge";
+
+const PRODUCTOS_SELECT_RECIBIR =
+  "id,nombre,sku,codigo_barras,descripcion,activo,costo,precio,tipo,imagen_url,imagen_mobile_url";
 
 function sessionTok() {
   const tok = getSessionToken();
@@ -251,9 +256,11 @@ export default function RecepcionModule({ ocultarMontos = false }) {
   const [errorLinea, setErrorLinea] = useState("");
   const [codigoCopiado, setCodigoCopiado] = useState("");
   const [subiendo, setSubiendo] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [pendientes, setPendientes] = useState([]);
   const [listaScan, setListaScan] = useState("");
   const listaScanRef = useRef(null);
+  const fotoCamRef = useRef(null);
   const scanIdleRef = useRef(null);
   /** Ticket que ya trajo renglones (PDF/CSV o pedido vivo): la pistola no inventa líneas. */
   const ticketListaRef = useRef(false);
@@ -308,7 +315,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     const [provRes, prodRes] = await Promise.all([
       supabase.rpc("empleado_listar_proveedores_catalogo", { p_session_token: tok }),
       fetchProductosPaginados({
-        select: "id,nombre,sku,codigo_barras,descripcion,activo,costo,precio,tipo",
+        select: PRODUCTOS_SELECT_RECIBIR,
         activosSolo: true,
         order: "nombre",
         incluirVitrina: true,
@@ -335,7 +342,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     const tok = sessionTok();
     if (!tok) return;
     const prodRes = await fetchProductosPaginados({
-      select: "id,nombre,sku,codigo_barras,descripcion,activo,costo,precio,tipo",
+      select: PRODUCTOS_SELECT_RECIBIR,
       activosSolo: true,
       order: "nombre",
       incluirVitrina: true,
@@ -548,6 +555,50 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     setTimeout(() => scanRef.current?.focus(), 30);
   };
 
+  const parchearFotoProductoLocal = (productoId, publicUrl) => {
+    const pid = productoId;
+    setProductos((prev) => prev.map((p) => (
+      p.id === pid ? { ...p, imagen_url: publicUrl, imagen_mobile_url: publicUrl } : p
+    )));
+    setPendiente((p) => {
+      if (!p?.producto || p.producto.id !== pid) return p;
+      return {
+        ...p,
+        producto: { ...p.producto, imagen_url: publicUrl, imagen_mobile_url: publicUrl },
+      };
+    });
+  };
+
+  const onTomarFotoProducto = async (file) => {
+    if (!file) return;
+    const prod = pendiente?.producto;
+    const productoId = prod?.id;
+    if (!productoId) {
+      showToast("Primero da de alta el producto para poder guardar la foto.", "warning");
+      return;
+    }
+    const tok = sessionTok();
+    if (!tok) return;
+    setSubiendoFoto(true);
+    try {
+      const { publicUrl } = await subirFotoProducto({
+        supabase,
+        sessionToken: tok,
+        productoId,
+        file,
+        sku: prod?.sku || pendiente?.codigo,
+      });
+      parchearFotoProductoLocal(productoId, publicUrl);
+      showToast("✅ Foto guardada", "success");
+      avisarCatalogoCambio({ origen: "recibir-foto" });
+    } catch (e) {
+      showToast(e?.message || "No se pudo subir la foto", "error");
+    } finally {
+      setSubiendoFoto(false);
+      if (fotoCamRef.current) fotoCamRef.current.value = "";
+    }
+  };
+
   const abrirPorCodigoLista = async (raw) => {
     const codigo = normalizeBarcodeRaw(raw) || String(raw || "").trim();
     setListaScan("");
@@ -639,6 +690,8 @@ export default function RecepcionModule({ ocultarMontos = false }) {
         costo: prodCat?.costo,
         precio: it.precio ?? prodCat?.precio,
         tipo: it.tipo || prodCat?.tipo,
+        imagen_url: prodCat?.imagen_url || "",
+        imagen_mobile_url: prodCat?.imagen_mobile_url || "",
       },
       pendienteAlta: it.pendiente_alta,
       itemId: it.id,
@@ -857,18 +910,22 @@ export default function RecepcionModule({ ocultarMontos = false }) {
       }
       const nuevo = Array.isArray(created) ? created[0] : created;
       if (nuevo?.producto_id) {
-        setProductos((prev) => [
-          ...prev,
-          {
-            id: nuevo.producto_id,
-            nombre: pdata.nombre,
-            sku: pdata.sku,
-            codigo_barras: pdata.codigo_barras,
-            activo: true,
-            costo: pdata.costo,
-            tipo: pdata.tipo,
-          },
-        ]);
+        const altaProd = {
+          id: nuevo.producto_id,
+          nombre: pdata.nombre,
+          sku: pdata.sku,
+          codigo_barras: pdata.codigo_barras,
+          activo: true,
+          costo: pdata.costo,
+          tipo: pdata.tipo,
+          imagen_url: "",
+          imagen_mobile_url: "",
+        };
+        setProductos((prev) => [...prev, altaProd]);
+        setPendiente((p) => (p ? {
+          ...p,
+          producto: { ...(p.producto || {}), ...altaProd },
+        } : p));
       }
     }
     let data;
@@ -1413,6 +1470,19 @@ export default function RecepcionModule({ ocultarMontos = false }) {
                       >
                         {codigoCopiado === pendiente.codigo ? "Copiado ✓" : "Copiar código"}
                       </button>
+                      {pendiente.producto?.id && !productoTieneFotoInventario(pendiente.producto) && (
+                        <button
+                          type="button"
+                          disabled={subiendoFoto}
+                          onClick={() => fotoCamRef.current?.click()}
+                          style={{
+                            padding: "7px 12px", borderRadius: 8, border: `1px solid ${C.border}`,
+                            background: C.card, color: C.text, fontWeight: 700, fontSize: 12, cursor: "pointer",
+                          }}
+                        >
+                          {subiendoFoto ? "Subiendo…" : "📷 Tomar foto"}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -1434,8 +1504,31 @@ export default function RecepcionModule({ ocultarMontos = false }) {
                         Venta {fmtPrecioVenta(pendiente.producto?.precio || precioSugeridoAltaRecepcion(costo, pendiente.producto?.tipo))} — corrobora. La caducidad sale de la caja.
                       </div>
                     ) : null}
+                    {pendiente.producto?.id && !productoTieneFotoInventario(pendiente.producto) && (
+                      <div style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          disabled={subiendoFoto}
+                          onClick={() => fotoCamRef.current?.click()}
+                          style={{
+                            padding: "7px 12px", borderRadius: 8, border: `1px solid ${C.border}`,
+                            background: C.card, color: C.text, fontWeight: 700, fontSize: 12, cursor: "pointer",
+                          }}
+                        >
+                          {subiendoFoto ? "Subiendo…" : "📷 Tomar foto"}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
+                <input
+                  ref={fotoCamRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style={{ display: "none" }}
+                  onChange={(e) => onTomarFotoProducto(e.target.files?.[0])}
+                />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(112px, 1fr))", gap: 10 }}>
                   <div>
                     <label style={labelS(C)} htmlFor="rc-qty">Cantidad</label>
@@ -1530,6 +1623,10 @@ export default function RecepcionModule({ ocultarMontos = false }) {
               const ok = it.confirmado && it.fecha_caducidad;
               const verdeMentira = recepcionItemVerdeSinStock(it);
               const activo = pendiente?.itemId === it.id;
+              const prodItem = it.producto_id
+                ? productos.find((p) => p.id === it.producto_id)
+                : findProductExactScan(productos, it.codigo_escaneado || it.sku || "");
+              const sinFoto = Boolean(prodItem) && !productoTieneFotoInventario(prodItem);
               const bg = it.pendiente_alta
                 ? C.amberDim
                 : verdeMentira
@@ -1572,7 +1669,18 @@ export default function RecepcionModule({ ocultarMontos = false }) {
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ color: C.text, fontWeight: 700, fontSize: 14, lineHeight: 1.3 }}>{it.nombre}</div>
+                    <div style={{ color: C.text, fontWeight: 700, fontSize: 14, lineHeight: 1.3, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <span>{it.nombre}</span>
+                      {sinFoto && (
+                        <span style={{
+                          fontSize: 10, fontWeight: 800, color: "#92400e",
+                          background: "#fef3c7", border: "1px solid #fcd34d",
+                          borderRadius: 999, padding: "2px 7px",
+                        }}>
+                          📷 sin foto
+                        </span>
+                      )}
+                    </div>
                     <div style={{ color: C.textMid, fontSize: 11, marginTop: 2 }}>
                       {it.pendiente_alta ? "Pendiente de alta" : (it.sku || "")}
                       {it.numero_lote ? ` · lote ${it.numero_lote}` : ""}

@@ -202,6 +202,32 @@ function filasDenoms(denoms) {
     .filter(Boolean);
 }
 
+/** Folios DEV del turno: desde resultado/detalle o snap.dev_turno / devoluciones_folios. */
+export function foliosDevolucionesDesdeSnap(src = {}) {
+  const detalle = src.detalle_metodos || src.detalle || {};
+  const candidates = [
+    src.devoluciones_folios,
+    src.dev_folios,
+    detalle.devoluciones_folios,
+    detalle.dev_folios,
+    src.dev_turno,
+    detalle.dev_turno,
+    src.devoluciones,
+    detalle.devoluciones,
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    if (Array.isArray(c)) {
+      const folios = c.map((x) => {
+        if (typeof x === "string" || typeof x === "number") return String(x);
+        return x?.folio || (x?.id != null ? `DEV-${x.id}` : null);
+      }).filter(Boolean);
+      if (folios.length) return folios;
+    }
+  }
+  return [];
+}
+
 export function snapshotFromCorte({ resultado, turno, zTransac, cajero, denominaciones }) {
   const sistema = parseFloat(resultado?.efectivo_sistema ?? 0);
   const fondo = parseFloat(resultado?.fondo_inicial ?? 0);
@@ -224,6 +250,12 @@ export function snapshotFromCorte({ resultado, turno, zTransac, cajero, denomina
     const k = t.metodo_pago || "—";
     porMetodo[k] = (porMetodo[k] || 0) + parseFloat(t.total || 0);
   });
+  const devoluciones_folios = foliosDevolucionesDesdeSnap({
+    ...resultado,
+    detalle_metodos: resultado?.detalle_metodos,
+    devoluciones_folios: resultado?.devoluciones_folios,
+    dev_turno: resultado?.dev_turno,
+  });
   return {
     corte_id: resultado?.corte_id ?? resultado?.id ?? null,
     turno: turno || resultado?.turno || "",
@@ -242,6 +274,7 @@ export function snapshotFromCorte({ resultado, turno, zTransac, cajero, denomina
     denominaciones: filasDenoms(denominaciones || resultado?.denominaciones),
     devoluciones_efectivo: parseFloat(resultado?.detalle_metodos?.efectivo_devoluciones ?? 0),
     credito_otorgado: parseFloat(resultado?.detalle_metodos?.credito_otorgado ?? 0),
+    devoluciones_folios,
     ventas,
     suma_tickets: sumZ,
     por_metodo: porMetodo,
@@ -348,6 +381,7 @@ export function corteTicketHtml(snap) {
       <div><span>Contado</span><span>${money(snap.declarado)}</span></div>
       <div class="dif"><span>Diferencia</span><span>${money(snap.diferencia)}</span></div>
       ${parseFloat(snap.devoluciones_efectivo || 0) > 0 ? `<div><span>Devoluciones en efectivo (ya restadas)</span><span>${money(snap.devoluciones_efectivo)}</span></div>` : ""}
+      ${(snap.devoluciones_folios || []).length ? `<div><span>Folios DEV</span><span>${esc((snap.devoluciones_folios || []).join(", "))}</span></div>` : ""}
       ${parseFloat(snap.credito_otorgado || 0) > 0 ? `<div><span>Crédito otorgado (no sale de caja)</span><span>${money(snap.credito_otorgado)}</span></div>` : ""}
     </div>
     <div class="box">
@@ -428,6 +462,7 @@ export function corteTicketTermicoInner(snap) {
     ${row80("Contado", money(snap.declarado))}
     ${row80("DIFERENCIA", money(snap.diferencia), true)}
     ${parseFloat(snap.devoluciones_efectivo || 0) > 0 ? row80("Dev. efectivo", money(snap.devoluciones_efectivo)) : ""}
+    ${(snap.devoluciones_folios || []).length ? `<div style="font-size:9px;margin:2px 0">DEV: ${esc((snap.devoluciones_folios || []).join(", "))}</div>` : ""}
     ${parseFloat(snap.credito_otorgado || 0) > 0 ? row80("Credito otorgado", money(snap.credito_otorgado)) : ""}
     <hr class="separator">
     ${row80("Tarjeta", money(snap.tarjeta))}
@@ -507,6 +542,11 @@ export function corteTicketPdfBlob(snap) {
   line("Diferencia", money(snap.diferencia), true);
   if (parseFloat(snap.devoluciones_efectivo || 0) > 0) {
     line("Devoluciones en efectivo (ya restadas)", money(snap.devoluciones_efectivo));
+  }
+  if ((snap.devoluciones_folios || []).length) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    wrap(`Folios DEV: ${(snap.devoluciones_folios || []).join(", ")}`, 8, M, W - 2 * M);
   }
   if (parseFloat(snap.credito_otorgado || 0) > 0) {
     line("Crédito otorgado (no sale de caja)", money(snap.credito_otorgado));

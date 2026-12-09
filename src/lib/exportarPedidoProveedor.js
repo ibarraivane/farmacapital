@@ -180,16 +180,20 @@ function descargarPedidosPorSurtidor(ordenes, levicSinCodigo) {
   return true;
 }
 
-export function descargarReporteReabasto(filas) {
-  const byName = buildReporteReabastoSheets(filas);
+export function descargarReporteReabasto(filas, cubiertos = []) {
+  const byName = buildReporteReabastoSheets(filas, cubiertos);
   const wb = XLSX.utils.book_new();
   const cols = [
     { wch: 12 }, { wch: 42 }, { wch: 14 }, { wch: 16 },
     { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 18 }, { wch: 12 }, { wch: 36 },
   ];
+  const colsCubiertos = [
+    { wch: 42 }, { wch: 14 }, { wch: 16 }, { wch: 48 },
+  ];
   for (const [name, aoa] of Object.entries(byName)) {
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    if (name !== "Resumen") ws["!cols"] = cols;
+    if (name === "Cubiertos por equivalente") ws["!cols"] = colsCubiertos;
+    else if (name !== "Resumen") ws["!cols"] = cols;
     XLSX.utils.book_append_sheet(wb, ws, name);
   }
   descargarLibro(wb, `Reporte_reabasto_${fechaArchivo()}.xlsx`);
