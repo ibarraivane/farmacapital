@@ -122,3 +122,71 @@ export function cartItemsConPromo(base, desgloseLinea) {
   if (d.resto > 0) out.push({ ...base, cantidad: d.resto });
   return out;
 }
+
+/** Piezas en caja de un producto en el carrito (sin pieza suelta, blister ni cargos). */
+export function piezasCajaEnCarrito(cart, productoId) {
+  const pid = String(productoId);
+  return (cart || []).reduce((a, c) => {
+    if (!lineaAdmitePromo(c)) return a;
+    return String(c.producto_id ?? c.id) === pid ? a + (parseInt(c.qty, 10) || 0) : a;
+  }, 0);
+}
+
+/**
+ * Lo que falta para completar el paquete de una línea (aviso "Lleva 1 más").
+ * null si la línea no tiene promo o ya la tiene aplicada.
+ */
+export function faltanteParaPromo(item, promosMap, desgloseLinea) {
+  if (!promosMap || !lineaAdmitePromo(item)) return null;
+  if (desgloseLinea && desgloseLinea.paquetes > 0) return null;
+  const promo = promosMap.get(String(item.producto_id ?? item.id));
+  if (!promo) return null;
+  const qty = parseInt(item.qty, 10) || 0;
+  if (qty <= 0 || qty >= promo.piezas) return null;
+  return {
+    faltan: promo.piezas - qty,
+    etiqueta: promo.etiqueta,
+    ahorro: centavos(promo.precioRegular - promo.precioPaquete),
+    promo,
+  };
+}
+
+/**
+ * Tarjetas de la franja "Promos de hoy".
+ * productos: catálogo del POS (para nombre y stock). stockDe(p) → cajas disponibles.
+ */
+export function promosParaFranja(promosMap, productos, cart, desglose, stockDe) {
+  if (!promosMap || promosMap.size === 0) return [];
+  const porId = new Map();
+  for (const p of productos || []) if (p?.id != null) porId.set(String(p.id), p);
+  const aplicadas = new Set();
+  for (const d of desglose ? desglose.values() : []) {
+    if (d?.paquetes > 0 && d.promo) aplicadas.add(d.promo.promoId);
+  }
+  const out = [];
+  for (const [pid, promo] of promosMap) {
+    const producto = porId.get(pid);
+    if (!producto) continue;
+    const enCarrito = piezasCajaEnCarrito(cart, pid);
+    const disponible = typeof stockDe === "function" ? Number(stockDe(producto)) || 0 : Infinity;
+    const aplicada = aplicadas.has(promo.promoId);
+    out.push({
+      productoId: pid,
+      producto,
+      promo,
+      enCarrito,
+      aplicada,
+      faltan: aplicada ? 0 : Math.max(1, promo.piezas - enCarrito),
+      sinStock: !aplicada && disponible < Math.max(1, promo.piezas - enCarrito),
+      ahorro: centavos(promo.precioRegular - promo.precioPaquete),
+    });
+  }
+  return out.sort((a, b) => (a.sinStock - b.sinStock) || String(a.producto.nombre).localeCompare(String(b.producto.nombre), "es"));
+}
+
+/** ¿Recordar las promos antes de cobrar? Solo si hay promos hoy, el ticket no lleva ninguna y trae productos. */
+export function debeRecordarPromos(promosMap, cart, ahorroPromos, yaOfrecida) {
+  if (yaOfrecida || !promosMap || promosMap.size === 0) return false;
+  if ((Number(ahorroPromos) || 0) > 0) return false;
+  return (cart || []).some((c) => lineaAdmitePromo(c));
+}

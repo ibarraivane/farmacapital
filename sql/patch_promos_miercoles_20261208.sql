@@ -592,7 +592,6 @@ revoke all on function public.fn_venta_pos_con_servicios(bigint, text, numeric, 
 create or replace function public.empleado_promos_pos_hoy(p_session_token uuid)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path to 'public', 'pg_temp'
 as $$
@@ -629,7 +628,6 @@ grant execute on function public.empleado_promos_pos_hoy(uuid) to anon, authenti
 create or replace function public.admin_listar_promos_pos(p_session_token uuid)
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path to 'public', 'pg_temp'
 as $$
