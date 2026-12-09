@@ -35,7 +35,8 @@ import { esServicio, lineaFaltaStock, serviciosAtencionActivos, STOCK_SERVICIO_P
 import PosAtencionRapida from "./PosAtencionRapida";
 import { IconoAnaquel, IconoBlister, IconoBolsa, IconoBuscar, IconoCaja, IconoChevron, IconoPieza, filaIconoBtn } from "../../../components/pos/PosIconos";
 import { cobroLinea, pesoPublico } from "../../../utils/pesoPublico";
-import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo } from "../../../lib/promoPaquetePos";
+import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, faltanteParaPromo, promosParaFranja, debeRecordarPromos } from "../../../lib/promoPaquetePos";
+import PosPromosHoy from "./PosPromosHoy";
 import PrecioOferta from "../../../components/PrecioOferta";
 import { precioLineaCajaPos, ordenarLotesFefo, resumenFefoMostrador } from "../../../lib/precioVentaExclusivo";
 import { fechaLocalMexico } from "../../../lib/pagoServicio";
@@ -1075,6 +1076,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const addRef = useRef(null);
   const [promoTicket,setPromoTicket] = useState(null);
   const [promosHoy, setPromosHoy] = useState(() => new Map());
+  const franjaPromosRef = useRef(null);
+  const promoOfrecidaRef = useRef(false); // recordatorio "¿ofreciste las promos?": una vez por ticket
+  const [recordatorioPromo, setRecordatorioPromo] = useState(null); // { modo } pendiente de cobrar
   const cargarPromosHoy = useCallback(async () => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
     if (!tok) return;
@@ -2390,6 +2394,34 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const importeLineaNormal = (c) =>
     modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, c.qty) : cobroLinea(c.precio, c.qty);
   const { total: sub, ahorro: ahorroPromos } = totalesConPromos(cart, desglosePromos, importeLineaNormal);
+  const franjaPromos = useMemo(
+    () => promosParaFranja(promosHoy, productos, cart, desglosePromos, (p) => getStockFifoDisponible(p)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [promosHoy, productos, cart, desglosePromos]
+  );
+  useEffect(() => {
+    if (!cart.length) promoOfrecidaRef.current = false;
+  }, [cart.length]);
+  const agregarPromoDesdeTarjeta = (p, promo) => {
+    const f = franjaPromos.find((x) => x.productoId === String(p?.id));
+    if (f?.aplicada) {
+      showToast(`La promo ${promo.etiqueta} ya está en el carrito (1 por ticket).`, "info");
+      return;
+    }
+    agregarPaquetePromo(p.id, f ? f.faltan : promo.piezas);
+  };
+  /** Completa el paquete de la promo: agrega las cajas que falten (1 por 1, con las mismas validaciones de siempre). */
+  const agregarPaquetePromo = (productoId, faltan) => {
+    const prod = (productos || []).find((x) => String(x.id) === String(productoId));
+    if (!prod) {
+      showToast("No encontré el producto en el catálogo. Recarga el POS.", "warning");
+      return;
+    }
+    const n = Math.max(1, parseInt(faltan, 10) || 1);
+    for (let i = 0; i < n; i++) {
+      if (add(prod, false) === false) break;
+    }
+  }
   const ptsG  = Math.floor(sub/10);
   const total = sub;
   const saldoCredito = parseFloat(cli?.saldo_credito || 0);
@@ -2436,6 +2468,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         return;
       }
       mixtoMontosRef.current = { efectivo: parts.efectivo, tarjeta: parts.tarjeta };
+    }
+    if (debeRecordarPromos(promosHoy, cart, ahorroPromos, promoOfrecidaRef.current)) {
+      setRecordatorioPromo({ modo });
+      return;
     }
     setRecetaOrigenSel("no_aplica");
     setModalRecetaModo(modo);
@@ -3143,12 +3179,21 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                       </div>
                     );
                   }
-                  const pidPromo = String(item.producto_id ?? item.id);
-                  const promoHint = !item.esUnidad && !item.esBlister && !item.esCargo && promosHoy.get(pidPromo);
-                  if (promoHint && (parseInt(item.qty, 10) || 0) < promoHint.piezas) {
+                  const falta = faltanteParaPromo(item, promosHoy, dPromo);
+                  if (falta) {
                     return (
-                      <div style={{color:C.textMid,fontSize:11,fontWeight:600,marginTop:2}}>
-                        Lleva {promoHint.piezas} y aplica {promoHint.etiqueta}
+                      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,marginTop:4,padding:"6px 8px",borderRadius:8,background:C.amberDim}}>
+                        <span style={{color:"#92400e",fontSize:12,fontWeight:700,lineHeight:1.25}}>
+                          Lleva {falta.faltan} más: {falta.etiqueta}, ahorra {$(falta.ahorro)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => agregarPaquetePromo(item.producto_id ?? item.id, falta.faltan)}
+                          aria-label={`Agregar ${falta.faltan} más para la promoción ${falta.etiqueta}`}
+                          style={{flexShrink:0,minHeight:32,padding:"0 12px",border:0,borderRadius:8,background:C.greenDark||C.green,color:"#fff",fontWeight:850,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}
+                        >
+                          +{falta.faltan}
+                        </button>
                       </div>
                     );
                   }
@@ -3783,6 +3828,41 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       </div>
 
       {/* Modal RX */}
+      {recordatorioPromo && (
+        <Modal open zIndex={1200} onClose={()=>setRecordatorioPromo(null)} title="🏷️ ¿Ya le ofreciste las promos de hoy?" ac={C.greenDark||C.green}>
+          <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            {franjaPromos.filter((it) => !it.sinStock).map((it) => (
+              <div key={it.productoId} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"8px 10px",border:`1px solid ${C.border}`,borderRadius:10}}>
+                <div style={{minWidth:0}}>
+                  <div style={{fontSize:14,fontWeight:800,color:C.text}}>{it.producto?.nombre}</div>
+                  <div style={{fontSize:12,color:C.textMid}}>
+                    <b style={{color:C.greenDark||C.green}}>{it.promo.etiqueta}</b> · {it.promo.piezas} por {$(it.promo.precioPaquete)} · ahorra {$(it.ahorro)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { agregarPaquetePromo(it.productoId, it.faltan); setRecordatorioPromo(null); }}
+                  style={{flexShrink:0,minHeight:36,padding:"0 12px",border:0,borderRadius:8,background:C.greenDark||C.green,color:"#fff",fontWeight:850,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}
+                >
+                  Agregar {it.faltan}
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                const modo = recordatorioPromo.modo;
+                promoOfrecidaRef.current = true;
+                setRecordatorioPromo(null);
+                abrirModalRecetaVenta(modo);
+              }}
+              style={{marginTop:4,minHeight:44,border:`1px solid ${C.border}`,borderRadius:10,background:C.card,color:C.text,fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}
+            >
+              Sí, ya le ofrecí · seguir cobrando
+            </button>
+          </div>
+        </Modal>
+      )}
       <Modal open={!!rxM} zIndex={1200} onClose={()=>setRxM(null)} title="⚕ Medicamento controlado — receta obligatoria" ac={C.red}>
         <div style={{color:C.textMid,fontSize:13,marginBottom:14}}><strong style={{color:C.text}}>{rxM?.nombre}</strong> — controlado: captura receta, médico, cédula y paciente para bitácora COFEPRIS/SICAD</div>
         {[["Número de receta","receta","RX-2024-XXX"],["Médico prescriptor","medico","Dr. Nombre Completo"],["Cédula profesional","cedula","Número cédula SEP"],["Nombre del paciente","paciente","Nombre completo"]].map(([l,k,ph])=>(
@@ -4281,6 +4361,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               onAdd={(p) => add(p, false)}
               C={C}
             />
+            <PosPromosHoy
+              items={franjaPromos}
+              onAgregar={(it) => agregarPaquetePromo(it.productoId, it.faltan)}
+              franjaRef={franjaPromosRef}
+              C={C}
+            />
             <div style={{display:"flex",gap:8,marginBottom:12,alignItems:"center",flexWrap: isNarrow ? "wrap" : "nowrap"}}>
               <form ref={srchWrapRef} onSubmit={(e)=>{ e.preventDefault(); e.stopPropagation(); }} style={{flex:1,minWidth:0,position:"relative"}}>
               <PosCampoBusqueda
@@ -4401,6 +4487,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                     grupo={grupoEquivalentes}
                     onSelect={setFichaProd}
                     onAdd={(it) => add(it, false)}
+                    promoDe={(p) => promosHoy.get(String(p?.id))}
+                    onAddPromo={agregarPromoDesdeTarjeta}
                     estadoStock={estadoStockPos}
                   />
                 ) : null}
@@ -4410,6 +4498,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                     titulo={grupoEquivalentes ? (filFueraDelGrupo.length === 1 ? "También coincide con tu búsqueda" : `También coinciden · ${filFueraDelGrupo.length}`) : tituloResultados}
                     onSelect={setFichaProd}
                     onAdd={(it) => add(it, false)}
+                    promoDe={(p) => promosHoy.get(String(p?.id))}
+                    onAddPromo={agregarPromoDesdeTarjeta}
                     estadoStock={estadoStockPos}
                   />
                 ) : null}

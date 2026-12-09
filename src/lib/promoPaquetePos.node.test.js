@@ -7,7 +7,7 @@ const { pathToFileURL } = require("url");
 
 describe("promoPaquetePos", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, lineaAdmitePromo } = mod;
+  const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, lineaAdmitePromo, faltanteParaPromo, promosParaFranja, debeRecordarPromos, piezasCajaEnCarrito } = mod;
 
   // Forma real de empleado_promos_pos_hoy (probada contra Supabase con rollback).
   const resp = {
@@ -83,4 +83,61 @@ describe("promoPaquetePos", async () => {
     const base = { producto_id: 131, cantidad: 2, precio_unitario: 35, modo_venta: "caja" };
     assert.deepEqual(cartItemsConPromo(base, d.get("a")), [base]);
   });
+  const catalogo = [
+    { id: 131, nombre: "Gelubrin", precio: 35, stock: 28 },
+    { id: 934, nombre: "Ketorolaco sublingual", precio: 18, stock: 24 },
+    { id: 500, nombre: "Tarmin 2 mg/12", precio: 20, stock: 1 },
+  ];
+  const stockDe = (p) => p.stock;
+
+  it("franja: muestra las 3, ordenadas, y marca sin stock", () => {
+    const f = promosParaFranja(promos, catalogo, [], new Map(), stockDe);
+    assert.equal(f.length, 3);
+    assert.deepEqual(f.map((x) => x.productoId), ["131", "934", "500"]); // Tarmin al final: 1 en stock, necesita 2
+    assert.equal(f[2].sinStock, true);
+    assert.equal(f[0].faltan, 2);
+    assert.equal(f[0].ahorro, 15);
+  });
+
+  it("franja: con 1 en el carrito falta 1; con el paquete armado queda aplicada", () => {
+    const cart1 = [{ id: 131, producto_id: 131, precio: 35, qty: 1 }];
+    const f1 = promosParaFranja(promos, catalogo, cart1, desglosarCarritoPromos(cart1, promos), stockDe);
+    assert.equal(f1.find((x) => x.productoId === "131").faltan, 1);
+    const cart2 = [{ id: 131, producto_id: 131, precio: 35, qty: 2 }];
+    const f2 = promosParaFranja(promos, catalogo, cart2, desglosarCarritoPromos(cart2, promos), stockDe);
+    assert.equal(f2.find((x) => x.productoId === "131").aplicada, true);
+  });
+
+  it("franja: no aparece si el producto no está en el catálogo cargado", () => {
+    const f = promosParaFranja(promos, catalogo.slice(0, 1), [], new Map(), stockDe);
+    assert.deepEqual(f.map((x) => x.productoId), ["131"]);
+  });
+
+  it("aviso del carrito: con 1 Gelubrin falta 1 y ahorra $15; con 2 ya no sale", () => {
+    const it1 = { id: 131, producto_id: 131, precio: 35, qty: 1 };
+    const a = faltanteParaPromo(it1, promos, desglosarCarritoPromos([it1], promos).get(131));
+    assert.equal(a.faltan, 1);
+    assert.equal(a.ahorro, 15);
+    const it2 = { ...it1, qty: 2 };
+    assert.equal(faltanteParaPromo(it2, promos, desglosarCarritoPromos([it2], promos).get(131)), null);
+    assert.equal(faltanteParaPromo({ ...it1, esUnidad: true }, promos, null), null);
+  });
+
+  it("piezas en caja: no cuenta pieza suelta ni blister", () => {
+    const cart = [
+      { id: 131, producto_id: 131, qty: 1 },
+      { id: "131_unit", producto_id: 131, qty: 5, esUnidad: true },
+    ];
+    assert.equal(piezasCajaEnCarrito(cart, 131), 1);
+  });
+
+  it("recordatorio al cobrar: solo si hay promos, el ticket no lleva ninguna y trae productos", () => {
+    const cart = [{ id: 9, producto_id: 9, qty: 1 }];
+    assert.equal(debeRecordarPromos(promos, cart, 0, false), true);
+    assert.equal(debeRecordarPromos(promos, cart, 15, false), false); // ya lleva promo
+    assert.equal(debeRecordarPromos(promos, cart, 0, true), false); // ya se ofreció
+    assert.equal(debeRecordarPromos(new Map(), cart, 0, false), false); // hoy no hay promos
+    assert.equal(debeRecordarPromos(promos, [{ id: "c1", esCargo: true, qty: 1 }], 0, false), false); // solo consultorio
+  });
 });
+
