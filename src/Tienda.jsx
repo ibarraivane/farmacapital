@@ -12,7 +12,10 @@ import {
   consumePostLoginPage,
   navigateToCita,
 } from "./utils/clienteSession";
-import { tiendaProductMatchesBusqueda, spellSuggestFromProducts, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { tiendaProductMatchesBusqueda, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { buscarProductos } from "./lib/busqueda/buscar";
+import { sugerirCorrecciones } from "./lib/busqueda/sugerir";
+import SugerenciasBusqueda from "./components/busqueda/SugerenciasBusqueda";
 import { tituloPublicoProducto } from "./utils/posProductDisplay";
 import { CONSULTA_PRECIO_DEFAULT, citaPagoOk, labelEstadoPagoCita } from "./utils/consultaConstants";
 import { fetchPrecioConsultaConfig } from "./utils/consumiblesConsultorio";
@@ -3576,10 +3579,15 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     return poolCatalogoTienda(productos).some(p=>tiendaProductMatchesBusqueda(p,busq));
   },[productos,busq]);
   const filtrosLateralesActivos = cat!=="Todos"||tipo!=="todos";
-  const spellHints = useMemo(
-    ()=>(busq.trim().length>=3&&fil.length===0?spellSuggestFromProducts(poolCatalogo,busq):[]),
-    [poolCatalogo,busq,fil.length]
-  );
+  const spellHints = useMemo(() => {
+    const q = busq.trim();
+    if (q.length < 3) return [];
+    return sugerirCorrecciones(q, {
+      productos: poolCatalogo,
+      buscar: (consulta) =>
+        buscarProductos(poolCatalogo, consulta, { modo: "tienda", exacto: false }).length,
+    });
+  }, [poolCatalogo, busq]);
   const limpiarFiltrosLaterales = ()=>{
     setCat("Todos"); setTipo("todos");
   };
@@ -3759,17 +3767,18 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
             </button>
           </div>
         )}
-        {spellHints.length>0&&(
-          <div style={{marginBottom:14,padding:"10px 12px",borderRadius:10,background:BRAND.primary+"12",border:`1px solid ${BRAND.primary}35`,fontSize:13,color:C.dark,lineHeight:1.5}}>
-            <span style={{fontWeight:700,color:BRAND.primary}}>¿Quisiste decir? </span>
-            {spellHints.map((h,i)=>(
-              <span key={h.label}>
-                {i>0&&" · "}
-                <button type="button" onClick={()=>setBusq(h.label)} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit"}}>{h.label}</button>
-              </span>
-            ))}
-          </div>
-        )}
+        <SugerenciasBusqueda
+          sugerencias={spellHints}
+          consultaOriginal={busq}
+          onElegir={(consulta) => {
+            setBusq(consulta);
+            setBusqHero?.(consulta);
+            try {
+              if (consulta.trim()) sessionStorage.setItem("farmacapital_busq", consulta);
+            } catch (err) { /* ignore */ }
+          }}
+          variante="tienda"
+        />
         <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
           {[["todos","Todos"],["generico","Genérico"],["marca","Marca"]].map(([v,l])=>(
             <button key={v} onClick={()=>setTipo(v)} style={{padding:"5px 12px",borderRadius:20,border:`1px solid ${tipo===v?BRAND.primary:C.border}`,background:tipo===v?BRAND.primary+"18":"transparent",color:tipo===v?BRAND.primary:C.mid,fontSize:12,cursor:"pointer",fontWeight:600}}>{l}</button>
@@ -3825,6 +3834,21 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
             alignItems: "stretch",
           }}
         >
+          {busqActiva && spellHints.length > 0 ? (
+            <SugerenciasBusqueda
+              sugerencias={spellHints}
+              consultaOriginal={busq}
+              onElegir={(consulta) => {
+                setBusq(consulta);
+                setBusqHero?.(consulta);
+                try {
+                  if (consulta.trim()) sessionStorage.setItem("farmacapital_busq", consulta);
+                } catch (err) { /* ignore */ }
+              }}
+              variante="tienda"
+              style={vista === "bandas" ? undefined : { gridColumn: "1 / -1" }}
+            />
+          ) : null}
           {loadingProductos && productos.length===0
             ? (vista === "bandas"
                 ? (

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { sugerirCorrecciones } from "./lib/busqueda/sugerir";
+import SugerenciasBusqueda, { useVocabularioBusquedaRpc } from "./components/busqueda/SugerenciasBusqueda";
+import { nombreConMarca } from "./lib/nombreMostrador";
 import { Calculator, ClipboardList, MessageCircle, Plus, QrCode, RefreshCw, Search, X } from "lucide-react";
 import { C_LIGHT, BRAND } from "./constants";
 import { supabase } from "./supabase";
@@ -115,6 +118,13 @@ export default function PedidosMostradorModule({ usuario, onNavigate }) {
   const [actualizandoId, setActualizandoId] = useState(null);
   const [cotizPorSolicitud, setCotizPorSolicitud] = useState({});
   const [promoviendoId, setPromoviendoId] = useState(null);
+
+  const vocabBusq = useVocabularioBusquedaRpc(supabase);
+  const sugerenciasCatalogo = useMemo(() => {
+    const q = busq.trim();
+    if (q.length < 3 || !vocabBusq.listo || !vocabBusq.ref.current) return [];
+    return sugerirCorrecciones(q, { vocabulario: vocabBusq.ref.current });
+  }, [busq, vocabBusq.listo]);
 
   const cargar = useCallback(async () => {
     const tok = sessionTok();
@@ -459,6 +469,12 @@ export default function PedidosMostradorModule({ usuario, onNavigate }) {
                 </button>
               )}
             </div>
+            <SugerenciasBusqueda
+              sugerencias={sugerenciasCatalogo}
+              consultaOriginal={busq}
+              onElegir={(consulta) => setBusq(consulta)}
+              variante="inventario"
+            />
             {buscando && <div style={{ color: C.textDim, fontSize: 11, marginTop: 4 }}>Buscando…</div>}
             {hits.length > 0 && !producto && (
               <div
@@ -493,7 +509,7 @@ export default function PedidosMostradorModule({ usuario, onNavigate }) {
                       font: "inherit",
                     }}
                   >
-                    <div style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{h.nombre}</div>
+                    <div style={{ fontWeight: 700, fontSize: 13, color: C.text }}>{nombreConMarca(h)}</div>
                     <div style={{ fontSize: 11, color: C.textMid }}>
                       Stock: {h.stock ?? 0}
                       {Number(h.stock) <= 0 ? " · agotado" : ""}

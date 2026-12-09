@@ -10,6 +10,8 @@ import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
 import { cargarAliasBusqueda } from "../../../lib/busqueda/alias";
+import { sugerirCorrecciones } from "../../../lib/busqueda/sugerir";
+import SugerenciasBusqueda from "../../../components/busqueda/SugerenciasBusqueda";
 import { etiquetaIntencionMostrador } from "../../../utils/intencionMostrador";
 import { filasDeltaAnaquel, mergeCatalogoDelta } from "../../../lib/catalogoDeltaPos";
 import { aplicarModoCatalogo } from "../../../lib/catalogoConsulta";
@@ -958,6 +960,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   }, [cart.length]);
   const [srch,setSrch]       = useState("");
   const srchRef = useRef(null);
+  const primeraSugerenciaRef = useRef(null);
   const busquedaTimerRef = useRef(null);
   const forzarBusquedaN = useRef(0);
   const [forzarBusqueda, setForzarBusqueda] = useState({ n: 0, value: "" });
@@ -1541,6 +1544,26 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     [productos],
   );
 
+  const srchEsEscaneo = isAllDigitsInput(srch);
+
+  const sugerenciasPos = React.useMemo(() => {
+    const s = queryCatalogoDesdeInputPos(srch);
+    if (!s || s.length < 3 || srchEsEscaneo) return [];
+    if (isAllDigitsInput(srch) && !looksLikeCompleteScanInput(srch)) return [];
+    return sugerirCorrecciones(s, {
+      productos,
+      buscar: (consulta) =>
+        buscarProductos(productos, consulta, { modo: "tienda", exacto: false }).length,
+    });
+  }, [productos, srch, srchEsEscaneo]);
+
+  const aceptarPrimeraSugerenciaPos = useCallback(() => {
+    const primera = sugerenciasPos[0]?.consulta;
+    if (!primera) return;
+    fijarTextoBusqueda(primera);
+    setFichaProd(null);
+  }, [sugerenciasPos, fijarTextoBusqueda]);
+
   const fil = React.useMemo(() => {
     const s = queryCatalogoDesdeInputPos(srch);
     if (!s) return [];
@@ -1551,8 +1574,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     if (isAllDigitsInput(srch)) return [];
     return buscarProductos(productos, s, { modo: "tienda", exacto: false });
   }, [productos, srch]);
-
-  const srchEsEscaneo = isAllDigitsInput(srch);
 
   /**
    * Equivalentes por PA: enriquecen la búsqueda (Treda al buscar neomicina…).
@@ -3133,7 +3154,26 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           <div key={item.id} style={{marginBottom:12,paddingBottom:12,borderBottom:`1px solid ${C.border}`}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:6,marginBottom:8}}>
               <div style={{flex:1,lineHeight:1.3}}>
-                <div style={{color:C.text,fontSize:14,fontWeight:700}}>{item.nombre}</div>
+                {(() => {
+                  if (item.esCargo || esServicio(item)) {
+                    return <div style={{ color: C.text, fontSize: 14, fontWeight: 700 }}>{item.nombre}</div>;
+                  }
+                  const prod = productos.find((x) => String(x.id) === String(item.producto_id ?? item.id)) || item;
+                  const marca = String(prod.marca || item.marca || "").trim();
+                  const titulo = item.nombre;
+                  const muestraMarca =
+                    marca && !titulo.toLowerCase().includes(marca.toLowerCase());
+                  return (
+                    <>
+                      {muestraMarca ? (
+                        <div style={{ color: C.textMid, fontSize: 11, fontWeight: 600, lineHeight: 1.25 }}>
+                          {marca}
+                        </div>
+                      ) : null}
+                      <div style={{ color: C.text, fontSize: 14, fontWeight: 700 }}>{titulo}</div>
+                    </>
+                  );
+                })()}
                 {(() => {
                   const dPromo = desglosePromos.get(item.id);
                   if (dPromo?.paquetes > 0) {
@@ -4300,6 +4340,11 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                   lockInputAfterTouchKeyboard(e.currentTarget);
                 }}
                 onKeyDown={e=>{
+                  if (e.key === "Tab" && !e.shiftKey && sugerenciasPos.length > 0) {
+                    e.preventDefault();
+                    aceptarPrimeraSugerenciaPos();
+                    return;
+                  }
                   if (e.key.length === 1 && /\d/.test(e.key)) {
                     const now = Date.now();
                     const enCaja = e.currentTarget.value;
@@ -4349,6 +4394,16 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               </button>
               )}
             </div>
+            <SugerenciasBusqueda
+              sugerencias={sugerenciasPos}
+              consultaOriginal={srch}
+              onElegir={(consulta) => {
+                fijarTextoBusqueda(consulta);
+                setFichaProd(null);
+              }}
+              primeraRef={primeraSugerenciaRef}
+              variante="inventario"
+            />
             {fichaProd ? (
             <PosProductoFichaPanel
               item={fichaProd}

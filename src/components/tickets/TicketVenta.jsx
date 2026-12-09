@@ -4,6 +4,7 @@ import { BRAND_LOGO } from "../../brand";
 import { mergeFarmaciaConfig } from "../../constants/farmaciaFiscal";
 import { pesosDePuntos } from "../../utils/puntosCanje";
 import "../../styles/ticket.css";
+import { nombreConMarca } from "../../lib/nombreMostrador";
 
 /**
  * FARMACAPITAL — TicketVenta (Componente oficial)
@@ -86,7 +87,7 @@ const TicketVenta = forwardRef(({
 
       {/* ══ PRODUCTOS ══ */}
       {productos.map((p, i) => {
-        const nombre = (p.nombre||"Producto").slice(0,22);
+        const nombre = (nombreConMarca(p) || "Producto").slice(0, 22);
         const qty    = p.qty || p.cantidad || 1;
         const precio = parseFloat(p.precio || p.precio_unitario || 0);
         const ptotal = precio * qty;

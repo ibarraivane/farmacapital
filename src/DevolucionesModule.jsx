@@ -1,4 +1,7 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { sugerirCorrecciones } from "./lib/busqueda/sugerir";
+import SugerenciasBusqueda, { useVocabularioBusquedaRpc } from "./components/busqueda/SugerenciasBusqueda";
+import { nombreConMarca } from "./lib/nombreMostrador";
 import { Undo2 } from "lucide-react";
 import { C_LIGHT } from "./constants";
 import { PageHero } from "./components/AdminChrome";
@@ -62,6 +65,13 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
   const [notas,     setNotas]   = useState("");
   const [saving,    setSaving]  = useState(false);
   const [error,     setError]   = useState("");
+  const vocabBusq = useVocabularioBusquedaRpc(supabase);
+
+  const sugerenciasProd = useMemo(() => {
+    const q = String(busqProd || "").trim();
+    if (q.length < 3 || !vocabBusq.listo || !vocabBusq.ref.current) return [];
+    return sugerirCorrecciones(q, { vocabulario: vocabBusq.ref.current });
+  }, [busqProd, vocabBusq.listo]);
 
   const buscarPedido = async (qOverride) => {
     const q = String(qOverride ?? busqPed).trim();
@@ -428,7 +438,7 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
                     {(p.pedido_items||[]).length>0&&(
                       <div style={{color:C.text,fontSize:12,marginTop:8,lineHeight:1.4}}>
                         {(p.pedido_items||[]).slice(0,4).map((it)=>(
-                          <div key={it.id}>{it.productos?.nombre||"Producto"} ×{it.cantidad}</div>
+                          <div key={it.id}>{nombreConMarca(it.productos || { nombre: "Producto" })} ×{it.cantidad}</div>
                         ))}
                         {(p.pedido_items||[]).length>4 && (
                           <div style={{color:C.textMid,fontSize:11}}>+{(p.pedido_items||[]).length-4} más</div>
@@ -466,7 +476,7 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
                     onChange={()=>toggleItem(i.id,i.cantidad)}
                     style={{width:16,height:16,cursor:"pointer"}}/>
                   <div style={{flex:1}}>
-                    <div style={{color:C.text,fontWeight:600,fontSize:13}}>{i.productos?.nombre||"Producto"}</div>
+                    <div style={{color:C.text,fontWeight:600,fontSize:13}}>{nombreConMarca(i.productos || { nombre: "Producto" })}</div>
                     <div style={{color:C.textMid,fontSize:11}}>{fmt(i.precio_unitario)} c/u · Compró: {i.cantidad}</div>
                   </div>
                   {(selItems[i.id]||0)>0&&(
@@ -518,6 +528,12 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
                     }
                   }}
                   placeholder="Pistola, nombre, SKU o EAN…"/>
+                <SugerenciasBusqueda
+                  sugerencias={sugerenciasProd}
+                  consultaOriginal={busqProd}
+                  onElegir={(consulta) => setBusqProd(consulta)}
+                  variante="inventario"
+                />
                 {hitsProd.length>0&&(
                   <div style={{marginTop:8,display:"flex",flexDirection:"column",gap:6,maxHeight:160,overflowY:"auto"}}>
                     {hitsProd.map(p=>(
@@ -531,7 +547,7 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
                           setBusqProd(""); setHitsProd([]);
                         }}
                         style={{textAlign:"left",padding:"8px 10px",borderRadius:8,border:`1px solid ${C.border}`,background:C.card,cursor:"pointer",font:"inherit"}}>
-                        <div style={{fontWeight:700,fontSize:12,color:C.text}}>{p.nombre}</div>
+                        <div style={{fontWeight:700,fontSize:12,color:C.text}}>{nombreConMarca(p)}</div>
                         <div style={{fontSize:11,color:C.textMid}}>{fmt(p.precio)} · stock {p.stock}</div>
                       </button>
                     ))}

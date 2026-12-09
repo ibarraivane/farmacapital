@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { sugerirCorrecciones } from "./lib/busqueda/sugerir";
+import SugerenciasBusqueda, { useVocabularioBusquedaRpc } from "./components/busqueda/SugerenciasBusqueda";
+import { nombreConMarca } from "./lib/nombreMostrador";
 import {
   ArrowLeft,
   Calculator,
@@ -220,6 +223,14 @@ function lineaAltaVacia() {
   return { texto: "", cantidad: 1, tipo_margen: "marca" };
 }
 
+function etiquetaProductoCotiz(item) {
+  if (!item) return "";
+  return nombreConMarca({
+    nombre: item.texto || item.producto_nombre || "",
+    marca: item.marca || "",
+  });
+}
+
 /**
  * Documento para el cliente: folio, items con precio de venta (nunca costo/margen),
  * vigencia y datos fiscales. Se abre en una pestaña aparte (igual que la receta médica
@@ -237,7 +248,7 @@ function imprimirDocumentoCotizacion(detalle, vigenciaTexto) {
       return `
       <tr>
         <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;">
-          ${esc(it.texto)}
+          ${esc(etiquetaProductoCotiz(it))}
           ${!confirmado ? '<div style="font-size:11px;color:#B45309;font-weight:700;margin-top:2px;">Por confirmar</div>' : ""}
         </td>
         <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:center;">${esc(it.cantidad || 1)}</td>
@@ -874,7 +885,7 @@ function PanelDocumentoCotizacion({ detalle, rpc }) {
               return (
                 <tr key={it.id}>
                   <td style={{ padding: "8px" }}>
-                    {it.texto}
+                    {etiquetaProductoCotiz(it)}
                     {!confirmado ? (
                       <div style={{ fontSize: 11, color: C.amber, fontWeight: 700 }}>Por confirmar</div>
                     ) : null}
@@ -1081,6 +1092,12 @@ function ItemCotizacion({ item, rpc }) {
   const [hits, setHits] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [abierto, setAbierto] = useState(false);
+  const vocabBusq = useVocabularioBusquedaRpc(supabase);
+  const sugerenciasCatalogo = useMemo(() => {
+    const q = busq.trim();
+    if (q.length < 3 || !vocabBusq.listo || !vocabBusq.ref.current) return [];
+    return sugerirCorrecciones(q, { vocabulario: vocabBusq.ref.current });
+  }, [busq, vocabBusq.listo]);
 
   useEffect(() => {
     setPrecioEdit(item.precio_venta != null ? String(item.precio_venta) : "");
@@ -1321,7 +1338,7 @@ function ItemCotizacion({ item, rpc }) {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 800, fontSize: 16, color: C.text }}>
-              {item.texto}
+              {etiquetaProductoCotiz(item)}
               {item.cantidad > 1 ? <span style={{ color: C.textMid }}> ×{item.cantidad}</span> : null}
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
@@ -1336,6 +1353,13 @@ function ItemCotizacion({ item, rpc }) {
                 onChange={(e) => setBusq(e.target.value)}
                 placeholder="Buscar en el catálogo para traer la foto"
                 style={{ paddingLeft: 30 }}
+              />
+              <SugerenciasBusqueda
+                sugerencias={sugerenciasCatalogo}
+                consultaOriginal={busq}
+                onElegir={(consulta) => setBusq(consulta)}
+                variante="inventario"
+                style={{ marginTop: 8 }}
               />
               {hits.length > 0 && (
                 <div
@@ -1390,7 +1414,7 @@ function ItemCotizacion({ item, rpc }) {
                           ) : null}
                         </span>
                         <span>
-                          <span style={{ display: "block", fontWeight: 700, fontSize: 13, color: C.text }}>{h.nombre}</span>
+                          <span style={{ display: "block", fontWeight: 700, fontSize: 13, color: C.text }}>{nombreConMarca(h)}</span>
                           <span style={{ display: "block", fontSize: 11, color: C.textMid }}>
                             {[h.marca, h.presentacion].filter(Boolean).join(" · ") || `Stock ${h.stock ?? 0}`}
                           </span>

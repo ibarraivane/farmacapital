@@ -3,10 +3,9 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { C_LIGHT } from "./constants";
 import { supabase } from "./supabase";
 import { logAudit, normalizeForSearch } from "./utils";
-import {
-  inventarioProductMatchesBusqueda,
-  spellSuggestFromProducts,
-} from "./utils/fuzzySearch";
+import { inventarioProductMatchesBusqueda } from "./utils/fuzzySearch";
+import { sugerirCorrecciones } from "./lib/busqueda/sugerir";
+import SugerenciasBusqueda from "./components/busqueda/SugerenciasBusqueda";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
 import { buscarProductos } from "./lib/busqueda/buscar";
 import { cargarAliasBusqueda } from "./lib/busqueda/alias";
@@ -3670,12 +3669,19 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolSinBusqueda, busqueda, aliasVer]);
 
-  const spellHintsInv = useMemo(
-    () => (busqueda.trim().length >= 3 && filtradosTodosInv.length === 0
-      ? spellSuggestFromProducts(poolSinBusqueda, busqueda)
-      : []),
-    [poolSinBusqueda, busqueda, filtradosTodosInv.length]
-  );
+  const spellHintsInv = useMemo(() => {
+    const q = busqueda.trim();
+    if (q.length < 3) return [];
+    return sugerirCorrecciones(q, {
+      productos: poolSinBusqueda,
+      buscar: (consulta) =>
+        buscarProductos(poolSinBusqueda, consulta, {
+          modo: "inventario",
+          soloActivos: false,
+          desempateNombre: true,
+        }).length,
+    });
+  }, [poolSinBusqueda, busqueda]);
   const filtrados = filtradosTodosInv.slice((paginaInv-1)*INV_POR_PAG, paginaInv*INV_POR_PAG);
 
   useEffect(() => {
@@ -4761,24 +4767,12 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
 
       </div>
 
-      {spellHintsInv.length > 0 && (
-        <div style={{
-          marginBottom:14,padding:"10px 12px",borderRadius:10,
-          background:"rgba(15,45,110,.08)",border:"1px solid rgba(15,45,110,.25)",
-          fontSize:12,color:C.text,lineHeight:1.5,
-        }}>
-          <span style={{fontWeight:800,color:BRAND.primary}}>¿Quisiste decir? </span>
-          {spellHintsInv.map((h, i) => (
-            <span key={h.label}>
-              {i > 0 && " · "}
-              <button type="button" onClick={() => setBusqueda(h.label)} style={{
-                background:"none",border:"none",padding:0,cursor:"pointer",
-                color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit",
-              }}>{h.label}</button>
-            </span>
-          ))}
-        </div>
-      )}
+      <SugerenciasBusqueda
+        sugerencias={spellHintsInv}
+        consultaOriginal={busqueda}
+        onElegir={(consulta) => setBusqueda(consulta)}
+        variante="inventario"
+      />
 
       {loading ? (
         <SkeletonTable rows={8} cols={12}/>
