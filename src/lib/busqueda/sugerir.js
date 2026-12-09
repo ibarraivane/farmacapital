@@ -440,15 +440,14 @@ export function sugerirCorrecciones(queryRaw, opts = {}) {
   const out = [];
   for (const consulta of consultas) {
     if (normalizarCampo(consulta) === normalizarCampo(q)) continue;
-    let conteo = 0;
+    let conteo = null;
     if (typeof buscar === "function") {
       const r = buscar(consulta);
       conteo = typeof r === "number" ? r : Array.isArray(r) ? r.length : 0;
-    } else {
-      conteo = 1; // sin contador (RPC screens pueden contar aparte)
+      if (conteo <= 0) continue;
     }
-    if (conteo <= 0) continue;
-    out.push({ consulta, conteo });
+    // Sin `buscar` (pantallas RPC): se muestra la corrección sin conteo.
+    out.push(conteo == null ? { consulta } : { consulta, conteo });
   }
   return out;
 }
