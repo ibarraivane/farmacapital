@@ -462,7 +462,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         medico_institucion: medicoSel?.institucion,
         paciente_edad: exp.edad,
         paciente_sexo: exp.sexo,
-        paciente_peso: pesoTexto,
+        paciente_peso: vit.peso || null,
         diagnostico: diagnostico.trim(),
         notas: notas.trim(),
         alergias_snapshot: exp.alergias,

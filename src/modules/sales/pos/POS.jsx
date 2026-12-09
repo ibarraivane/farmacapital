@@ -35,6 +35,7 @@ import { esServicio, lineaFaltaStock, serviciosAtencionActivos, STOCK_SERVICIO_P
 import PosAtencionRapida from "./PosAtencionRapida";
 import { IconoAnaquel, IconoBlister, IconoBolsa, IconoBuscar, IconoCaja, IconoChevron, IconoPieza, filaIconoBtn } from "../../../components/pos/PosIconos";
 import { cobroLinea, pesoPublico } from "../../../utils/pesoPublico";
+import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo } from "../../../lib/promoPaquetePos";
 import PrecioOferta from "../../../components/PrecioOferta";
 import { precioLineaCajaPos, ordenarLotesFefo, resumenFefoMostrador } from "../../../lib/precioVentaExclusivo";
 import { fechaLocalMexico } from "../../../lib/pagoServicio";
@@ -1073,6 +1074,19 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const escaneoOkRef = useRef(false);
   const addRef = useRef(null);
   const [promoTicket,setPromoTicket] = useState(null);
+  const [promosHoy, setPromosHoy] = useState(() => new Map());
+  const cargarPromosHoy = useCallback(async () => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return;
+    const { data, error } = await supabase.rpc("empleado_promos_pos_hoy", { p_session_token: tok });
+    if (error) { console.warn("promos POS:", error.message); return; }
+    setPromosHoy(indexarPromosPos(data));
+  }, []);
+  useEffect(() => {
+    cargarPromosHoy();
+    const t = setInterval(cargarPromosHoy, 10 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [cargarPromosHoy]);
   const [loadErr,setLoadErr] = useState("");
   const [config,setConfig]   = useState(mergeFarmaciaConfig({}, {
     precio_consulta: CONSULTA_PRECIO_DEFAULT,
@@ -2371,11 +2385,11 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     setRxM(null); setRx({receta:"",medico:"",cedula:"",paciente:"",indicaciones:""});
   };
 
-  // P2.2: Total a cobrar = precio de línea (FEFO). Sin descuento_pct (T1').
-  const calcularTotalConPromos = () => {
-    return cart.reduce((a, c) => a + (modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, c.qty) : cobroLinea(c.precio, c.qty)), 0);
-  };
-  const sub   = calcularTotalConPromos();
+  // P2.2: Total a cobrar = precio de línea (FEFO) + promos de paquete del día (miércoles).
+  const desglosePromos = useMemo(() => desglosarCarritoPromos(cart, promosHoy), [cart, promosHoy]);
+  const importeLineaNormal = (c) =>
+    modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, c.qty) : cobroLinea(c.precio, c.qty);
+  const { total: sub, ahorro: ahorroPromos } = totalesConPromos(cart, desglosePromos, importeLineaNormal);
   const ptsG  = Math.floor(sub/10);
   const total = sub;
   const saldoCredito = parseFloat(cli?.saldo_credito || 0);
@@ -2507,14 +2521,14 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         return;
       }
 
-      const cartItemsMapped = cart.map(c=> c.esCargo
-        ? { cargo_id: c.cargo_id, cantidad: 1, precio_unitario: Number(c.precio) || 0 }
-        : {
-        producto_id: c.producto_id ?? c.id,
-        cantidad: c.qty,
-        precio_unitario: modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, 1) : cobroLinea(c.precio, 1),
-        modo_venta: modoVentaDeLinea(c),
-      });
+      const cartItemsMapped = cart.flatMap((c) => c.esCargo
+        ? [{ cargo_id: c.cargo_id, cantidad: 1, precio_unitario: Number(c.precio) || 0 }]
+        : cartItemsConPromo({
+            producto_id: c.producto_id ?? c.id,
+            cantidad: c.qty,
+            precio_unitario: modoVentaDeLinea(c) === "unidad" ? cobroUnidad(c.precio, 1) : cobroLinea(c.precio, 1),
+            modo_venta: modoVentaDeLinea(c),
+          }, desglosePromos.get(c.id)));
 
       const usaMixtoOCredito = creditoNum > 0 || metodoPagoFinal === "mixto";
       const rpcName = usaMixtoOCredito ? "empleado_cobrar_venta_pos" : "create_sale_transaction_secure";
@@ -2678,6 +2692,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         cli,
         ptsG,
         origen: "tienda",
+        ahorroPromo: ahorroPromos,
         ...(metodoPagoFinal === "mixto" ? { montoEfectivo: mixtoEf, montoTarjeta: mixtoTar } : {}),
         ...(esEfectivoTicket && Number.isFinite(recEf)
           ? { recibido: recEf, cambio: cambioEf, cambioDesglose: desgloseEf }
@@ -2703,7 +2718,13 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       console.error(e);
       const msg = e?.message || e?.details || String(e);
       const lower = msg.toLowerCase();
-      if (lower.includes("stock") || lower.includes("insuficiente")) {
+      if (
+        ahorroPromos > 0 &&
+        (msg.includes("por ticket") || /total mismatch/i.test(msg))
+      ) {
+        cargarPromosHoy();
+        showToast("La promoción cambió o ya no aplica. Revisa el total y vuelve a cobrar.", "warning");
+      } else if (lower.includes("stock") || lower.includes("insuficiente")) {
         showToast(`Stock insuficiente o no se pudo completar el descuento de inventario.\n${msg}`, "error");
         // Sincroniza existencias visibles con BD tras un rechazo por stock.
         try {
@@ -3114,6 +3135,23 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               <div style={{flex:1,lineHeight:1.3}}>
                 <div style={{color:C.text,fontSize:14,fontWeight:700}}>{item.nombre}</div>
                 {(() => {
+                  const dPromo = desglosePromos.get(item.id);
+                  if (dPromo?.paquetes > 0) {
+                    return (
+                      <div style={{color:C.green,fontSize:11,fontWeight:700,marginTop:2}}>
+                        {dPromo.etiqueta} · ahorras {$(dPromo.ahorro)}
+                      </div>
+                    );
+                  }
+                  const pidPromo = String(item.producto_id ?? item.id);
+                  const promoHint = !item.esUnidad && !item.esBlister && !item.esCargo && promosHoy.get(pidPromo);
+                  if (promoHint && (parseInt(item.qty, 10) || 0) < promoHint.piezas) {
+                    return (
+                      <div style={{color:C.textMid,fontSize:11,fontWeight:600,marginTop:2}}>
+                        Lleva {promoHint.piezas} y aplica {promoHint.etiqueta}
+                      </div>
+                    );
+                  }
                   if (item.esUnidad || item.esBlister) {
                     return item.fuentePrecio === "caducidad" ? (
                       <div style={{color:C.amber,fontSize:11,fontWeight:700,marginTop:2}}>Precio especial por caducar</div>
@@ -3173,7 +3211,22 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             }))} style={{width:28,height:28,borderRadius:6,border:`1px solid ${C.border}`,background:"none",color:C.text,cursor:"pointer",fontSize:16,fontWeight:700}}>+</button>
               </div>
               )}
-              <span style={{color:C.blue,fontWeight:800,fontSize:16}}>{$(modoVentaDeLinea(item) === "unidad" ? cobroUnidad(item.precio, item.qty) : cobroLinea(item.precio, item.qty))}</span>
+              {(() => {
+                const dPromo = desglosePromos.get(item.id);
+                if (dPromo?.paquetes > 0) {
+                  return (
+                    <span style={{textAlign:"right"}}>
+                      <span style={{color:C.blue,fontWeight:800,fontSize:16,display:"block"}}>{$(dPromo.importe)}</span>
+                      <span style={{color:C.textDim,fontSize:11,textDecoration:"line-through"}}>{$(dPromo.importeNormal)}</span>
+                    </span>
+                  );
+                }
+                return (
+                  <span style={{color:C.blue,fontWeight:800,fontSize:16}}>
+                    {$(modoVentaDeLinea(item) === "unidad" ? cobroUnidad(item.precio, item.qty) : cobroLinea(item.precio, item.qty))}
+                  </span>
+                );
+              })()}
             </div>
           </div>
         ))}
@@ -3328,6 +3381,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       {/* Total */}
       <div data-tour="pos-cobrar">
       <Box style={{padding:16}}>
+        {ahorroPromos > 0 && (
+          <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+            <span style={{color:C.green,fontSize:12,fontWeight:700}}>Ahorro miércoles</span>
+            <span style={{color:C.green,fontWeight:800,fontSize:13}}>−{$(ahorroPromos)}</span>
+          </div>
+        )}
         <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
           <span style={{color:C.textMid,fontSize:13}}>Total</span>
           <span style={{color:C.blue,fontWeight:900,fontSize:20}}>{$(total)}</span>
@@ -4052,7 +4111,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         cliente={ticket.cli}
         metodoPago={ticket.pay}
         config={config}
-        promoMsg={promoTicket}
+        promoMsg={ticket?.ahorroPromo > 0
+          ? `Ahorraste ${$(ticket.ahorroPromo)} con las promociones del miércoles${promoTicket ? ` · ${promoTicket}` : ""}`
+          : promoTicket}
         origen={ticket.origen || "tienda"}
         autoWhatsApp={ticket.autoWhatsApp === true}
         onClose={()=>setTicket(null)}
