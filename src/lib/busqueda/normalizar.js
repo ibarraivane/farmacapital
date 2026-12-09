@@ -111,6 +111,8 @@ let aliasReemplazos = new Map();
 let aliasSinonimos = new Map();
 let frasesReemplazo = new Map();
 let frasesSinonimo = new Map();
+/** Todas las palabras de alias (termino + apunta_a) para el vocabulario de sugerencias. */
+let aliasPalabrasVocab = [];
 const oyentesAlias = [];
 
 /** Frases agrupadas por su primera palabra, las más largas primero. */
@@ -157,11 +159,15 @@ export function setAliasBusqueda(filas) {
   const sinonimos = new Map();
   const reemplazoFrases = [];
   const sinonimoFrases = new Map();
+  const palabrasVocab = new Set();
   for (const f of Array.isArray(filas) ? filas : []) {
     if (!f || f.activo === false) continue;
     const termino = normalizarCampo(f.termino);
     const destino = normalizarCampo(f.apunta_a);
     if (!termino || !destino || termino === destino) continue;
+    for (const w of `${termino} ${destino}`.split(/\s+/)) {
+      if (w.length >= 4 && !/\d/.test(w)) palabrasVocab.add(w);
+    }
     const esFrase = /\s/.test(termino);
     if (f.tipo === "sinonimo") {
       const lista = sinonimos.get(termino) || [];
@@ -180,11 +186,27 @@ export function setAliasBusqueda(filas) {
   aliasSinonimos = sinonimos;
   frasesReemplazo = agruparFrases(reemplazoFrases);
   frasesSinonimo = agruparFrases([...sinonimoFrases.values()]);
+  aliasPalabrasVocab = [...palabrasVocab];
   for (const fn of oyentesAlias) fn();
 }
 
 export function sinonimosDeBusqueda(token) {
   return aliasSinonimos.get(token) || [];
+}
+
+/**
+ * Destino de errata/abreviatura (una palabra). Null si no hay.
+ * Sirve a «¿Quisiste decir?» cuando el token ya está en el vocabulario como alias.
+ */
+export function destinoAliasErrata(token) {
+  const t = String(token || "");
+  if (!t || !aliasReemplazos.has(t)) return null;
+  return aliasReemplazos.get(t);
+}
+
+/** Palabras (≥4 letras, sin dígitos) de termino y apunta_a cargados. */
+export function palabrasAliasParaVocabulario() {
+  return aliasPalabrasVocab;
 }
 
 /** Para cachés que dependen de los alias (se vacían al cargarlos o editarlos). */

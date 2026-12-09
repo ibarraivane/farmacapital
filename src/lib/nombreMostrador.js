@@ -167,9 +167,44 @@ function fichaTieneIdentidad(ficha) {
   return Boolean(textoOpcional(ficha.marca) || textoOpcional(ficha.principio_activo));
 }
 
+/** Minúsculas sin acentos, para comparar marca vs nombre como palabras. */
+function normalizarPalabraMarca(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ñ/g, "n")
+    .trim();
+}
+
+/**
+ * Nombre de ticket / carrito / cotización con marca cuando hace falta.
+ * Si marca está vacía, o su forma normalizada ya aparece como palabra en el
+ * nombre (Advil en «Advil ibuprofeno…»), se devuelve el nombre tal cual.
+ * Si no: «Jaloma · Acetona chico».
+ *
+ * @param {{ nombre?: string, marca?: string }|null|undefined} p
+ * @returns {string}
+ */
+function nombreConMarca(p) {
+  const nombre = String(p?.nombre ?? "").trim();
+  const marca = String(p?.marca ?? "").trim();
+  if (!marca) return nombre;
+  const marcaN = normalizarPalabraMarca(marca);
+  if (!marcaN) return nombre;
+  const nombreN = normalizarPalabraMarca(nombre);
+  if (!nombreN) return `${marca} · ${nombre}`.replace(/\s·\s*$/, "").trim() || marca;
+  const palabras = nombreN.split(/[^a-z0-9]+/).filter(Boolean);
+  if (palabras.includes(marcaN)) return nombre;
+  // Marca de varias palabras («la roche»): ya contenida como frase.
+  if (marcaN.includes(" ") && nombreN.includes(marcaN)) return nombre;
+  return `${marca} · ${nombre}`;
+}
+
 module.exports = {
   partirNombreMostrador,
   aplicarFichaMostrador,
   fichaTieneIdentidad,
   extraerConcentracion,
+  nombreConMarca,
 };

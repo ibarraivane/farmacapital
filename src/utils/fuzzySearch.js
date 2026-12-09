@@ -626,7 +626,7 @@ function palabrasFuzzy(textNorm) {
  * Máscara de caracteres distintos (hash a 31 bits). Cota inferior barata de la
  * distancia de edición: cada carácter de uno que el otro no tiene cuesta ≥ 1.
  */
-function maskLetras(w) {
+export function maskLetras(w) {
   let m = 0;
   for (let i = 0; i < w.length; i += 1) m |= 1 << (w.charCodeAt(i) % 31);
   return m;
@@ -644,14 +644,19 @@ function cotaMascaras(mq, mw) {
   return a > b ? a : b;
 }
 
-/** Levenshtein con tope: si la distancia supera `max` devuelve max + 1 sin terminar la tabla. */
-function levenshteinTope(a, b, max) {
+/**
+ * Damerau-Levenshtein con tope (incluye trasposición adyacente: «aspriina»).
+ * Si la distancia supera `max` devuelve max + 1 sin terminar la tabla.
+ */
+export function levenshteinTope(a, b, max) {
   const n = a.length;
   const m = b.length;
   if (Math.abs(n - m) > max) return max + 1;
   if (a === b) return 0;
   if (!n) return m;
   if (!m) return n;
+  // Tres filas: prevPrev (i-2), prev (i-1), cur (i) — trasposición lee i-2,j-2.
+  let prevPrev = new Array(m + 1).fill(0);
   let prev = new Array(m + 1);
   let cur = new Array(m + 1);
   for (let j = 0; j <= m; j += 1) prev[j] = j;
@@ -661,14 +666,23 @@ function levenshteinTope(a, b, max) {
     const ai = a.charCodeAt(i - 1);
     for (let j = 1; j <= m; j += 1) {
       const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
-      const v = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+      let v = Math.min(cur[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+      if (
+        i > 1 &&
+        j > 1 &&
+        ai === b.charCodeAt(j - 2) &&
+        a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
+      ) {
+        v = Math.min(v, prevPrev[j - 2] + 1);
+      }
       cur[j] = v;
       if (v < minFila) minFila = v;
     }
     if (minFila > max) return max + 1;
-    const t = prev;
+    const rot = prevPrev;
+    prevPrev = prev;
     prev = cur;
-    cur = t;
+    cur = rot;
   }
   return prev[m];
 }

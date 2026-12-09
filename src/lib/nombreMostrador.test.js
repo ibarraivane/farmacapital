@@ -1,4 +1,9 @@
-const { partirNombreMostrador, aplicarFichaMostrador, fichaTieneIdentidad } = require("./nombreMostrador");
+const {
+  partirNombreMostrador,
+  aplicarFichaMostrador,
+  fichaTieneIdentidad,
+  nombreConMarca,
+} = require("./nombreMostrador");
 
 describe("partirNombreMostrador", () => {
   test("la dosis se queda en el nombre: 400 mg y 600 mg no colapsan", () => {
@@ -78,5 +83,24 @@ describe("aplicarFichaMostrador", () => {
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg" })).toBe(false);
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg", marca: "Genérico" })).toBe(true);
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg", principio_activo: "Ibuprofeno" })).toBe(true);
+  });
+});
+
+describe("nombreConMarca", () => {
+  test("Acetona chico + Jaloma → Jaloma · Acetona chico", () => {
+    expect(nombreConMarca({ nombre: "Acetona chico", marca: "Jaloma" })).toBe(
+      "Jaloma · Acetona chico"
+    );
+  });
+
+  test("Advil ya en el nombre → sin cambio", () => {
+    expect(
+      nombreConMarca({ nombre: "Advil ibuprofeno 200 mg C/12", marca: "Advil" })
+    ).toBe("Advil ibuprofeno 200 mg C/12");
+  });
+
+  test("marca vacía → sin cambio", () => {
+    expect(nombreConMarca({ nombre: "Óxido de Zinc", marca: "" })).toBe("Óxido de Zinc");
+    expect(nombreConMarca({ nombre: "Óxido de Zinc" })).toBe("Óxido de Zinc");
   });
 });
