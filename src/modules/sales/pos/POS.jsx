@@ -15,6 +15,7 @@ import { filasDeltaAnaquel, mergeCatalogoDelta } from "../../../lib/catalogoDelt
 import { aplicarModoCatalogo } from "../../../lib/catalogoConsulta";
 import { findProductExactScan, looksLikeBarcodeInput, looksLikeInternalSku, looksLikeCompleteScanInput, isCompleteBarcodeLength, isAllDigitsInput, normalizeBarcodeRaw, queryCatalogoDesdeInputPos, shouldClearScanMiss, shouldReplaceScanInput, esperaBusquedaPos } from "../../../utils/barcodeProductLookup";
 import { posSubtituloProducto, posEtiquetaVariante, tituloPublicoProducto } from "../../../utils/posProductDisplay";
+import { nombreConMarca } from "../../../lib/nombreMostrador";
 import { grupoEquivalentesDeBusqueda, claveSustancia } from "../../../utils/equivalentesPos";
 import TableroEquivalentes, { TableroResultados } from "./TableroEquivalentes";
 import { cobroUnidad, modoVentaDeLinea, precioBlisterParaVenta, precioUnidadParaVenta, productoVendeBlister, unidadesAlAbrirCaja } from "../../../utils/precioUnidad";
@@ -1808,7 +1809,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           rxI: null,
           esUnidad: false,
           esBlister: false,
-          nombre: tituloPublicoProducto(item),
+          nombre: nombreConMarca(item),
           ...precioCajaDesdeProducto(item, 1, especialesRef.current),
         }];
       });
@@ -1861,7 +1862,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         }
         return ex
           ? p.map(c=>c.id===keyU?{...c,qty:c.qty+1}:c)
-          : [...p,{...item,id:keyU,producto_id:item.id,qty:1,rxI:null,esUnidad:true,esBlister:false,precio:precioUnidadParaVenta(item),nombre:`${tituloPublicoProducto(item)} (unidad)`}];
+          : [...p,{...item,id:keyU,producto_id:item.id,qty:1,rxI:null,esUnidad:true,esBlister:false,precio:precioUnidadParaVenta(item),nombre:`${nombreConMarca(item)} (unidad)`}];
       });
       return added;
     }
@@ -1882,7 +1883,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         }
         return ex
           ? p.map(c=>c.id===keyB?{...c,qty:c.qty+1}:c)
-          : [...p,{...item,id:keyB,producto_id:item.id,qty:1,rxI:null,esUnidad:false,esBlister:true,precio:precioB,nombre:`${tituloPublicoProducto(item)} (blister)`}];
+          : [...p,{...item,id:keyB,producto_id:item.id,qty:1,rxI:null,esUnidad:false,esBlister:true,precio:precioB,nombre:`${nombreConMarca(item)} (blister)`}];
       });
       return added;
     }
@@ -1912,7 +1913,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         qty:1,
         rxI:null,
         esUnidad:false,
-        nombre:tituloPublicoProducto(item),
+        nombre:nombreConMarca(item),
         ...precioCajaDesdeProducto(item, 1, especialesRef.current),
       }];
     });
@@ -1989,7 +1990,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                 qty,
                 rxI,
                 esUnidad: false,
-                nombre: tituloPublicoProducto(producto),
+                nombre: nombreConMarca(producto),
                 ...precioCajaDesdeProducto(producto, qty, especialesRef.current),
               },
             ];
@@ -2656,9 +2657,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       const ticketItems = (pedidoItems || []).map((it) => {
         const loteNumero = String(it.lotes?.numero_lote || "").trim();
         const lote = loteNumero && loteNumero !== "—" && loteNumero !== "-" ? loteNumero : null;
+        const prod = it.productos || {};
         return {
-          nombre: it.productos?.nombre || "Producto",
-          sku: it.productos?.sku || "",
+          nombre: nombreConMarca({ nombre: prod.nombre, marca: prod.marca }) || "Producto",
+          sku: prod.sku || "",
           qty: it.cantidad || 1,
           precio: it.precio_unitario || 0,
           lote,
@@ -3133,6 +3135,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           <div key={item.id} style={{marginBottom:12,paddingBottom:12,borderBottom:`1px solid ${C.border}`}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:6,marginBottom:8}}>
               <div style={{flex:1,lineHeight:1.3}}>
+                {item.marca && nombreConMarca(item) !== String(item.nombre || "").trim() && !String(item.nombre || "").includes(" · ") ? (
+                  <div style={{color:C.textMid,fontSize:11,fontWeight:700,marginBottom:2}}>{item.marca}</div>
+                ) : null}
                 <div style={{color:C.text,fontSize:14,fontWeight:700}}>{item.nombre}</div>
                 {(() => {
                   const dPromo = desglosePromos.get(item.id);

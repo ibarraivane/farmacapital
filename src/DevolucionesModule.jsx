@@ -16,6 +16,7 @@ import {
   normalizeBarcodeRaw,
   shouldReplaceScanInput,
 } from "./utils/barcodeProductLookup";
+import { nombreConMarca } from "./lib/nombreMostrador";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 const fmt = n => `$${parseFloat(n||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
@@ -526,12 +527,12 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
                           setNuevos((prev)=>{
                             const i = prev.findIndex(x=>x.id===p.id);
                             if (i>=0) return prev.map((x,idx)=>idx===i?{...x,qty:x.qty+1}:x);
-                            return [...prev,{id:p.id,nombre:p.nombre,precio:p.precio,qty:1}];
+                            return [...prev,{id:p.id,nombre:nombreConMarca(p),precio:p.precio,qty:1,marca:p.marca}];
                           });
                           setBusqProd(""); setHitsProd([]);
                         }}
                         style={{textAlign:"left",padding:"8px 10px",borderRadius:8,border:`1px solid ${C.border}`,background:C.card,cursor:"pointer",font:"inherit"}}>
-                        <div style={{fontWeight:700,fontSize:12,color:C.text}}>{p.nombre}</div>
+                        <div style={{fontWeight:700,fontSize:12,color:C.text}}>{nombreConMarca(p)}</div>
                         <div style={{fontSize:11,color:C.textMid}}>{fmt(p.precio)} · stock {p.stock}</div>
                       </button>
                     ))}

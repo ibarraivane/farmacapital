@@ -1,4 +1,10 @@
-const { partirNombreMostrador, aplicarFichaMostrador, fichaTieneIdentidad } = require("./nombreMostrador");
+const {
+  partirNombreMostrador,
+  aplicarFichaMostrador,
+  fichaTieneIdentidad,
+  nombreConMarca,
+  validarNombreAlta,
+} = require("./nombreMostrador");
 
 describe("partirNombreMostrador", () => {
   test("la dosis se queda en el nombre: 400 mg y 600 mg no colapsan", () => {
@@ -78,5 +84,58 @@ describe("aplicarFichaMostrador", () => {
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg" })).toBe(false);
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg", marca: "Genérico" })).toBe(true);
     expect(fichaTieneIdentidad({ nombre: "Ibuprofeno 400 mg", principio_activo: "Ibuprofeno" })).toBe(true);
+  });
+});
+
+describe("nombreConMarca", () => {
+  test("antepone marca si no está en el nombre", () => {
+    expect(nombreConMarca({ nombre: "Acetona chico", marca: "Jaloma" })).toBe("Jaloma · Acetona chico");
+  });
+
+  test("no duplica si la marca ya está en el nombre", () => {
+    expect(
+      nombreConMarca({ nombre: "Advil ibuprofeno 200 mg C/12", marca: "Advil" })
+    ).toBe("Advil ibuprofeno 200 mg C/12");
+  });
+
+  test("marca vacía deja el nombre", () => {
+    expect(nombreConMarca({ nombre: "Óxido de Zinc", marca: "" })).toBe("Óxido de Zinc");
+    expect(nombreConMarca({ nombre: "Óxido de Zinc", marca: null })).toBe("Óxido de Zinc");
+  });
+});
+
+describe("validarNombreAlta", () => {
+  test("exige marca o principio activo", () => {
+    const r = validarNombreAlta({ nombre: "Acetona mediano" });
+    expect(r.ok).toBe(false);
+    expect(r.errors.marca).toMatch(/marca|principio/i);
+  });
+
+  test("bloquea fabricante en el nombre", () => {
+    const r = validarNombreAlta({
+      nombre: "Acetona Jaloma mediano",
+      marca: "Jaloma",
+    });
+    expect(r.ok).toBe(false);
+    expect(r.errors.nombre).toMatch(/Jaloma|fabricante/i);
+  });
+
+  test("acepta estándar nombre + dosis + forma + C/N", () => {
+    const r = validarNombreAlta({
+      nombre: "Esomeprazol 40 mg tabletas C/14",
+      principio_activo: "Esomeprazol",
+    });
+    expect(r.ok).toBe(true);
+    expect(r.errors).toEqual({});
+  });
+
+  test("avisa MAYÚSCULAS y abreviaturas sin bloquear", () => {
+    const r = validarNombreAlta({
+      nombre: "DESOD AXE SPY 150 ML",
+      marca: "Axe",
+    });
+    expect(r.ok).toBe(true);
+    expect(r.warnings.some((w) => /MAYÚSCULAS/i.test(w))).toBe(true);
+    expect(r.warnings.some((w) => /DESOD|SPY|Abreviatura/i.test(w))).toBe(true);
   });
 });

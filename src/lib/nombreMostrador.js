@@ -167,9 +167,150 @@ function fichaTieneIdentidad(ficha) {
   return Boolean(textoOpcional(ficha.marca) || textoOpcional(ficha.principio_activo));
 }
 
+function normalizarPalabra(s) {
+  return String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Nombre para carrito, ticket y cotización cuando la marca ya no vive en `nombre`
+ * (p. ej. «Acetona chico» + Jaloma → «Jaloma · Acetona chico»).
+ * Si la marca está vacía o ya aparece como palabra en el nombre, se deja el nombre.
+ */
+function nombreConMarca(p) {
+  const nombre = textoOpcional(p && p.nombre) || "";
+  const marca = textoOpcional(p && p.marca) || "";
+  if (!nombre) return marca;
+  if (!marca) return nombre;
+  const n = ` ${normalizarPalabra(nombre)} `;
+  const m = normalizarPalabra(marca);
+  if (!m) return nombre;
+  if (n.includes(` ${m} `) || n.startsWith(`${m} `) || n.endsWith(` ${m} `) || n === ` ${m} `) {
+    return nombre;
+  }
+  // Marca multi-palabra: todas las palabras deben aparecer (La Roche-Posay).
+  const tokens = m.split(" ").filter((t) => t.length >= 2);
+  if (tokens.length > 1 && tokens.every((t) => n.includes(` ${t} `))) {
+    return nombre;
+  }
+  return `${marca} · ${nombre}`;
+}
+
+/** Fabricantes / labs quitados del nombre el 8 dic 2026; no deben volver a colarse al alta. */
+const FABRICANTES_FUERA_DEL_NOMBRE = [
+  "mercurio",
+  "jaloma",
+  "protec",
+  "quirmex",
+  "sensimedical",
+  "dibar",
+  "madrid",
+  "kohn",
+  "galia",
+  "naturex",
+  "miyako",
+  "sumitex",
+  "alfa medical",
+  "andromaco",
+  "degort's",
+  "degorts",
+  "amsa",
+  "maver",
+  "serral",
+  "liomont",
+  "loeffler",
+  "collins",
+  "jayor",
+  "degasa",
+];
+
+const ABREVS_PROVEEDOR = [
+  { re: /\bDESOD\b/i, hint: "DESOD → Desodorante" },
+  { re: /\bSH\b/i, hint: "SH → Shampoo" },
+  { re: /\bSPY\b/i, hint: "SPY → Spray" },
+  { re: /\bTab\.?\b/i, hint: "Tab → tabletas" },
+  { re: /\bJbe\.?\b/i, hint: "Jbe → jarabe" },
+  { re: /\bCaps?\.?\b/i, hint: "Cap → cápsulas" },
+  { re: /\bSusp\.?\b/i, hint: "Susp → suspensión" },
+  { re: /\bSol\.?\b/i, hint: "Sol → solución" },
+  { re: /\bComp\.?\b/i, hint: "Comp → comprobar si es compuesto o comprimidos" },
+];
+
+/**
+ * Validación al dar de alta / editar (punto 5 del diagnóstico de nombres).
+ * Errores bloquean el guardado; avisos se muestran pero permiten continuar.
+ *
+ * Estándar 4–8 dic 2026: nombre comercial o sustancia + dosis + forma + C/N.
+ * Laboratorio/fabricante fuera del nombre (campo laboratorio / marca).
+ */
+function validarNombreAlta(ficha) {
+  const errors = {};
+  const warnings = [];
+  const nombre = textoOpcional(ficha && ficha.nombre) || "";
+  const marca = textoOpcional(ficha && ficha.marca) || "";
+  const laboratorio = textoOpcional(ficha && ficha.laboratorio) || "";
+  const pa = textoOpcional(ficha && ficha.principio_activo) || "";
+
+  if (!nombre) {
+    errors.nombre = "Requerido";
+    return { ok: false, errors, warnings };
+  }
+
+  if (!fichaTieneIdentidad({ nombre, marca, principio_activo: pa })) {
+    errors.marca = "Indica marca comercial o principio activo";
+  }
+
+  const nombreNorm = normalizarPalabra(nombre);
+  const labNorm = normalizarPalabra(laboratorio);
+  for (const fab of FABRICANTES_FUERA_DEL_NOMBRE) {
+    const fabNorm = normalizarPalabra(fab);
+    if (!fabNorm) continue;
+    const enNombre =
+      nombreNorm === fabNorm ||
+      nombreNorm.startsWith(`${fabNorm} `) ||
+      nombreNorm.endsWith(` ${fabNorm}`) ||
+      nombreNorm.includes(` ${fabNorm} `);
+    if (!enNombre) continue;
+    // Marcas comerciales (Advil, Clamoxin) no están en esta lista.
+    // Jaloma/Mercurio/AMSA… van en marca o laboratorio, no en el nombre.
+    if (labNorm && labNorm.includes(fabNorm)) {
+      errors.nombre = `Quita «${fab}» del nombre; ya está en laboratorio`;
+    } else {
+      errors.nombre = `Quita el fabricante «${fab}» del nombre; va en laboratorio o marca`;
+    }
+    break;
+  }
+
+  const letters = nombre.replace(/[^A-Za-zÁÉÍÓÚáéíóúÑñÜü]/g, "");
+  if (letters.length >= 8) {
+    const upper = letters.replace(/[^A-ZÁÉÍÓÚÑÜ]/g, "").length;
+    if (upper / letters.length >= 0.85) {
+      warnings.push("El nombre está en MAYÚSCULAS; usa mayúsculas solo al inicio (tipo título).");
+    }
+  }
+
+  for (const a of ABREVS_PROVEEDOR) {
+    if (a.re.test(nombre)) warnings.push(`Abreviatura de proveedor: ${a.hint}`);
+  }
+
+  return {
+    ok: Object.keys(errors).length === 0,
+    errors,
+    warnings,
+  };
+}
+
 module.exports = {
   partirNombreMostrador,
   aplicarFichaMostrador,
   fichaTieneIdentidad,
   extraerConcentracion,
+  nombreConMarca,
+  validarNombreAlta,
+  FABRICANTES_FUERA_DEL_NOMBRE,
 };

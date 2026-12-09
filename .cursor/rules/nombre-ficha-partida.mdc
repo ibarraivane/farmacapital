@@ -9,20 +9,22 @@ El cliente y el mostrador buscan por marca, sustancia o “20 tabletas”. Eso n
 
 | Columna | Qué va | Qué no |
 |---|---|---|
-| `nombre` | Cómo lo piden: línea comercial o molécula + **dosis** si distingue SKUs (`Ibuprofeno 400 mg`, `Anthelios UV Air`) | Código de ticket, `C/24`, `20 tabletas`, `40 ml` |
-| `marca` | Marca real de la caja | Casa Nadro (`LGEN`, `FRABEL`) |
+| `nombre` | Cómo lo piden: línea comercial o sustancia + **dosis** + **forma** + **C/N** (`Esomeprazol 40 mg tabletas C/14`) | Fabricante/lab (Jaloma, AMSA, Mercurio…), código de ticket |
+| `marca` | Marca comercial que identifica el producto (Advil, Jaloma, Huggies) | Casa Nadro (`LGEN`, `FRABEL`) |
+| `laboratorio` | Fabricante / lab | Marca comercial de mostrador |
 | `principio_activo` | DCI / fórmula | Dosis suelta (`500 mg`) |
-| `presentacion` | Empaque o volumen (`24 cápsulas`, `40 ml`) | Nota de ticket |
+| `presentacion` | Empaque o volumen (copia de apoyo; el C/N también vive en el nombre) | Nota de ticket |
 | `concentracion` | Dosis / FPS (`400 mg`, `FPS 50+`) | Conteo de piezas |
 | `forma_farmaceutica` | Tabletas, fluido, crema | Categoría (“Medicamento”) |
 
-## Dosis vs empaque (no colapsar SKUs)
+## Estándar inventario (Iván, 4–8 dic 2026)
 
-- **Se queda en el nombre:** `400 mg` / `600 mg` / `FPS 50+` — dos ibuprofenos no pueden llamarse igual.
-- **Sale del nombre, se ve en el subtítulo:** `C/24`, `20 tabletas`, `40 ml`.
-- Variante de línea (Invisible vs Oil Control, UV Air) se queda en `nombre`.
+- **Se queda en el nombre:** dosis, forma y empaque `C/N` — ayudan a los vendedores a distinguir SKUs.
+- **Sale del nombre:** solo el fabricante de genéricos/curación (Mercurio, Jaloma, AMSA…). La marca comercial identificadora se queda (Advil, Clamoxin, Sedal, Huggies).
+- Carrito / ticket / cotización: `nombreConMarca(p)` antepone la marca si ya no está en el nombre.
+- Alta: `validarNombreAlta` exige marca o principio y bloquea fabricante en el nombre.
 
-Usa `partirNombreMostrador` / `aplicarFichaMostrador` en [`src/lib/nombreMostrador.js`](src/lib/nombreMostrador.js). La pantalla (tienda y POS) usa `tituloPublicoProducto` + `subtituloPublicoTienda`.
+Usa `partirNombreMostrador` / `aplicarFichaMostrador` / `nombreConMarca` / `validarNombreAlta` en [`src/lib/nombreMostrador.js`](src/lib/nombreMostrador.js). La pantalla (tienda y POS) usa `tituloPublicoProducto` + `subtituloPublicoTienda`.
 
 ## Prohibido
 

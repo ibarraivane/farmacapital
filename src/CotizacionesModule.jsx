@@ -16,6 +16,7 @@ import {
 import { C_LIGHT, BRAND } from "./constants";
 import { FARMACIA_FISCAL } from "./constants/farmaciaFiscal";
 import { urlImagenPublicaTienda } from "./lib/imagenCompetencia";
+import { nombreConMarca } from "./lib/nombreMostrador";
 import { supabase } from "./supabase";
 import { Inp, showToast } from "./ui";
 import {
@@ -1390,9 +1391,9 @@ function ItemCotizacion({ item, rpc }) {
                           ) : null}
                         </span>
                         <span>
-                          <span style={{ display: "block", fontWeight: 700, fontSize: 13, color: C.text }}>{h.nombre}</span>
+                          <span style={{ display: "block", fontWeight: 700, fontSize: 13, color: C.text }}>{nombreConMarca(h)}</span>
                           <span style={{ display: "block", fontSize: 11, color: C.textMid }}>
-                            {[h.marca, h.presentacion].filter(Boolean).join(" · ") || `Stock ${h.stock ?? 0}`}
+                            {[h.presentacion, h.stock != null ? `Stock ${h.stock}` : null].filter(Boolean).join(" · ") || "Sin presentación"}
                           </span>
                         </span>
                       </button>

@@ -59,6 +59,7 @@ import { fmtPrecioInventario, PASO_PRECIO_VENTA, snapPrecioVenta } from "./lib/d
 import { guardarMostrarVitrina, leerMostrarVitrina, pasaVistaInventario } from "./lib/inventarioVista";
 import { aplicarModoCatalogo } from "./lib/catalogoConsulta";
 import { esBajoPedido } from "./lib/bajoPedido";
+import { validarNombreAlta } from "./lib/nombreMostrador";
 import {
   INV_CHECKBOX_COL_WIDTH,
   INV_COL_WIDTHS_DEFAULT,
@@ -1092,7 +1093,14 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const validate = () => {
     const e = {};
-    if (!(form.nombre ?? "").trim())                           e.nombre       = "Requerido";
+    const nombreCheck = validarNombreAlta({
+      nombre: form.nombre,
+      marca: form.marca,
+      laboratorio: form.laboratorio,
+      principio_activo: form.principio_activo,
+    });
+    Object.assign(e, nombreCheck.errors);
+    if (!(form.nombre ?? "").trim()) e.nombre = "Requerido";
     const precioVenta = snapPrecioVenta(form.precio);
     if (precioVenta == null || precioVenta <= 0) e.precio = "Debe ser mayor a $0, de $0.50 en $0.50";
     if (!form.costo||parseFloat(form.costo)<0)         e.costo        = "Debe ser 0 o mayor";
@@ -1113,11 +1121,17 @@ function ProductoModal({ initial, onClose, onSaved, onEditarCaducidad, onRecibir
         e.blisters_por_caja = "Hay blisters disponibles. Indica cuántos trae la caja o deja ese stock en 0.";
       }
     }
-    return e;
+    return { errors: e, warnings: nombreCheck.warnings || [] };
   };
   const handleSave = async () => {
-    const e = validate();
+    const { errors: e, warnings } = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
+    if (warnings.length) {
+      const ok = window.confirm(
+        `Revisa el nombre antes de guardar:\n\n• ${warnings.join("\n• ")}\n\n¿Guardar de todos modos?`
+      );
+      if (!ok) return;
+    }
     setSaving(true);
     try {
       const stockInt = parseInt(form.stock) || 0;
