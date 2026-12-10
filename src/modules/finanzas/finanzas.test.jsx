@@ -3,6 +3,7 @@ import EstadoResultados from "./EstadoResultados";
 import GastosFijosPanel from "./GastosFijosPanel";
 
 jest.mock("../../supabase", () => ({ supabase: { rpc: jest.fn() } }));
+jest.mock("../../reportes/excelEstadoResultados", () => ({ descargarEstadoExcel: jest.fn(() => Promise.resolve()) }));
 jest.mock("../../ui", () => ({
   showToast: jest.fn(),
   Box: ({ children }) => <div>{children}</div>,
@@ -38,7 +39,7 @@ const FIJOS = {
 beforeEach(() => {
   sessionStorage.setItem("farmacapital_session_token", "tok");
   supabase.rpc.mockImplementation((fn) => {
-    if (fn === "admin_estado_resultados") return Promise.resolve({ data: ER, error: null });
+    if (fn === "admin_estado_resultados_periodo") return Promise.resolve({ data: ER, error: null });
     if (fn === "admin_gastos_fijos_listar") return Promise.resolve({ data: FIJOS, error: null });
     if (fn === "admin_gastos_fijos_guardar") return Promise.resolve({ data: { success: true, plantilla: {} }, error: null });
     if (fn === "admin_gastos_fijos_eliminar") return Promise.resolve({ data: { success: true, gastos_quitados: 0 }, error: null });
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 test("estado de resultados: renglones de contador, extraordinarias aparte y notas", async () => {
   render(<EstadoResultados />);
-  expect(await screen.findByText("Estado de resultados")).toBeInTheDocument();
+  expect(await screen.findByText(/^Estado de resultados ·/)).toBeInTheDocument();
   expect(screen.getByText(/1 al 30 de noviembre de 2026/)).toBeInTheDocument();
   expect(screen.getAllByText("$81,842.50").length).toBeGreaterThan(0); // ventas netas
   expect(screen.getByText("Utilidad de operación")).toBeInTheDocument();
@@ -56,9 +57,9 @@ test("estado de resultados: renglones de contador, extraordinarias aparte y nota
   expect(screen.getAllByText("$37,681.37").length).toBeGreaterThan(0); // utilidad neta
   expect(screen.getByText(/175 ventas de piezas sueltas/)).toBeInTheDocument();
   expect(screen.getByText("Es venta normal")).toBeInTheDocument();
-  expect(screen.getByText("¿Cómo leer este mes?")).toBeInTheDocument();
+  expect(screen.getByText("¿Cómo leer este periodo?")).toBeInTheDocument();
   expect(screen.getByText("Recomendaciones")).toBeInTheDocument();
-  const args = supabase.rpc.mock.calls.find((c) => c[0] === "admin_estado_resultados")[1];
+  const args = supabase.rpc.mock.calls.find((c) => c[0] === "admin_estado_resultados_periodo")[1];
   expect(args.p_session_token).toBe("tok");
 });
 
@@ -85,4 +86,23 @@ test("gastos fijos: lista, editar precio aplicando al mes, pausar y borrar", asy
 
   fireEvent.click(screen.getByLabelText("Borrar ChatGPT Pro"));
   await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith("admin_gastos_fijos_eliminar", { p_session_token: "tok", p_id: 3, p_quitar_desde: null }));
+});
+
+test("estado de resultados: trimestre y descarga de lo que se ve", async () => {
+  const { descargarEstadoExcel } = require("../../reportes/excelEstadoResultados");
+  render(<EstadoResultados />);
+  await screen.findByText(/Estado de resultados ·/);
+  fireEvent.click(screen.getByRole("button", { name: "Trimestre" }));
+  await waitFor(() => {
+    const calls = supabase.rpc.mock.calls.filter((c) => c[0] === "admin_estado_resultados_periodo");
+    expect(calls[calls.length - 1][1]).toMatchObject({ p_tipo: "trimestre", p_num: 4 });
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Año" }));
+  await waitFor(() => {
+    const calls = supabase.rpc.mock.calls.filter((c) => c[0] === "admin_estado_resultados_periodo");
+    expect(calls[calls.length - 1][1]).toMatchObject({ p_tipo: "anio" });
+  });
+  fireEvent.click(screen.getByRole("button", { name: /Descargar Excel/ }));
+  await waitFor(() => expect(descargarEstadoExcel).toHaveBeenCalled());
+  expect(descargarEstadoExcel.mock.calls[0][0].periodo).toMatchObject({ tipo: "anio" });
 });

@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Printer, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Printer, RefreshCw } from "lucide-react";
 import { C_LIGHT, BRAND } from "../../constants";
 import { supabase } from "../../supabase";
 import { showToast } from "../../ui";
 import { parseRpcJsonObject } from "../../utils/rpcJson";
 import { hoyISOMexico } from "../../lib/fecha";
 import {
-  MESES,
+  TIPOS_PERIODO,
+  cambiarTipoPeriodo,
+  encabezadoColumna,
   etiquetaGasto,
-  etiquetaMes,
+  etiquetaPeriodo,
+  finPeriodoKey,
+  inicioPeriodoKey,
+  moverPeriodo,
+  periodoDeFecha,
   fmtMxn,
   fmtPct,
   interpretarEstado,
   lineasEstado,
-  moverMes,
   notasCalidad,
   rangoTexto,
-  ymKey,
 } from "../../lib/estadoResultados";
+import { descargarEstadoExcel } from "../../reportes/excelEstadoResultados";
 
 const C = C_LIGHT;
 
@@ -57,7 +62,10 @@ const CSS = `
 .fc-er-mes { display:inline-flex; align-items:center; gap:4px; border:1px solid ${C.border}; border-radius:9px; background:#fff; padding:3px; }
 .fc-er-mes button { border:0; background:transparent; cursor:pointer; padding:5px 7px; border-radius:7px; color:${C.text}; display:inline-flex; }
 .fc-er-mes button:disabled { color:${C.textDim}; cursor:default; }
-.fc-er-mes strong { font-size:13px; min-width:128px; text-align:center; }
+.fc-er-mes select { border:0; background:transparent; font-size:13px; font-weight:800; color:${C.text}; min-width:150px; text-align:center; cursor:pointer; padding:4px 2px; }
+.fc-er-tipos { display:inline-flex; border:1px solid ${C.border}; border-radius:9px; background:#fff; padding:3px; gap:2px; }
+.fc-er-tipos button { border:0; border-radius:7px; padding:6px 12px; font-size:12px; font-weight:700; cursor:pointer; background:transparent; color:${C.textMid}; }
+.fc-er-tipos button[aria-pressed="true"] { background:${BRAND.primary}; color:#fff; }
 .fc-er-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:8px; border:1px solid ${C.border}; background:#fff; color:${C.text}; font-weight:700; font-size:12px; cursor:pointer; }
 .fc-er-btn.primario { background:${BRAND.primary}; border-color:${BRAND.primary}; color:#fff; }
 .fc-er-mini { border:1px solid ${C.border}; background:#fff; color:${C.textMid}; font-size:11px; font-weight:700; border-radius:6px; padding:3px 7px; cursor:pointer; }
@@ -102,7 +110,8 @@ function Variacion({ fila }) {
 
 export default function EstadoResultados({ showConfirm }) {
   const hoy = hoyISOMexico();
-  const [ym, setYm] = useState(() => ({ anio: Number(hoy.slice(0, 4)), mes: Number(hoy.slice(5, 7)) }));
+  const [periodo, setPeriodo] = useState(() => periodoDeFecha("mes", hoy));
+  const [descargando, setDescargando] = useState(false);
   const [data, setData] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -113,8 +122,8 @@ export default function EstadoResultados({ showConfirm }) {
     if (!tok) { setError("Sesión no iniciada"); setCargando(false); return; }
     setCargando(true);
     setError(null);
-    const { data: d, error: e } = await supabase.rpc("admin_estado_resultados", {
-      p_session_token: tok, p_anio: ym.anio, p_mes: ym.mes,
+    const { data: d, error: e } = await supabase.rpc("admin_estado_resultados_periodo", {
+      p_session_token: tok, p_tipo: periodo.tipo, p_anio: periodo.anio, p_num: periodo.num,
     });
     const out = parseRpcJsonObject(d);
     setCargando(false);
@@ -126,7 +135,7 @@ export default function EstadoResultados({ showConfirm }) {
       return;
     }
     setData(out);
-  }, [ym]);
+  }, [periodo]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -151,11 +160,33 @@ export default function EstadoResultados({ showConfirm }) {
     [data],
   );
 
-  const actualKey = ymKey(ym);
   const hoyKey = hoy.slice(0, 7);
   const primerKey = data?.meta?.primer_mes || "2026-08";
-  const puedeAtras = actualKey > primerKey;
-  const puedeAdelante = actualKey < hoyKey;
+  const puedeAtras = inicioPeriodoKey(periodo) > primerKey;
+  const puedeAdelante = finPeriodoKey(periodo) < hoyKey;
+
+  // Todos los periodos del tipo elegido, del más reciente al primero con datos.
+  const opciones = useMemo(() => {
+    const lista = [];
+    let p = periodoDeFecha(periodo.tipo, hoy);
+    for (let i = 0; i < 60 && finPeriodoKey(p) >= primerKey; i += 1) {
+      lista.push(p);
+      p = moverPeriodo(p, -1);
+    }
+    return lista;
+  }, [periodo.tipo, hoy, primerKey]);
+
+  const descargar = async () => {
+    if (!data || !estado) return;
+    setDescargando(true);
+    try {
+      await descargarEstadoExcel({ periodo, data, estado, lectura });
+    } catch (err) {
+      showToast(`No se pudo descargar: ${err?.message || err}`, "error");
+    } finally {
+      setDescargando(false);
+    }
+  };
 
   const marcarExtra = async (pedidoId, marcar) => {
     const tok = token();
@@ -174,34 +205,46 @@ export default function EstadoResultados({ showConfirm }) {
   const desmarcar = (x) => {
     const run = () => marcarExtra(x.pedido_id, false);
     if (typeof showConfirm === "function") {
-      showConfirm("Venta normal", `¿La venta #${x.pedido_id} (${fmtMxn(x.total)}) cuenta como venta normal del mes?`, run, false);
+      showConfirm("Venta normal", `¿La venta #${x.pedido_id} (${fmtMxn(x.total)}) cuenta como venta normal?`, run, false);
     } else run();
   };
 
   const meta = data?.meta;
   const a = estado?.actual;
-  const mesCorto = (iso) => {
-    const m = MESES[Number(String(iso || "").slice(5, 7)) - 1] || "";
-    return m.charAt(0).toUpperCase() + m.slice(1);
-  };
-  const anteriorTxt = meta
-    ? (meta.parcial
-      ? `1–${Number(meta.prev_hasta.slice(8, 10))} ${mesCorto(meta.prev_desde).slice(0, 3).toLowerCase()}.`
-      : mesCorto(meta.prev_desde))
-    : "Anterior";
+  const unidadTxt = periodo.tipo === "trimestre" ? "trimestre" : periodo.tipo === "anio" ? "año" : "mes";
 
   return (
     <div>
       <style>{CSS}</style>
       <div className="fc-er-barra fc-er-no-imprimir">
-        <div className="fc-er-mes" role="group" aria-label="Mes del estado de resultados">
-          <button type="button" aria-label="Mes anterior" disabled={!puedeAtras} onClick={() => setYm((x) => moverMes(x, -1))}><ChevronLeft size={16} /></button>
-          <strong>{etiquetaMes(ym.anio, ym.mes)}</strong>
-          <button type="button" aria-label="Mes siguiente" disabled={!puedeAdelante} onClick={() => setYm((x) => moverMes(x, 1))}><ChevronRight size={16} /></button>
+        <div className="fc-er-tipos" role="group" aria-label="Tipo de periodo">
+          {TIPOS_PERIODO.map((t) => (
+            <button key={t.id} type="button" aria-pressed={periodo.tipo === t.id}
+              onClick={() => setPeriodo((p) => (p.tipo === t.id ? p : cambiarTipoPeriodo(p, t.id)))}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="fc-er-mes" role="group" aria-label="Periodo del estado de resultados">
+          <button type="button" aria-label="Periodo anterior" disabled={!puedeAtras} onClick={() => setPeriodo((x) => moverPeriodo(x, -1))}><ChevronLeft size={16} /></button>
+          <select aria-label="Elegir periodo" value={inicioPeriodoKey(periodo)}
+            onChange={(e) => {
+              const elegido = opciones.find((o) => inicioPeriodoKey(o) === e.target.value);
+              if (elegido) setPeriodo(elegido);
+            }}>
+            {opciones.map((o) => <option key={inicioPeriodoKey(o)} value={inicioPeriodoKey(o)}>{etiquetaPeriodo(o)}</option>)}
+            {!opciones.some((o) => inicioPeriodoKey(o) === inicioPeriodoKey(periodo)) ? (
+              <option value={inicioPeriodoKey(periodo)}>{etiquetaPeriodo(periodo)}</option>
+            ) : null}
+          </select>
+          <button type="button" aria-label="Periodo siguiente" disabled={!puedeAdelante} onClick={() => setPeriodo((x) => moverPeriodo(x, 1))}><ChevronRight size={16} /></button>
         </div>
         <div style={{ flex: 1 }} />
         <button type="button" className="fc-er-btn" onClick={cargar}><RefreshCw size={13} /> Actualizar</button>
-        <button type="button" className="fc-er-btn primario" onClick={imprimir} disabled={!data}><Printer size={13} /> Imprimir</button>
+        <button type="button" className="fc-er-btn" onClick={imprimir} disabled={!data}><Printer size={13} /> Imprimir / PDF</button>
+        <button type="button" className="fc-er-btn primario" onClick={descargar} disabled={!data || descargando}>
+          <Download size={13} /> {descargando ? "Generando…" : "Descargar Excel"}
+        </button>
       </div>
 
       {error ? (
@@ -213,10 +256,10 @@ export default function EstadoResultados({ showConfirm }) {
           <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, textTransform: "uppercase", letterSpacing: ".06em" }}>
             Farmacia Ventura · FarmaCapital
           </div>
-          <h2>Estado de resultados</h2>
+          <h2>Estado de resultados · {etiquetaPeriodo(periodo)}</h2>
           <div className="fc-er-sub">
             Del {rangoTexto(meta.desde, meta.hasta)}
-            {meta.parcial ? ` · mes en curso, se compara contra el ${rangoTexto(meta.prev_desde, meta.prev_hasta)}` : ""}
+            {meta.parcial ? ` · ${unidadTxt} en curso, se compara contra el ${rangoTexto(meta.prev_desde, meta.prev_hasta)}` : ` · se compara contra el ${rangoTexto(meta.prev_desde, meta.prev_hasta)}`}
           </div>
 
           <div className="fc-er-kpis">
@@ -233,9 +276,9 @@ export default function EstadoResultados({ showConfirm }) {
             <thead>
               <tr>
                 <th>Concepto</th>
-                <th>{meta.parcial ? `1–${Number(meta.hasta.slice(8, 10))} ${mesCorto(meta.desde).slice(0, 3).toLowerCase()}.` : mesCorto(meta.desde)}</th>
+                <th>{encabezadoColumna(meta, "actual")}</th>
                 <th className="fc-er-oculta-movil">% ventas</th>
-                <th>{anteriorTxt}</th>
+                <th>{encabezadoColumna(meta, "anterior")}</th>
                 <th className="fc-er-oculta-movil">Variación</th>
               </tr>
             </thead>
@@ -304,7 +347,7 @@ export default function EstadoResultados({ showConfirm }) {
 
           {lectura?.lectura?.length ? (
             <div className="fc-er-bloque fc-er-lectura">
-              <h3>¿Cómo leer este mes?</h3>
+              <h3>¿Cómo leer este periodo?</h3>
               {lectura.lectura.map((t) => <p key={t}>{t}</p>)}
             </div>
           ) : null}

@@ -353,7 +353,12 @@ export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFij
   const recs = [];
   const parcial = Boolean(meta.parcial);
   const dias = Math.max(1, n(meta.dias) || 1);
-  const diasMes = diasDelMes(meta.desde);
+  const tipo = meta.tipo || "mes";
+  const unidad = tipo === "trimestre" ? "trimestre" : tipo === "anio" ? "año" : "mes";
+  const diasPeriodo = n(meta.dias_periodo) || diasDelMes(meta.desde);
+  // Todo lo de «al mes» se lleva a un mes promedio (30.4 días).
+  const DIAS_MES = 30.4;
+  const mensualizar = (v) => (!parcial && tipo === "mes" ? n(v) : (n(v) / dias) * DIAS_MES);
 
   if (!a.ventasNetas && !a.gastosTotal) {
     return { lectura: ["Todavía no hay ventas ni gastos en este periodo."], recomendaciones: [] };
@@ -362,15 +367,18 @@ export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFij
   // 1. Ventas
   const ticketProm = a.tickets ? a.ventasNetas / a.tickets : 0;
   const varVentas = variacion(a.ventasNetas, b.ventasNetas).pct;
-  let t1 = `${parcial ? `En los primeros ${dias} días del mes` : "En el mes"} vendiste ${pesos(a.ventasNetas)} `
+  let t1 = `${parcial ? `En los primeros ${dias} días del ${unidad}` : `En el ${unidad}`} vendiste ${pesos(a.ventasNetas)} `
     + `en ${a.tickets} tickets (en promedio ${pesos(ticketProm)} por ticket).`;
   if (varVentas != null && b.ventasNetas > 0) {
-    t1 += ` Contra ${parcial ? "los mismos días del mes anterior" : "el mes anterior"} `
+    t1 += ` Contra ${parcial ? `los mismos días del ${unidad} anterior` : `el ${unidad} anterior`} `
       + (Math.abs(varVentas) < 3 ? "vendiste prácticamente lo mismo."
         : `${varVentas > 0 ? "subiste" : "bajaste"} ${pct0(Math.abs(varVentas))}.`);
   }
-  if (parcial && dias < diasMes) {
-    t1 += ` A este ritmo cerrarías el mes cerca de ${pesos((a.ventasNetas / dias) * diasMes)}.`;
+  if (parcial && dias < diasPeriodo) {
+    t1 += ` A este ritmo cerrarías el ${unidad} cerca de ${pesos((a.ventasNetas / dias) * diasPeriodo)}.`;
+  }
+  if (tipo !== "mes") {
+    t1 += ` En promedio, ${pesos(mensualizar(a.ventasNetas))} al mes.`;
   }
   lectura.push(t1);
 
@@ -406,13 +414,13 @@ export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFij
   // 5. Punto de equilibrio
   const margenFrac = a.ventasNetas > 0 ? (a.ventasNetas - a.costo) / a.ventasNetas : 0;
   const gastosMes = parcial
-    ? Math.max((a.gastosTotal / dias) * diasMes, n(gastosFijosMes))
-    : a.gastosTotal;
+    ? Math.max(mensualizar(a.gastosTotal), n(gastosFijosMes))
+    : mensualizar(a.gastosTotal);
   let equilibrio = null;
   if (margenFrac > 0.05 && gastosMes > 0) {
-    equilibrio = (gastosMes - a.otrosIngresos * (parcial ? diasMes / dias : 1)) / margenFrac;
+    equilibrio = (gastosMes - mensualizar(a.otrosIngresos)) / margenFrac;
     lectura.push(`Punto de equilibrio: con un margen de ${pct0(margenFrac * 100)} y gastos de unos ${pesos(gastosMes)} al mes, `
-      + `necesitas vender al menos ${pesos(equilibrio)} al mes (unos ${pesos(equilibrio / diasMes)} diarios) para no perder.`);
+      + `necesitas vender al menos ${pesos(equilibrio)} al mes (unos ${pesos(equilibrio / DIAS_MES)} diarios) para no perder.`);
   }
 
   // 6. Dinero vs utilidad
@@ -449,10 +457,10 @@ export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFij
     }
   }
   if (equilibrio != null) {
-    const ventasMes = parcial ? (a.ventasNetas / dias) * diasMes : a.ventasNetas;
+    const ventasMes = mensualizar(a.ventasNetas);
     if (ventasMes < equilibrio) {
       recs.push({ nivel: "alerta", titulo: "Por debajo del punto de equilibrio",
-        texto: `Al ritmo actual vendes unos ${pesos(ventasMes)} al mes y necesitas ${pesos(equilibrio)}. Te faltan unos ${pesos((equilibrio - ventasMes) / diasMes)} diarios: más venta por ticket (ofrecer las promos, complementos), más clientes o menos gasto.` });
+        texto: `Al ritmo actual vendes unos ${pesos(ventasMes)} al mes y necesitas ${pesos(equilibrio)}. Te faltan unos ${pesos((equilibrio - ventasMes) / DIAS_MES)} diarios: más venta por ticket (ofrecer las promos, complementos), más clientes o menos gasto.` });
     } else {
       recs.push({ nivel: "bien", titulo: "Arriba del punto de equilibrio",
         texto: `Vendes unos ${pesos(ventasMes)} al mes contra ${pesos(equilibrio)} que necesitas para no perder.` });
@@ -488,4 +496,112 @@ export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFij
   const orden = { alerta: 0, atencion: 1, info: 2, bien: 3 };
   recs.sort((p, q) => orden[p.nivel] - orden[q.nivel]);
   return { lectura, recomendaciones: recs };
+}
+
+/* ------------------------- Periodos ------------------------- */
+
+export const TIPOS_PERIODO = [
+  { id: "mes", label: "Mes" },
+  { id: "trimestre", label: "Trimestre" },
+  { id: "anio", label: "Año" },
+];
+
+/** Periodo que contiene la fecha ISO (YYYY-MM-DD). */
+export function periodoDeFecha(tipo, iso) {
+  const anio = Number(String(iso).slice(0, 4));
+  const mes = Number(String(iso).slice(5, 7));
+  if (tipo === "anio") return { tipo, anio, num: null };
+  if (tipo === "trimestre") return { tipo, anio, num: Math.floor((mes - 1) / 3) + 1 };
+  return { tipo: "mes", anio, num: mes };
+}
+
+function mesInicio(per) {
+  return per.tipo === "anio" ? 1 : per.tipo === "trimestre" ? (per.num - 1) * 3 + 1 : per.num;
+}
+
+/** Cambia el tipo conservando el mes en que empieza el periodo actual. */
+export function cambiarTipoPeriodo(per, tipo) {
+  return periodoDeFecha(tipo, `${per.anio}-${String(mesInicio(per)).padStart(2, "0")}-01`);
+}
+
+export function moverPeriodo(per, delta) {
+  if (per.tipo === "anio") return { ...per, anio: per.anio + delta };
+  const tam = per.tipo === "trimestre" ? 4 : 12;
+  const t = per.anio * tam + (per.num - 1) + delta;
+  return { ...per, anio: Math.floor(t / tam), num: (t % tam) + 1 };
+}
+
+/** Clave YYYY-MM del mes en que empieza el periodo. */
+export function inicioPeriodoKey(per) {
+  return `${per.anio}-${String(mesInicio(per)).padStart(2, "0")}`;
+}
+
+/** Clave YYYY-MM del último mes del periodo. */
+export function finPeriodoKey(per) {
+  const mes = per.tipo === "anio" ? 12 : per.tipo === "trimestre" ? per.num * 3 : per.num;
+  return `${per.anio}-${String(mes).padStart(2, "0")}`;
+}
+
+const ORDINAL_T = ["1er", "2º", "3er", "4º"];
+
+export function etiquetaPeriodo(per) {
+  if (!per) return "";
+  if (per.tipo === "anio") return `Año ${per.anio}`;
+  if (per.tipo === "trimestre") {
+    const ini = MESES[(per.num - 1) * 3];
+    const fin = MESES[per.num * 3 - 1];
+    return `${ORDINAL_T[per.num - 1]} trimestre ${per.anio} (${ini.slice(0, 3)}–${fin.slice(0, 3)})`;
+  }
+  return etiquetaMes(per.anio, per.num);
+}
+
+/** Encabezado corto de columna: «Noviembre», «T4 2026», «2026» o «1–10 dic.». */
+export function encabezadoColumna(meta, cual = "actual") {
+  if (!meta) return "";
+  const desde = cual === "actual" ? meta.desde : meta.prev_desde;
+  const hasta = cual === "actual" ? meta.hasta : meta.prev_hasta;
+  const mesTxt = (iso) => {
+    const m = MESES[Number(String(iso).slice(5, 7)) - 1] || "";
+    return m.charAt(0).toUpperCase() + m.slice(1);
+  };
+  if (meta.parcial) {
+    const d1 = Number(String(desde).slice(8, 10));
+    const d2 = Number(String(hasta).slice(8, 10));
+    const m1 = mesTxt(desde).slice(0, 3).toLowerCase();
+    const m2 = mesTxt(hasta).slice(0, 3).toLowerCase();
+    return m1 === m2 ? `${d1}–${d2} ${m1}.` : `${d1} ${m1}–${d2} ${m2}`;
+  }
+  if (meta.tipo === "anio") return String(desde).slice(0, 4);
+  if (meta.tipo === "trimestre") {
+    const q = Math.floor((Number(String(desde).slice(5, 7)) - 1) / 3) + 1;
+    return `T${q} ${String(desde).slice(0, 4)}`;
+  }
+  return mesTxt(desde);
+}
+
+/* ------------------------- Descarga ------------------------- */
+
+/** «Estado de resultados - Noviembre 2026.xlsx» (solo letras, números, espacios, . _ -). */
+export function nombreArchivoEstado(per) {
+  const base = `Estado de resultados - ${etiquetaPeriodo(per)}`
+    .replace(/–/g, "-")
+    .replace(/[()]/g, "")
+    .replace(/º/g, "o")
+    .replace(/[^\p{L}\p{N} ._-]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${base}.xlsx`;
+}
+
+/** Renglones planos de lo que se ve en pantalla (restas en negativo, % como fracción). */
+export function filasParaExcel(filas) {
+  const signo = (f, v) => (v == null ? null : (f.tipo === "resta" || f.resta ? -Math.abs(n(v)) : n(v)));
+  return (filas || []).map((f) => ({
+    tipo: f.tipo,
+    concepto: f.tipo === "seccion" ? f.label.toUpperCase() : `${f.tipo === "resta" ? "Menos: " : ""}${f.label}`,
+    actual: f.tipo === "seccion" ? null : signo(f, f.actual),
+    pct: f.pctVentas == null ? null : Math.round(f.pctVentas * 10) / 1000,
+    anterior: f.tipo === "seccion" ? null : signo(f, f.anterior),
+    variacion: f.variacion?.pct == null ? null : Math.round(f.variacion.pct * 10) / 1000,
+  }));
 }

@@ -135,3 +135,29 @@ test("interpretarEstado: mes en curso proyecta y vacío no truena", async () => 
   assert.ok(out.recomendaciones.some((r) => r.titulo === "Recargas y servicios dejan muy poco"));
   assert.deepEqual(interpretarEstado({}, {}, {}).recomendaciones, []);
 });
+
+test("periodos: mover, cambiar tipo, etiquetas y archivo", async () => {
+  const m = await import("./estadoResultados.js");
+  const t4 = m.periodoDeFecha("trimestre", "2026-12-10");
+  assert.deepEqual(t4, { tipo: "trimestre", anio: 2026, num: 4 });
+  assert.deepEqual(m.moverPeriodo(t4, 1), { tipo: "trimestre", anio: 2027, num: 1 });
+  assert.deepEqual(m.moverPeriodo({ tipo: "mes", anio: 2026, num: 1 }, -1), { tipo: "mes", anio: 2025, num: 12 });
+  assert.deepEqual(m.cambiarTipoPeriodo({ tipo: "mes", anio: 2026, num: 11 }, "trimestre"), { tipo: "trimestre", anio: 2026, num: 4 });
+  assert.deepEqual(m.cambiarTipoPeriodo(t4, "mes"), { tipo: "mes", anio: 2026, num: 10 });
+  assert.equal(m.etiquetaPeriodo(t4), "4º trimestre 2026 (oct–dic)");
+  assert.equal(m.etiquetaPeriodo({ tipo: "anio", anio: 2026 }), "Año 2026");
+  assert.equal(m.inicioPeriodoKey(t4), "2026-10");
+  assert.equal(m.finPeriodoKey(t4), "2026-12");
+  assert.equal(m.nombreArchivoEstado(t4), "Estado de resultados - 4o trimestre 2026 oct-dic.xlsx");
+  assert.equal(m.encabezadoColumna({ tipo: "trimestre", parcial: false, desde: "2026-07-01", hasta: "2026-09-30" }), "T3 2026");
+  const filas = m.filasParaExcel(m.lineasEstado(NOV, OCT).filas);
+  assert.equal(filas.find((f) => f.concepto === "Menos: Costo de lo vendido").actual, -57111.8);
+  assert.equal(filas[0].actual, null);
+});
+
+test("interpretarEstado trimestral habla de trimestre y mensualiza", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const out = interpretarEstado(NOV, OCT, { tipo: "trimestre", parcial: true, dias: 71, dias_periodo: 92, desde: "2026-10-01" }, { gastosFijosMes: 13799 });
+  assert.match(out.lectura[0], /primeros 71 días del trimestre/);
+  assert.match(out.lectura[0], /al mes\./);
+});
