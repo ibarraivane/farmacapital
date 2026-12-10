@@ -49,6 +49,30 @@ export const COLUMNAS_TIENDA = [
   "tipo",
 ].join(",");
 
+/**
+ * Todas las columnas de `productos` que se pueden leer con la llave pública:
+ * todas menos `costo` y `costo_incluye_iva`, que el personal pide con
+ * `empleado_costos_productos` (ver src/lib/costosProductos.js).
+ * Es la misma lista del GRANT en sql/cutover_costo_privado_20261210.sql.
+ * Úsala en lugar de `select("*")`: con el costo cerrado al público, `*` falla.
+ */
+export const COLUMNAS_PRODUCTO_PUBLICAS = [
+  "id", "sku", "nombre", "categoria", "precio", "precio_marca", "stock",
+  "stock_minimo", "disponible", "tipo", "marca", "descripcion", "requiere_receta",
+  "activo", "created_at", "descuento_pct", "descuento_mxn", "precio_similares",
+  "precio_del_ahorro", "fecha_actualizacion_precios", "venta_unidad",
+  "unidades_por_caja", "precio_unidad", "stock_unidades", "codigo_barras",
+  "sucursal_id", "imagen_url", "imagen_mobile_url", "denominacion_generica",
+  "denominacion_distintiva", "concentracion", "forma_farmaceutica",
+  "ubicacion_texto", "presentacion", "principio_activo", "pricing_rule_id",
+  "markup_percentage", "calculated_price", "manual_price_override",
+  "price_needs_review", "price_updated_at", "tasa_iva", "subcategoria",
+  "laboratorio", "bajo_pedido", "controlado", "grupo_controlado",
+  "visible_tienda", "grupo_publico", "variante_publica", "vitrina_seccion",
+  "vitrina_subseccion", "updated_at", "piezas_por_blister", "precio_blister",
+  "stock_blisters", "busqueda_texto", "no_resurtir", "siempre_tener",
+].join(",");
+
 /** 57014 y el timeout del gateway: se puede reintentar. */
 export function esErrorTimeoutCatalogo(error) {
   const code = String(error?.code || "");
@@ -107,7 +131,7 @@ export async function traerProductosActivos(client, {
  * Un producto por id (enlace directo). El catálogo de inicio es una muestra;
  * el deep-link no puede depender de `productos.find` sobre esa lista corta.
  */
-export async function traerProductoPorId(client, id, { select = "*" } = {}) {
+export async function traerProductoPorId(client, id, { select = COLUMNAS_PRODUCTO_PUBLICAS } = {}) {
   const key = String(id || "").trim();
   if (!key) return { data: null, error: null };
   const numeric = /^\d+$/.test(key);

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { C_LIGHT } from "./constants";
 import { supabase } from "./supabase";
+import { agregarCostos } from "./lib/costosProductos";
 import { AyudaDesplegable, showToast, HorizontalScrollSync, SkeletonTable } from "./ui";
 import {
   FUENTES_COMPRA,
@@ -1039,7 +1040,7 @@ export default function PreciosReferenciaModule() {
     setLoading(true);
     const prodRes = await supabase
       .from("productos")
-      .select("id,sku,nombre,categoria,tipo,costo,precio,principio_activo,concentracion,presentacion,forma_farmaceutica,requiere_receta,marca,denominacion_generica,denominacion_distintiva")
+      .select("id,sku,nombre,categoria,tipo,precio,principio_activo,concentracion,presentacion,forma_farmaceutica,requiere_receta,marca,denominacion_generica,denominacion_distintiva")
       .eq("activo", true)
       .or("bajo_pedido.eq.false,bajo_pedido.is.null")
       .order("nombre");
@@ -1049,7 +1050,8 @@ export default function PreciosReferenciaModule() {
       setLoading(false);
       return false;
     }
-    setProductos(prodRes.data || []);
+    // El costo viene con la sesión de empleado, no con la llave pública.
+    setProductos(await agregarCostos(prodRes.data || [], ["costo"]));
 
     let refRows = [];
     const viewRes = await supabase.from("producto_precios_referencia_actual").select("*");
