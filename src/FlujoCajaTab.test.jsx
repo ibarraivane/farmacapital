@@ -24,7 +24,9 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getByText("De los cortes de caja")).toBeInTheDocument();
   expect(screen.getByText("Todo de liquidación Mercado Pago")).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar")).toBeInTheDocument();
-  expect(screen.getByText("Dinero contado hasta hoy")).toBeInTheDocument();
+  expect(screen.getByText("Efectivo en el cajón")).toBeInTheDocument();
+  expect(screen.getByText("$1,530.50")).toBeInTheDocument();
+  expect(screen.getByText(/Acumulado desde la apertura: \$1,208\.86/)).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar este mes")).toBeInTheDocument();
   expect(screen.getByText(/gastos fijos entran solos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Capturar gastos" })).toBeInTheDocument();
@@ -35,7 +37,6 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getAllByText("$-30.50").length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText("$180.00")).toBeInTheDocument();
   expect(screen.getAllByText("$-210.50").length).toBeGreaterThanOrEqual(1);
-  expect(screen.getByText("$1,208.86")).toBeInTheDocument();
   const visible = document.body.textContent;
   expect(visible).not.toMatch(/total_general|costo_liquidacion|\bv1\b|RRHH|semilla|cubeta|pass-through|P&L|consulta 4/i);
   expect(visible).not.toMatch(/\bpiso\b/i);

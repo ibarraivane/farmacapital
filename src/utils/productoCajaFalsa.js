@@ -1,6 +1,6 @@
 /** Caja de catálogo que en el mostrador se vende suelta (pote, C/1, jeringa). */
 
-import { precioUnidadParaVenta, productoVendeBlister } from "./precioUnidad";
+import { blistersPorCaja, precioUnidadParaVenta, productoVendeBlister } from "./precioUnidad";
 
 function num(v) {
   const n = Number(v);
@@ -112,7 +112,8 @@ export function productoConPvpMostrador(p) {
  */
 export function puedeAbrirCajaParaPiezas(p) {
   if (!p?.venta_unidad) return false;
-  if (productoVendeBlister(p)) return false; // la caja suelta blisters, no piezas
+  // Caja con blisters: el servidor abre caja → blister → piezas solo al vender.
+  if (productoVendeBlister(p)) return true;
   const upc = Math.floor(num(p.unidades_por_caja));
   if (upc < 2) return false;
   if (esFrascoOPote(p)) return false;
@@ -129,7 +130,20 @@ export function piezasSueltasDisponibles(p, stockCajas) {
   if (!puedeAbrirCajaParaPiezas(p)) return sueltas;
   const cajas = Math.max(0, Math.floor(num(stockCajas)));
   const upc = Math.max(2, Math.floor(num(p.unidades_por_caja)));
+  if (productoVendeBlister(p)) {
+    const ppb = Math.max(0, Math.floor(num(p.piezas_por_blister)));
+    const blisters = Math.max(0, Math.floor(num(p.stock_blisters)));
+    return sueltas + blisters * ppb + cajas * upc;
+  }
   return sueltas + cajas * upc;
+}
+
+/** Blisters que se pueden vender: sueltos más los de cajas cerradas (se abren solas). */
+export function blistersDisponibles(p, stockCajas) {
+  const sueltos = Math.max(0, Math.floor(num(p?.stock_blisters)));
+  if (!productoVendeBlister(p)) return sueltos;
+  const cajas = Math.max(0, Math.floor(num(stockCajas)));
+  return sueltos + cajas * blistersPorCaja(p.unidades_por_caja, p.piezas_por_blister);
 }
 
 /** Cuántas cajas hay que abrir para cubrir `piezasPedidas`. */
@@ -138,6 +152,7 @@ export function cajasAAbrirParaPiezas(p, stockCajas, piezasPedidas) {
   const pedidas = Math.max(0, Math.floor(num(piezasPedidas)));
   if (pedidas <= sueltas) return 0;
   if (!puedeAbrirCajaParaPiezas(p)) return 0;
+  if (productoVendeBlister(p)) return 0; // el servidor abre caja → blister al cobrar
   const upc = Math.max(2, Math.floor(num(p.unidades_por_caja)));
   const cajas = Math.max(0, Math.floor(num(stockCajas)));
   if (cajas <= 0) return 0;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { eliminarCitaAdmin, puedeEliminarCitas } from "../../../lib/citaEliminar";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import TicketPreviewModal from "../../../components/tickets/TicketPreviewModal";
 import MercadoPagoModal from "../../../components/MercadoPagoModal";
@@ -24,6 +25,7 @@ import {
   esErrorPiezasSueltas,
   existenciaMostradorPos,
   piezasSueltasDisponibles,
+  blistersDisponibles,
   precioMostradorPos,
   productoCajaEsFalsa,
   productoConPvpMostrador,
@@ -787,10 +789,9 @@ function PosProductoFichaPanel({
                   <Btn
                     outline
                     col={C.blue}
-                    disabled={stockCajas <= 0 && stockBlisters === 0}
+                    disabled={blistersDisponibles(item, stockCajas) <= 0}
                     onClick={() => {
-                      if (stockBlisters > 0) onAddBlister(item);
-                      else if (stockCajas > 0) onAbrirCaja(item);
+                      if (blistersDisponibles(item, stockCajas) > 0) onAddBlister(item);
                       else showToast("Sin stock disponible.", "warning");
                     }}
                     style={filaIconoBtn({ flex: "1 1 140px" })}
@@ -802,11 +803,9 @@ function PosProductoFichaPanel({
                 <Btn
                   outline
                   col={C.green}
-                  disabled={piezasSueltasDisponibles(item, stockCajas) <= 0 && (!vendeBlister || (stockBlisters <= 0 && stockCajas <= 0))}
+                  disabled={piezasSueltasDisponibles(item, stockCajas) <= 0 && stockCajas <= 0}
                   onClick={() => {
                     if (piezasSueltasDisponibles(item, stockCajas) > 0) onAddUnidad(item);
-                    else if (vendeBlister && stockBlisters > 0) onAbrirBlister(item);
-                    else if (vendeBlister && stockCajas > 0) showToast("Abre un blister primero. La caja suelta blisters, no piezas.", "info");
                     else if (stockCajas > 0) onAbrirCaja(item);
                     else showToast("Sin stock disponible.", "warning");
                   }}
@@ -1872,7 +1871,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       return added;
     }
     if (esBlister) {
-      if ((item.stock_blisters || 0) <= 0) {
+      const dispBlisters = blistersDisponibles(item, getStockFifoDisponible(item));
+      if (dispBlisters <= 0) {
         showToast("Sin blisters disponibles.", "warning");
         return false;
       }
@@ -1881,8 +1881,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       let added = true;
       setCart(p=>{
         const ex = p.find(c=>c.id===keyB);
-        if (ex && ex.qty >= (item.stock_blisters || 0)) {
-          showToast(`Máx blisters sueltos: ${item.stock_blisters || 0}`, "warning");
+        if (ex && ex.qty >= dispBlisters) {
+          showToast(`Máx blisters: ${dispBlisters}`, "warning");
           added = false;
           return p;
         }
@@ -2492,7 +2492,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         const available = modoLinea === "unidad"
           ? piezasSueltasDisponibles(p, getStockFifoDisponible(p))
           : modoLinea === "blister"
-            ? (Number(p?.stock_blisters) || 0)
+            ? blistersDisponibles(p, getStockFifoDisponible(p))
             : getStockFifoDisponible(p);
         if (!lineaFaltaStock({ ...c, qty: requested }, p, available)) return null;
         return {
@@ -3240,7 +3240,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               if(c.esUnidad || c.esBlister){
                 const prodLive = productos.find(x=>String(x.id)===String(item.producto_id??item.id)) || c;
                 const maxU = c.esBlister
-                  ? (Number(prodLive?.stock_blisters ?? item.stock_blisters) || 0)
+                  ? blistersDisponibles(prodLive, getStockFifoDisponible(prodLive))
                   : piezasSueltasDisponibles(prodLive, getStockFifoDisponible(prodLive));
                 if(c.qty>=maxU){ showToast(c.esBlister ? `Máx blisters: ${maxU}` : `Máx piezas: ${maxU}`,"warning"); return c; }
                 return {...c,qty:c.qty+1};
@@ -4801,16 +4801,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       {/* TAB: COBRAR CONSULTAS */}
       {tab==="consultas"&&(
         <div>
-          <div style={{background:C.blueDim,border:`1px solid ${C.blue}30`,borderRadius:10,padding:"12px 16px",marginBottom:16}}>
-            <div style={{color:C.blue,fontSize:13,fontWeight:700,lineHeight:1.45}}>
-              ℹ <strong>Solo cobro en caja.</strong> Las citas se crean en <strong>Agenda de consultas</strong> o en la <strong>tienda en línea</strong>. Las reservas web quedan <strong>pendientes de pago</strong> hasta cobrar aquí; al pagar, la doctora ve <strong>Pagado</strong>. Consulta {$(parseFloat(config?.precio_consulta)||CONSULTA_PRECIO_DEFAULT)}.
-            </div>
-          </div>
-
-          <div style={{background:C.bg,border:`1px solid ${C.border}`,borderRadius:10,padding:"12px 14px",marginBottom:16,display:"flex",flexWrap:"wrap",alignItems:"center",gap:10,justifyContent:"space-between"}}>
-            <div style={{color:C.textMid,fontSize:12,lineHeight:1.45,maxWidth:560}}>
-              Para <strong style={{color:C.text}}>agendar</strong> o ver el calendario completo usa <strong style={{color:C.text}}>Agenda de consultas</strong>. En esta pestaña no se dan de alta citas nuevas.
-            </div>
+          <div style={{display:"flex",justifyContent:"flex-end",marginBottom:12}}>
             <Btn sm col={BRAND.primary} onClick={()=>onNavigate?.("agenda")}>Ir a agenda →</Btn>
           </div>
 
@@ -4860,7 +4851,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           )}
 
           <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:10}}>💳 Cobrar en caja</div>
-          <div style={{color:C.textMid,fontSize:12,marginBottom:14}}>Citas con la consulta pendiente de cobro. Al pagar, el estado cambia a <strong style={{color:C.green}}>Pagada</strong>. Si no vinieron o hay que anular, usa <em>No se presentó</em> o <em>Cancelar cita</em>.</div>
 
           {!consxCobrar.length?<div style={{color:C.textMid,padding:24,textAlign:"center",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:20}}>✓ Nada pendiente de cobro en caja</div>:
            consxCobrar.map(cita=>{
@@ -4890,6 +4880,11 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                       {puedeCancelarCitaCaja(cita) && (
                         <Btn sm ol col={C.red} onClick={()=>cancelarCitaPorNoShow(cita)} dis={guardando}>
                           {esCitaNoShow(cita) ? "No se presentó" : "Cancelar cita"}
+                        </Btn>
+                      )}
+                      {puedeEliminarCitas(usuario) && (
+                        <Btn sm ol col={C.red} onClick={async()=>{ if (await eliminarCitaAdmin(cita)) await refrescarCitasPOS(); }} dis={guardando}>
+                          Borrar
                         </Btn>
                       )}
                     </div>
@@ -5099,6 +5094,11 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                       {puedeCancelarCitaCaja(cita) && (
                         <Btn sm ol col={C.red} onClick={()=>cancelarCitaPorNoShow(cita)} dis={guardando}>
                           {esCitaNoShow(cita) ? "No se presentó" : "Cancelar"}
+                        </Btn>
+                      )}
+                      {puedeEliminarCitas(usuario) && (
+                        <Btn sm ol col={C.red} onClick={async()=>{ if (await eliminarCitaAdmin(cita)) await refrescarCitasPOS(); }} dis={guardando}>
+                          Borrar
                         </Btn>
                       )}
                       {(cita.estado === "no_asistio" || cita.estado === "cancelada") && citaPagoPendiente(cita) && (

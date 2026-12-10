@@ -65,8 +65,7 @@ test("lineasEstado sin extraordinarias no pinta la sección", () => {
 test("notasCalidad avisa costo corregido, sin costo, renta y fijos", () => {
   const notas = notasCalidad(NOV, { gastosFijosMes: 13799 });
   const t = notas.map((x) => x.texto).join(" | ");
-  assert.match(t, /175 renglones/);
-  assert.match(t, /3 renglones vendidos no tienen costo/);
+  assert.doesNotMatch(t, /175 renglones/, "lo de costos va en Recomendaciones");
   assert.match(t, /13,799\.00/);
   assert.equal(notasCalidad(OCT).some((x) => /renta/.test(x.texto)), false, "no se paga renta: no se pide");
 });
@@ -107,4 +106,58 @@ test("extraordinarias sin % y utilidad neta sobre todo lo vendido", () => {
   assert.equal(filas.find((f) => f.id === "extra_ventas").pctVentas, null);
   const neta = filas.find((f) => f.id === "utilidad_neta");
   assert.ok(Math.abs(neta.pctVentas - (37681.37 / (81842.5 + 141000)) * 100) < 0.001);
+});
+
+test("interpretarEstado: lectura en palabras y recomendaciones", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const out = interpretarEstado(NOV, OCT, { parcial: false, dias: 30, desde: "2026-11-01" }, { gastosFijosMes: 13799 });
+  const t = out.lectura.join(" ");
+  assert.match(t, /vendiste \$81,843 en 687 tickets/);
+  assert.match(t, /De cada \$100 que cobraste, unos \$70/);
+  assert.match(t, /operación normal de la farmacia ganó \$12,955/);
+  assert.match(t, /partidas extraordinarias dejaron \$24,726/);
+  assert.match(t, /Punto de equilibrio/);
+  const titulos = out.recomendaciones.map((r) => r.titulo);
+  assert.ok(titulos.includes("Margen bajo") || titulos.includes("Margen ajustado"));
+  assert.ok(titulos.includes("Costos de piezas sueltas"));
+  assert.ok(titulos.includes("Comisiones de la terminal"));
+  assert.equal(out.recomendaciones[out.recomendaciones.length - 1].nivel === "alerta", false);
+});
+
+test("interpretarEstado: mes en curso proyecta y vacío no truena", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const dic = { tickets: 235, ventas_brutas: 15797.5, devoluciones: 361, costo_vendido: 10145, comisiones_servicio: 149,
+    gastos_operacion: [{ categoria: "nomina", monto: 3000 }, { categoria: "licencias", monto: 799 }],
+    flujo: { entro_ventas: 15436.5, entro_comisiones: 149, compras: 20853, nomina: 3000, otros_gastos: 799 }, pagos_servicio_monto: 6918 };
+  const out = interpretarEstado(dic, null, { parcial: true, dias: 10, desde: "2026-12-01" }, { gastosFijosMes: 13799 });
+  assert.match(out.lectura[0], /primeros 10 días/);
+  assert.match(out.lectura[0], /cerrarías el mes cerca de \$47,853/);
+  assert.ok(out.recomendaciones.some((r) => r.titulo === "Recargas y servicios dejan muy poco"));
+  assert.deepEqual(interpretarEstado({}, {}, {}).recomendaciones, []);
+});
+
+test("periodos: mover, cambiar tipo, etiquetas y archivo", async () => {
+  const m = await import("./estadoResultados.js");
+  const t4 = m.periodoDeFecha("trimestre", "2026-12-10");
+  assert.deepEqual(t4, { tipo: "trimestre", anio: 2026, num: 4 });
+  assert.deepEqual(m.moverPeriodo(t4, 1), { tipo: "trimestre", anio: 2027, num: 1 });
+  assert.deepEqual(m.moverPeriodo({ tipo: "mes", anio: 2026, num: 1 }, -1), { tipo: "mes", anio: 2025, num: 12 });
+  assert.deepEqual(m.cambiarTipoPeriodo({ tipo: "mes", anio: 2026, num: 11 }, "trimestre"), { tipo: "trimestre", anio: 2026, num: 4 });
+  assert.deepEqual(m.cambiarTipoPeriodo(t4, "mes"), { tipo: "mes", anio: 2026, num: 10 });
+  assert.equal(m.etiquetaPeriodo(t4), "4º trimestre 2026 (oct–dic)");
+  assert.equal(m.etiquetaPeriodo({ tipo: "anio", anio: 2026 }), "Año 2026");
+  assert.equal(m.inicioPeriodoKey(t4), "2026-10");
+  assert.equal(m.finPeriodoKey(t4), "2026-12");
+  assert.equal(m.nombreArchivoEstado(t4), "Estado de resultados - 4o trimestre 2026 oct-dic.xlsx");
+  assert.equal(m.encabezadoColumna({ tipo: "trimestre", parcial: false, desde: "2026-07-01", hasta: "2026-09-30" }), "T3 2026");
+  const filas = m.filasParaExcel(m.lineasEstado(NOV, OCT).filas);
+  assert.equal(filas.find((f) => f.concepto === "Menos: Costo de lo vendido").actual, -57111.8);
+  assert.equal(filas[0].actual, null);
+});
+
+test("interpretarEstado trimestral habla de trimestre y mensualiza", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const out = interpretarEstado(NOV, OCT, { tipo: "trimestre", parcial: true, dias: 71, dias_periodo: 92, desde: "2026-10-01" }, { gastosFijosMes: 13799 });
+  assert.match(out.lectura[0], /primeros 71 días del trimestre/);
+  assert.match(out.lectura[0], /al mes\./);
 });

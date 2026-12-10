@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { eliminarCitaAdmin, puedeEliminarCitas } from "../../lib/citaEliminar";
 import { CalendarDays } from "lucide-react";
 import { C_LIGHT, BRAND } from "../../constants";
 import { PageHero } from "../../components/AdminChrome";
@@ -825,6 +826,21 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
                   {esCitaNoShow(detalleSimple) ? "No se presentó" : "Cancelar cita"}
                 </Btn>
               )}
+              {puedeEliminarCitas(usuario) && (
+                <Btn
+                  ol
+                  col={C.red}
+                  dis={guardando}
+                  onClick={async () => {
+                    if (await eliminarCitaAdmin(detalleSimple)) {
+                      setDetalleSimple(null);
+                      await cargarMes();
+                    }
+                  }}
+                >
+                  Borrar
+                </Btn>
+              )}
               <Btn ol col={C.textMid} onClick={() => setDetalleSimple(null)}>
                 Cerrar
               </Btn>
@@ -1201,11 +1217,18 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
                               </Tag>
                             )}
                           </div>
-                          {(mode === "admin" || mode === "vendedor") && puedeCancelarCitaCaja(ocupada) && (
-                            <div style={{ marginTop: 10 }}>
-                              <Btn sm ol col={C.red} onClick={() => cancelarCitaAgenda(ocupada)} dis={guardando}>
-                                {esCitaNoShow(ocupada) ? "No se presentó" : "Cancelar cita"}
-                              </Btn>
+                          {(((mode === "admin" || mode === "vendedor") && puedeCancelarCitaCaja(ocupada)) || puedeEliminarCitas(usuario)) && (
+                            <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {(mode === "admin" || mode === "vendedor") && puedeCancelarCitaCaja(ocupada) && (
+                                <Btn sm ol col={C.red} onClick={() => cancelarCitaAgenda(ocupada)} dis={guardando}>
+                                  {esCitaNoShow(ocupada) ? "No se presentó" : "Cancelar cita"}
+                                </Btn>
+                              )}
+                              {puedeEliminarCitas(usuario) && (
+                                <Btn sm ol col={C.red} dis={guardando} onClick={async () => { if (await eliminarCitaAdmin(ocupada)) await cargarMes(); }}>
+                                  Borrar
+                                </Btn>
+                              )}
                             </div>
                           )}
                           {mode === "doctora" && (
