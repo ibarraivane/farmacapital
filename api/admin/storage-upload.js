@@ -45,6 +45,19 @@ async function ensureCortesBucket(supabaseUrl, serviceKey) {
   }
 }
 
+async function productoSinFoto(supabaseUrl, serviceKey, productoId) {
+  try {
+    const r = await fetch(`${supabaseUrl}/rest/v1/productos?id=eq.${productoId}&select=imagen_url`, {
+      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+    });
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return Array.isArray(rows) && rows.length === 1 && !String(rows[0]?.imagen_url || '').trim();
+  } catch {
+    return false;
+  }
+}
+
 async function handler(req, res) {
   // Hobby: máx. 12 funciones. El expediente RH vive aquí (?type=rh-documento).
   if (isRhDocumentoRequest(req)) {
@@ -85,7 +98,14 @@ async function handler(req, res) {
   if (bucket !== 'cortes') {
     const isAdmin = await validateAdminSession(supabaseUrl, serviceKey, sessionToken);
     if (!isAdmin) {
-      return res.status(403).json({ ok: false, error: 'admin_required' });
+      // Vendedoras: solo la primera foto de un producto que aún no tiene.
+      const productoId = String(req.headers['x-producto-id'] || '').trim();
+      const permitido = bucket === 'productos'
+        && /^\d+$/.test(productoId)
+        && await productoSinFoto(supabaseUrl, serviceKey, productoId);
+      if (!permitido) {
+        return res.status(403).json({ ok: false, error: 'admin_required', message: 'Solo un administrador puede cambiar una foto que ya existe.' });
+      }
     }
   }
 

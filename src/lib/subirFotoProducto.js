@@ -46,6 +46,7 @@ export async function subirFotoProducto({
         "X-Session-Token": tok,
         "X-Bucket": "productos",
         "X-File-Name": fileName,
+        ...(productoId != null && productoId !== "" ? { "X-Producto-Id": String(productoId) } : {}),
       },
       body: file,
     });
@@ -73,7 +74,17 @@ export async function subirFotoProducto({
       p_producto_id: pid,
       p_patch: { imagen_url: publicUrl, imagen_mobile_url: publicUrl },
     });
-    if (updErr) throw updErr;
+    if (updErr) {
+      // Vendedora: puede poner la primera foto de un producto que no tiene.
+      if (!/admin|gerente|rol|permis/i.test(String(updErr.message || ""))) throw updErr;
+      const { data: r2, error: e2 } = await supabase.rpc("empleado_poner_foto_producto", {
+        p_session_token: tok,
+        p_producto_id: pid,
+        p_url: publicUrl,
+      });
+      if (e2) throw e2;
+      if (r2 && r2.success === false) throw new Error(r2.error || "No se guardó la foto");
+    }
   }
 
   return { publicUrl };
