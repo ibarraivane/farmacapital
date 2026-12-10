@@ -255,6 +255,8 @@ function etiquetaOrigenGasto(origen) {
   if (!origen || origen === "manual") return "a mano";
   if (origen === "recepcion") return "Recibir";
   if (origen === "gasto_fijo") return "fijo";
+  if (origen === "caja") return "caja";
+  if (origen === "ajuste_corte") return "ajuste corte";
   return origen;
 }
 

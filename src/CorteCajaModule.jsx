@@ -22,6 +22,8 @@ import {
   recargoServiciosPorMetodo,
 } from "./utils/corteTicket";
 import { corteBloqueaGuardado, parseCorteTurnoRpc } from "./lib/corteSesion";
+import { resumenDiferencia } from "./lib/cajaSalidas";
+import AjustesCorteModal from "./modules/caja/AjustesCorteModal";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
@@ -319,6 +321,16 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   useEffect(() => { if (tab==="historial") fetchCortes(); }, [tab, fetchCortes]);
 
   const [revisandoDif, setRevisandoDif] = useState(null);
+  const [ajustandoCorte, setAjustandoCorte] = useState(null);
+  const [salidasTurno, setSalidasTurno] = useState(null);
+  useEffect(() => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return;
+    supabase.rpc("empleado_salidas_caja", { p_session_token: tok }).then(({ data }) => {
+      if (data && data.success) setSalidasTurno(data);
+    }).catch(() => {});
+  }, []);
+  const puedeAjustar = ["admin", "gerente"].includes(usuario?.rol);
   const [diferenciasRevisadas, setDiferenciasRevisadas] = useState(() => new Set());
 
   const marcarDiferenciaEnterada = async (corteId) => {
@@ -849,6 +861,21 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                 </div>
               </div>
 
+              {salidasTurno?.salidas?.length > 0 && (
+                <div style={{background:C.card,borderRadius:12,border:`1px solid ${C.border}`,padding:16}}>
+                  <div style={{color:C.textMid,fontSize:11,fontWeight:700,letterSpacing:.5,marginBottom:6}}>SALIDAS DE EFECTIVO DEL TURNO · {fmt(salidasTurno.total)}</div>
+                  {salidasTurno.salidas.map((x) => (
+                    <div key={x.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12,color:C.text,padding:"2px 0"}}>
+                      <span>{x.tipo === "pago_proveedor" ? "Pago a" : x.tipo === "gasto" ? "Gasto:" : "Retiro:"} {x.proveedor || x.concepto || ""}</span>
+                      <strong>{fmt(x.monto)}</strong>
+                    </div>
+                  ))}
+                  <div style={{color:C.textDim,fontSize:10,marginTop:6,lineHeight:1.45}}>
+                    Ese dinero ya no está en el cajón y el corte ya lo descuenta. Cuenta solo lo que hay.
+                  </div>
+                </div>
+              )}
+
               {resumenServicios?.operaciones > 0 && (
                 <div style={{background:C.amberDim,borderRadius:12,border:`1px solid ${C.amber}35`,padding:16}}>
                   <div style={{color:C.amber,fontSize:11,fontWeight:700,letterSpacing:.5,marginBottom:6}}>PAGOS DE SERVICIO (POS)</div>
@@ -948,6 +975,8 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                     const dif    = parseFloat(c.diferencia||0);
                     const dc     = dif===0?C.green:dif>0?C.amber:C.red;
                     const dt     = dif===0?"✓":dif>0?`▲ +${fmt(dif)}`:`▼ ${fmt(dif)}`;
+                    const rd     = resumenDiferencia(c);
+                    const dca    = rd.cuadra?C.green:rd.ajustada>0?C.amber:C.red;
                     const fecha  = new Date(c.fecha);
                     return (
                       <tr key={c.id||i} style={{background:i%2===0?"transparent":C.card+"80"}}>
@@ -966,9 +995,32 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                         <td data-label="Contó" style={{padding:"9px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{c.contado_por||"—"}</td>
                         <td data-label="Fondo" style={{padding:"9px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{fmt(c.fondo_inicial)}</td>
                         <td data-label="Ef. declarado" style={{padding:"9px 12px",color:C.green,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{fmt(c.efectivo_declarado)}</td>
-                        <td data-label="Ef. sistema" style={{padding:"9px 12px",color:C.blue,borderBottom:`1px solid ${C.border}`}}>{fmt(c.efectivo_sistema)}</td>
-                        <td data-label="Diferencia" style={{padding:"9px 12px",borderBottom:`1px solid ${C.border}`}}><span style={{color:dc,fontWeight:700}}>{dt}</span></td>
+                        <td data-label="Ef. sistema" style={{padding:"9px 12px",color:C.blue,borderBottom:`1px solid ${C.border}`}}>
+                          {fmt(c.efectivo_sistema)}
+                          {Number(c.salidas_efectivo) > 0 ? (
+                            <div style={{color:C.textMid,fontSize:10,whiteSpace:"nowrap"}} title={(c.salidas||[]).map((x)=>`${x.proveedor||x.concepto||x.tipo} ${fmt(x.monto)}`).join(" · ")}>
+                              ya restó salidas {fmt(c.salidas_efectivo)}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td data-label="Diferencia" style={{padding:"9px 12px",borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
+                          <span style={{color:rd.tieneAjustes?C.textDim:dc,fontWeight:700,textDecoration:rd.tieneAjustes?"line-through":undefined}}>{dt}</span>
+                          {rd.tieneAjustes ? (
+                            <div style={{color:dca,fontWeight:800,fontSize:12}} title={`${rd.ajustes} ajuste(s)`}>
+                              → {rd.cuadra ? "✓ cuadra" : (rd.ajustada > 0 ? `+${fmt(rd.ajustada)}` : fmt(rd.ajustada))}
+                            </div>
+                          ) : null}
+                        </td>
                         <td data-label="Revisión" style={{padding:"9px 12px",borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
+                          {puedeAjustar ? (
+                            <button
+                              type="button"
+                              onClick={() => setAjustandoCorte(c)}
+                              style={{ ...btnSecondary, padding: "4px 8px", fontSize: 10, marginRight: 6, borderColor: C.blue, color: C.blue }}
+                            >
+                              Ajustar
+                            </button>
+                          ) : null}
                           {dif === 0 ? (
                             <span style={{ color: C.textMid, fontSize: 11 }}>—</span>
                           ) : (c.diferencia_revisada || diferenciasRevisadas.has(Number(c.id))) ? (
@@ -1035,6 +1087,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
           )}
         </div>
       )}
+      <AjustesCorteModal corte={ajustandoCorte} onClose={() => setAjustandoCorte(null)} onCambio={fetchCortes} />
       <OnboardingTour tourId="caja" usuario={usuario} />
     </div>
   );

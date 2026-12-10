@@ -87,6 +87,7 @@ import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador"
 import OnboardingTour from "../../../components/OnboardingTour";
 import { TOURS } from "../../../utils/tours";
 import PagoServiciosPanel, { rpcRegistrarPagoServicio } from "./PagoServiciosPanel";
+import SalidaCajaModal from "../../caja/SalidaCajaModal";
 import { printServicioTicket } from "../../../utils/servicioTicket";
 import AperturaCajaModal from "./AperturaCajaModal";
 import { NuevaDevolucionModal } from "../../../DevolucionesModule";
@@ -943,6 +944,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   /** Solo celular / pantalla muy estrecha: carrito en modal + barra Carrito/total/? (no afecta escritorio). */
   const isMobilePos = useMediaQuery("(max-width: 768px)");
   const [tab,setTab]         = useState(initialTab); // venta | online | consultas | servicios
+  const [salidaCajaOpen, setSalidaCajaOpen] = useState(false);
   const [productos,setProds] = useState([]);
   const [cart,setCart]       = useState([]);
   // Compra de personal (precio de empleado): manda el carrito a aprobación
@@ -3812,6 +3814,17 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               {l}
             </button>
           ))}
+          <button type="button" onClick={()=>setSalidaCajaOpen(true)} title="Pago a proveedor, gasto o retiro con dinero del cajón" style={{
+            padding:isMobilePos ? "8px 12px" : "6px 12px",
+            borderRadius:8,
+            border:`1px solid ${C.border}`,
+            background:"#fff",color:C.text,
+            fontSize: isMobilePos ? 12 : isNarrow ? 11 : 12,
+            fontWeight:700,
+            cursor:"pointer",
+            whiteSpace:"nowrap",
+            flexShrink:0,
+          }}>↗ Salida de efectivo</button>
           <button type="button" onClick={()=>onNavigate?.("caja")} style={{
             padding:isMobilePos ? "8px 12px" : "6px 12px",
             borderRadius:8,
@@ -5125,6 +5138,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           }}
         />
       )}
+      <SalidaCajaModal open={salidaCajaOpen} onClose={()=>setSalidaCajaOpen(false)} />
       <OnboardingTour ref={posTourRef} tourId="pos" usuario={usuario} showFab={!isMobilePos} />
     </div>
   );
