@@ -33,11 +33,12 @@ test("la hoja diario no correlaciona v.fecha_local sin agrupar", () => {
   expect(patch).toContain("public.rpc_transacciones_mes");
 });
 
-test("Dashboard y Transacciones muestran el PDF del mes", () => {
+test("el PDF mensual se reemplazó por el estado de resultados en línea", () => {
   const dash = readFileSync(join(__dirname, "../DashboardModule.jsx"), "utf8");
   const tx = readFileSync(join(__dirname, "../TransaccionesTab.jsx"), "utf8");
-  expect(dash).toMatch(/<BotonesReporte[^>]*mostrarPdf/);
-  expect(tx).toMatch(/<BotonesReporte[^>]*mostrarPdf/);
+  expect(dash).not.toMatch(/<BotonesReporte[^>]*mostrarPdf/);
+  expect(tx).not.toMatch(/<BotonesReporte[^>]*mostrarPdf/);
+  expect(dash).toContain("Estado de resultados");
 });
 
 test("botón Excel usa rolEsAdmin (admin o gerente) y el SQL pide fn_require_admin", () => {

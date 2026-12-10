@@ -60,7 +60,7 @@ test("si hubo recargas con tarjeta, el flujo las muestra fuera del cajón", asyn
 test("en Gastos la nómina se describe como semanal de viernes", async () => {
   render(<FlujoCajaTab usuario={{ nombre: "Ivan Ibarra" }} demoBundle={FLUJO_DEMO_BUNDLE} />);
   await userEvent.click(screen.getByRole("tab", { name: "Gastos" }));
-  expect(await screen.findByText(/Nómina \(viernes\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/compras de Recibir entran solos/)).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByDisplayValue("Renta"), "nomina");
   expect(screen.getByPlaceholderText(/Nómina viernes/i)).toBeInTheDocument();
   expect(screen.getByText(/nómina: cada viernes/i)).toBeInTheDocument();

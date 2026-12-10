@@ -27,10 +27,10 @@ import {
   pctBarra,
 } from "./lib/flujoCaja";
 import { desgloseCobroServicios } from "./lib/pagoServicio";
+import EstadoResultados from "./modules/finanzas/EstadoResultados";
+import GastosFijosPanel from "./modules/finanzas/GastosFijosPanel";
 
 const C = C_LIGHT;
-
-const TITLE_RESULTADOS = "Disponible cuando el sistema sepa cuánto costó lo que vendiste.";
 
 const MESES_LARGOS = [
   "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -164,10 +164,11 @@ function FlujoRails({ sub, onSub, periodo, onPeriodo, mesVista, mesActual, onMes
         onChange={onSub}
         items={[
           { id: "flujo", label: "Flujo", Icon: Banknote },
-          { id: "resultados", label: "Resultados · pronto", Icon: BarChart3, disabled: true, title: TITLE_RESULTADOS },
+          { id: "resultados", label: "Estado de resultados", Icon: BarChart3 },
           { id: "gastos", label: "Gastos", Icon: Receipt },
         ]}
       />
+      {sub === "resultados" ? null : (
       <div className="fc-flujo-period-wrap">
         <SegmentedNav
           size="sm"
@@ -185,6 +186,7 @@ function FlujoRails({ sub, onSub, periodo, onPeriodo, mesVista, mesActual, onMes
           <FlujoMesNav mesVista={mesVista} mesActual={mesActual} onMesVista={onMesVista} />
         ) : null}
       </div>
+      )}
     </div>
   );
 }
@@ -229,6 +231,7 @@ function formVacio() {
     monto: "",
     proveedor: "",
     es_recurrente: false,
+    extraordinario: false,
   };
 }
 
@@ -240,11 +243,19 @@ function formDesdeGasto(g) {
     monto: g?.monto != null && g.monto !== "" ? String(g.monto) : "",
     proveedor: g?.proveedor || "",
     es_recurrente: Boolean(g?.es_recurrente),
+    extraordinario: String(g?.subcategoria || "").toLowerCase() === "extraordinario",
   };
 }
 
 function gastoEsEditable(g) {
-  return !g?.origen || g.origen === "manual";
+  return !g?.origen || g.origen === "manual" || g.origen === "gasto_fijo";
+}
+
+function etiquetaOrigenGasto(origen) {
+  if (!origen || origen === "manual") return "a mano";
+  if (origen === "recepcion") return "Recibir";
+  if (origen === "gasto_fijo") return "fijo";
+  return origen;
 }
 
 function payloadGasto(form) {
@@ -258,6 +269,7 @@ function payloadGasto(form) {
     es_recurrente: Boolean(form.es_recurrente),
     periodicidad: periodicidadGasto(form.categoria, form.es_recurrente),
     afecta_pl: gastoAfectaPl(form.categoria, true),
+    subcategoria: form.extraordinario ? "extraordinario" : "",
   };
 }
 
@@ -273,9 +285,9 @@ function moneyCell(n, { color, weight } = {}) {
   };
 }
 
-export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle }) {
+export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle, initialSub }) {
   const esDemo = Boolean(demoBundle);
-  const [sub, setSub] = useState("flujo");
+  const [sub, setSub] = useState(() => (["flujo", "resultados", "gastos"].includes(initialSub) ? initialSub : "flujo"));
   const [periodo, setPeriodo] = useState("mes");
   const [mesVista, setMesVista] = useState(() => mesActualMexico());
   const [bundle, setBundle] = useState(() => (demoBundle ? parseFlujoBundle(demoBundle) : null));
@@ -350,7 +362,9 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
 
   const empezarEdicion = (g) => {
     if (!gastoEsEditable(g)) {
-      showToast("Esa salida la armó el sistema. No se corrige a mano.", "warning");
+      showToast(g?.origen === "recepcion"
+        ? "Esta compra viene de Recibir: corrige el total del ticket allá."
+        : "Esa salida la armó el sistema. No se corrige a mano.", "warning");
       return;
     }
     setEditingId(g.id);
@@ -485,6 +499,17 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
     />
   );
 
+
+  if (sub === "resultados") {
+    return (
+      <div>
+        {rails}
+        <div id="flujo-panel-resultados" role="tabpanel" aria-labelledby="flujo-tab-resultados">
+          <EstadoResultados showConfirm={showConfirm} />
+        </div>
+      </div>
+    );
+  }
 
   if (loading && !bundle) {
     return (
@@ -713,9 +738,11 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
           tabIndex={0}
         >
           <p style={{ color: C.textMid, fontSize: 12.5, lineHeight: 1.5, margin: "0 0 16px", maxWidth: "78ch" }}>
-            Las ventas y los cortes entran solos. La liquidación de recargas se resta sola: no la captures otra vez.
-            Nómina (viernes), renta, luz y pago a Nadro o Levic los escribes tú. El recibo de nómina no se copia solo.
+            Las ventas, los cortes y las compras de Recibir entran solos. La liquidación de recargas se resta sola.
+            Sueldos y suscripciones van en Gastos fijos (se registran solos). Lo demás —luz, una reparación— lo escribes aquí.
           </p>
+
+          {!esDemo ? <GastosFijosPanel onCambio={cargar} showConfirm={showConfirm} /> : null}
 
           <Box id="flujo-alta-gasto" style={{ padding: 16, marginBottom: 16, border: editingId ? `1px solid ${C.blue}55` : undefined }}>
             <div style={{ color: C.text, fontWeight: 800, fontSize: 14, marginBottom: 10 }}>
@@ -778,6 +805,14 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
                   ? "Recurrente (nómina: cada viernes)"
                   : "Recurrente (entra a comprometido 30 días)"}
               </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: C.text, paddingBottom: 8 }} title="No se repite: va aparte en el estado de resultados">
+                <input
+                  type="checkbox"
+                  checked={form.extraordinario}
+                  onChange={(e) => setForm((f) => ({ ...f, extraordinario: e.target.checked }))}
+                />
+                Extraordinario (no se repite)
+              </label>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <Btn col={BRAND.primary} onClick={registrar} dis={saving || (!usuario && !esDemo)}>
                   {saving ? "Guardando…" : (editingId ? "Guardar cambios" : "Guardar")}
@@ -816,7 +851,8 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
                     <td style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}` }}>{etiquetaCategoriaGasto(g.categoria)}</td>
                     <td style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}`, color: C.text, fontWeight: 600 }}>{g.concepto}</td>
                     <td style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}` }}>
-                      <Tag sm col={g.origen === "manual" ? C.textMid : C.teal}>{g.origen === "manual" ? "a mano" : g.origen}</Tag>
+                      <Tag sm col={g.origen === "manual" ? C.textMid : C.teal}>{etiquetaOrigenGasto(g.origen)}</Tag>
+                      {String(g.subcategoria || "").toLowerCase() === "extraordinario" ? <Tag sm col={C.amber}>extra</Tag> : null}
                     </td>
                     <td style={{ padding: "10px 12px", borderBottom: `1px solid ${C.border}`, color: C.textDim, fontSize: 11 }}>
                       {g.afecta_pl === false ? "No (inventario)" : "Sí"}
