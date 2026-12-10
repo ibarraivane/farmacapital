@@ -10,6 +10,7 @@ export const FLUJO_DEMO_BUNDLE = {
   entro: -30.5,
   quedo: -210.5,
   en_caja_hoy: 1208.86,
+  efectivo_cajon: { fuente: "turno_abierto", monto: 1530.5, desde: "2026-09-05T15:10:00Z", turnos: [{ fondo: 500 }] },
   salio: { total: 180, medicamento: 0, nomina: 0, otros_gastos: 0, liquidacion_mp: 180 },
   completitud: { incompleta: true, mes: "2026-09", sin_compra: false },
   cubetas: {

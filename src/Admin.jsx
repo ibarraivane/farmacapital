@@ -2497,7 +2497,7 @@ export default function FarmaCapitalAdmin(){
       case "inv":
         return <InventarioHub initialTab={invInitialTab} usuario={usuario} onNavigate={setPageAndSave}/>;
       case "recibir":
-        return <RecepcionModule ocultarMontos={usuario?.rol === "vendedor"} />;
+        return <RecepcionModule ocultarMontos={usuario?.rol === "vendedor"} puedeAutorizar={["admin", "gerente"].includes(usuario?.rol)} />;
       case "rrhh": return <RRHHModule/>;
       case "caja":  return <CorteCajaModule usuario={usuario} onCerrarSesion={logout}/>;
       case "cof":      return <COFEPRISModule/>;

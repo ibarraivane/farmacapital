@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { ScanLine, History, ArrowLeft, AlertTriangle } from "lucide-react";
+import PagoTicketModal from "./modules/recepcion/PagoTicketModal";
+import { ScanLine, History, ArrowLeft, AlertTriangle, ShieldCheck } from "lucide-react";
 import { C_LIGHT, BRAND } from "./constants";
 import { supabase } from "./supabase";
 import { AyudaDesplegable, showToast } from "./ui";
@@ -44,6 +45,7 @@ import { useCatalogoVivo } from "./hooks/useCatalogoVivo";
 import { productoTieneFotoInventario } from "./hooks/useProductoImagenes";
 import RecepcionHistorial from "./components/RecepcionHistorial";
 import { avisarRecibirActualizado } from "./lib/recibirBadge";
+import PorAutorizarPanel from "./modules/recepcion/PorAutorizarPanel";
 
 const PRODUCTOS_SELECT_RECIBIR =
   "id,nombre,sku,codigo_barras,descripcion,activo,costo,precio,tipo,imagen_url,imagen_mobile_url";
@@ -222,7 +224,7 @@ function ProveedorCombo({ id, value, onChange, onCommit, proveedores, C, style }
   );
 }
 
-export default function RecepcionModule({ ocultarMontos = false }) {
+export default function RecepcionModule({ ocultarMontos = false, puedeAutorizar = false }) {
   const C = C_LIGHT;
   const isMobile = useMediaQuery("(max-width: 768px)");
   const scanRef = useRef(null);
@@ -236,6 +238,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [doc, setDoc] = useState(null);
+  const [pagoTicket, setPagoTicket] = useState(null);
   const [proveedores, setProveedores] = useState([]);
   const [productos, setProductos] = useState([]);
 
@@ -264,8 +267,16 @@ export default function RecepcionModule({ ocultarMontos = false }) {
   const scanIdleRef = useRef(null);
   /** Ticket que ya trajo renglones (PDF/CSV o pedido vivo): la pistola no inventa líneas. */
   const ticketListaRef = useRef(false);
-  /** "recibir" captura el ticket; "historia" solo consulta lo ya comprado. */
+  /** "recibir" captura el ticket; "historia" solo consulta lo ya comprado; "autorizar" (admin) revisa antes de que entre al inventario. */
   const [vista, setVista] = useState("recibir");
+  const [porAutorizar, setPorAutorizar] = useState(0);
+  useEffect(() => {
+    if (!puedeAutorizar) return undefined;
+    let vivo = true;
+    supabase.rpc("admin_recepcion_por_autorizar_conteo", { p_session_token: getSessionToken() })
+      .then(({ data, error }) => { if (vivo && !error) setPorAutorizar(Number(data) || 0); });
+    return () => { vivo = false; };
+  }, [puedeAutorizar, vista]);
 
   useEffect(() => {
     setBloqueaReloadApp(!!doc || !!pendiente, "recibir");
@@ -1029,13 +1040,13 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     const verdesSinStock = recepcionItemsVerdeSinStock(lista);
     let msg;
     if (grisPendiente > 0) {
-      msg = `Hay ${grisPendiente} sin escanear. ¿Recibir las ${confirmadosOk} confirmadas y dejar ${grisPendiente} pendiente${grisPendiente === 1 ? "" : "s"} en Recibir?`;
+      msg = `Hay ${grisPendiente} sin escanear. ¿Mandar a autorizar las ${confirmadosOk} confirmadas y dejar ${grisPendiente} pendiente${grisPendiente === 1 ? "" : "s"} en Recibir?`;
     } else if (verdesSinStock.length > 0) {
       msg = `Hay ${verdesSinStock.length} confirmado${verdesSinStock.length === 1 ? "" : "s"} sin lote en anaquel. ¿Entrar ese stock a Inventario/POS ahora?`;
     } else if (yaEnAnaquel) {
       msg = "¿Cerrar? Se guardan las caducidades de caja. No se vuelve a sumar lo que ya está en anaquel.";
     } else {
-      msg = `¿Cerrar recepción de ${confirmadosOk} renglón${confirmadosOk === 1 ? "" : "es"}? El stock entra ahora.`;
+      msg = `¿Cerrar recepción de ${confirmadosOk} renglón${confirmadosOk === 1 ? "" : "es"}? Se manda a "Por autorizar": entra al inventario y al POS cuando un administrador lo autorice.`;
     }
     if (!window.confirm(msg)) return;
     const tok = sessionTok();
@@ -1068,18 +1079,22 @@ export default function RecepcionModule({ ocultarMontos = false }) {
     }
     const estado = applied?.estado;
     const siguenPendientes = (applied?.sin_confirmar || 0) > 0 && estado === "borrador";
+    if (!siguenPendientes) {
+      const totalTicket = Number(applied?.total_ticket ?? doc?.total_ticket ?? String(totalTicket).replace(",", ".")) || null;
+      setPagoTicket({ id: applied?.id || doc.id, proveedor: applied?.proveedor || doc?.proveedor || proveedor, total: totalTicket });
+    }
     if (siguenPendientes) {
-      showToast(`Entró lo confirmado. Quedan ${applied.sin_confirmar} pendiente${applied.sin_confirmar === 1 ? "" : "s"} en Recibir.`, "warning");
+      showToast(`Lo confirmado se mandó a autorizar. Quedan ${applied.sin_confirmar} pendiente${applied.sin_confirmar === 1 ? "" : "s"} en Recibir.`, "warning");
       return;
     }
     if (estado === "pendiente_alta") {
-      showToast(`Stock recibido. ${applied.pendientes_alta} código(s) no están en catálogo — quedan pendientes de alta.`, "warning");
+      showToast(`Enviado a autorizar. ${applied.pendientes_alta} código(s) no están en catálogo — quedan pendientes de alta.`, "warning");
     } else {
       const quedan = pendientes.filter((t) => t.id !== doc.id).length;
       showToast(
         quedan > 0
           ? "Guardado. Toca el siguiente proveedor."
-          : `Recepción confirmada · ${applied?.piezas || 0} pzas`,
+          : `Enviado a autorizar · ${applied?.piezas || 0} pzas. Entra al inventario cuando lo autoricen.`,
         "success",
       );
     }
@@ -1118,7 +1133,8 @@ export default function RecepcionModule({ ocultarMontos = false }) {
       {[
         { id: "recibir", label: "Recibir", Icon: ScanLine },
         { id: "historia", label: "Historia", Icon: History },
-      ].map(({ id, label, Icon }) => {
+        ...(puedeAutorizar ? [{ id: "autorizar", label: "Por autorizar", Icon: ShieldCheck, badge: porAutorizar }] : []),
+      ].map(({ id, label, Icon, badge }) => {
         const activo = vista === id;
         return (
           <button
@@ -1136,11 +1152,30 @@ export default function RecepcionModule({ ocultarMontos = false }) {
           >
             <Icon size={15} strokeWidth={2.1} />
             {label}
+            {badge > 0 ? (
+              <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: C.red, color: "#fff", fontSize: 11, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                {badge}
+              </span>
+            ) : null}
           </button>
         );
       })}
     </div>
   );
+
+  if (vista === "autorizar" && puedeAutorizar) {
+    return (
+      <div style={{ padding: isMobile ? "12px 16px 32px" : "18px 24px 40px", maxWidth: 1280 }}>
+        <div style={{ marginBottom: 16 }}>
+          <h2 style={{ margin: 0, color: C.text, fontSize: 20, fontWeight: 800, display: "flex", alignItems: "center", gap: 8 }}>
+            <ScanLine size={22} strokeWidth={2.2} /> Recibir
+          </h2>
+        </div>
+        {tabBar}
+        <PorAutorizarPanel onConteo={setPorAutorizar} />
+      </div>
+    );
+  }
 
   if (vista === "historia") {
     return (
@@ -1687,7 +1722,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
                       {verdeMentira
                         ? " · CONFIRMADO SIN STOCK — toca Guardar lo confirmado"
                         : ok
-                          ? ` · cad ${formatCaducidadMesAnio(it.fecha_caducidad)}`
+                          ? ` · cad ${formatCaducidadMesAnio(it.fecha_caducidad)}${it.revision_estado === "pendiente" && !it.lote_id ? " · por autorizar" : ""}`
                           : " · toca para grabar · falta caducidad"}
                       {it.lote_distinto && !ok ? " · lote distinto al piso" : ""}
                     </div>
@@ -1763,6 +1798,7 @@ export default function RecepcionModule({ ocultarMontos = false }) {
           </div>
         </div>
       )}
+      <PagoTicketModal ticket={pagoTicket} onClose={() => setPagoTicket(null)} />
     </div>
   );
 }

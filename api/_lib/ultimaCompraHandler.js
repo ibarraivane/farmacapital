@@ -81,7 +81,7 @@ async function registrarDesdeRecepcion(supabaseUrl, serviceKey, recepcionId) {
   const items = await rest(
     supabaseUrl,
     serviceKey,
-    `recepcion_items?recepcion_id=eq.${encodeURIComponent(recepcionId)}&confirmado=eq.true&pendiente_alta=eq.false&producto_id=not.is.null&select=producto_id,costo_estimado`,
+    `recepcion_items?recepcion_id=eq.${encodeURIComponent(recepcionId)}&confirmado=eq.true&pendiente_alta=eq.false&revision_estado=eq.autorizado&producto_id=not.is.null&select=producto_id,costo_estimado`,
   );
 
   const ids = [...new Set((items || []).map((i) => Number(i.producto_id)).filter(Boolean))];

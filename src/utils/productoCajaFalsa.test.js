@@ -207,3 +207,18 @@ test("caja real no cambia el PVP al cobrar", () => {
   };
   expect(productoConPvpMostrador(alka)).toBe(alka);
 });
+
+describe("blister: caja → blisters → piezas se abre sola", () => {
+  const { blistersDisponibles, piezasSueltasDisponibles, puedeAbrirCajaParaPiezas, cajasAAbrirParaPiezas } = require("./productoCajaFalsa");
+  const amox = { venta_unidad: true, unidades_por_caja: 10, piezas_por_blister: 5, stock_unidades: 1, stock_blisters: 0, precio: 120, precio_unidad: 14 };
+  test("blisters disponibles cuenta cajas cerradas", () => {
+    expect(blistersDisponibles(amox, 1)).toBe(2);
+    expect(blistersDisponibles({ ...amox, stock_blisters: 1 }, 0)).toBe(1);
+    expect(blistersDisponibles({ ...amox, piezas_por_blister: 0, stock_blisters: 0 }, 3)).toBe(0);
+  });
+  test("piezas: sueltas + blisters + cajas, sin abrir a mano", () => {
+    expect(puedeAbrirCajaParaPiezas(amox)).toBe(true);
+    expect(piezasSueltasDisponibles({ ...amox, stock_blisters: 1 }, 1)).toBe(1 + 5 + 10);
+    expect(cajasAAbrirParaPiezas(amox, 1, 4)).toBe(0);
+  });
+});

@@ -5,6 +5,11 @@ import { modoVentaDeLinea } from "./precioUnidad";
 // FARMACAPITAL — Offline Sale Queue
 // Guarda ventas en IndexedDB cuando no hay internet
 // Sincroniza automáticamente al reconectarse
+//
+// Nota (promos miércoles): si una venta con promo de paquete se
+// encola offline y se reenvía después de medianoche (hora MX), el
+// servidor ya no reconoce la promo y rechaza el cobro (Total mismatch
+// o tope). Caso raro; no se reescribe el precio al sincronizar.
 // ═══════════════════════════════════════════════════════════
 
 const DB_NAME    = "FarmaCapitalDB";

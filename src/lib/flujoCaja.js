@@ -95,12 +95,11 @@ export function labelSemana(lunesIso) {
 export function textoCompletitud(completitud) {
   const c = completitud || {};
   if (c.incompleta === false) {
-    return "Captura del período completa: hay nómina, renta y pago a proveedor (o marcaste “sin compra”).";
+    return "Captura del período completa: hay nómina y compras a proveedor (o marcaste “sin compra”).";
   }
   const faltan = [];
   if (!c.tiene_nomina) faltan.push("nómina de esta semana (viernes)");
-  if (!c.tiene_renta) faltan.push("renta");
-  if (!c.tiene_proveedor && !c.sin_compra) faltan.push("pago a proveedor");
+  if (!c.tiene_proveedor && !c.sin_compra) faltan.push("compras a proveedor");
   if (!faltan.length) {
     return "Captura incompleta — no es que hayas gastado $0.";
   }

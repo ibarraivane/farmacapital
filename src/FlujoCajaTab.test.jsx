@@ -24,9 +24,11 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getByText("De los cortes de caja")).toBeInTheDocument();
   expect(screen.getByText("Todo de liquidación Mercado Pago")).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar")).toBeInTheDocument();
-  expect(screen.getByText("Dinero contado hasta hoy")).toBeInTheDocument();
+  expect(screen.getByText("Efectivo en el cajón")).toBeInTheDocument();
+  expect(screen.getByText("$1,530.50")).toBeInTheDocument();
+  expect(screen.getByText(/Acumulado desde la apertura: \$1,208\.86/)).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar este mes")).toBeInTheDocument();
-  expect(screen.getByText(/La nómina se paga los viernes/)).toBeInTheDocument();
+  expect(screen.getByText(/gastos fijos entran solos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Capturar gastos" })).toBeInTheDocument();
   expect(screen.getByText("Este mes no compré a proveedor")).toBeInTheDocument();
   expect(screen.getByText("Recargas: el cobro ya está contado")).toBeInTheDocument();
@@ -35,7 +37,6 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getAllByText("$-30.50").length).toBeGreaterThanOrEqual(1);
   expect(screen.getByText("$180.00")).toBeInTheDocument();
   expect(screen.getAllByText("$-210.50").length).toBeGreaterThanOrEqual(1);
-  expect(screen.getByText("$1,208.86")).toBeInTheDocument();
   const visible = document.body.textContent;
   expect(visible).not.toMatch(/total_general|costo_liquidacion|\bv1\b|RRHH|semilla|cubeta|pass-through|P&L|consulta 4/i);
   expect(visible).not.toMatch(/\bpiso\b/i);
@@ -60,7 +61,7 @@ test("si hubo recargas con tarjeta, el flujo las muestra fuera del cajón", asyn
 test("en Gastos la nómina se describe como semanal de viernes", async () => {
   render(<FlujoCajaTab usuario={{ nombre: "Ivan Ibarra" }} demoBundle={FLUJO_DEMO_BUNDLE} />);
   await userEvent.click(screen.getByRole("tab", { name: "Gastos" }));
-  expect(await screen.findByText(/Nómina \(viernes\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/compras de Recibir entran solos/)).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByDisplayValue("Renta"), "nomina");
   expect(screen.getByPlaceholderText(/Nómina viernes/i)).toBeInTheDocument();
   expect(screen.getByText(/nómina: cada viernes/i)).toBeInTheDocument();

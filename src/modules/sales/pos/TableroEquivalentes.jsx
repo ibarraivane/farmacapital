@@ -28,7 +28,7 @@ function PlaceholderFoto({ texto, C }) {
   );
 }
 
-function TarjetaProducto({ producto, onSelect, onAdd, estadoStock, diferencia, fotoDe }) {
+function TarjetaProducto({ producto, onSelect, onAdd, estadoStock, diferencia, fotoDe, promoDe, onAddPromo }) {
   const C = C_LIGHT;
   const foto = fotoTarjeta(producto, fotoDe);
   const [fotoRota, setFotoRota] = useState(false);
@@ -39,6 +39,7 @@ function TarjetaProducto({ producto, onSelect, onAdd, estadoStock, diferencia, f
   const subtitulo = posSubtituloProducto(producto) || producto.sku;
   const estado = estadoStock?.(producto) || {};
   const agotado = Boolean(estado.agotado);
+  const promo = typeof promoDe === "function" ? promoDe(producto) : null;
   return (
     <article style={{ border: `1px solid ${C.border}`, borderRadius: 12, background: C.card, padding: 10, display: "flex", flexDirection: "column", gap: 6, minWidth: 0, height: "100%", boxSizing: "border-box" }}>
       <button type="button" onClick={() => onSelect(producto)} aria-label={`Ver ficha de ${titulo}`} style={{ border: 0, padding: 0, background: "transparent", cursor: "pointer", textAlign: "left", color: "inherit", font: "inherit", display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
@@ -54,6 +55,11 @@ function TarjetaProducto({ producto, onSelect, onAdd, estadoStock, diferencia, f
             <PlaceholderFoto texto={producto.marca || titulo} C={C} />
           )}
         </div>
+        {promo ? (
+          <span data-testid="promo-hoy-badge" style={{ alignSelf: "flex-start", fontSize: 11, fontWeight: 900, borderRadius: 7, padding: "3px 8px", background: C.greenDim, color: C.greenDark || C.green }}>
+            🏷️ Promo hoy · {promo.etiqueta}
+          </span>
+        ) : null}
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 900, color: C.text, lineHeight: 1.2 }}>{titulo}</div>
           {producto.marca && !titulo.toLowerCase().includes(String(producto.marca).toLowerCase()) && (
@@ -80,6 +86,11 @@ function TarjetaProducto({ producto, onSelect, onAdd, estadoStock, diferencia, f
         <span style={{ fontSize: 17, fontWeight: 900, color: C.blue }}>{$(producto.precio)}</span>
         <button type="button" disabled={agotado} onClick={() => onAdd(producto)} style={{ minHeight: 40, padding: "8px 13px", border: 0, borderRadius: 9, background: agotado ? C.border : C.blue, color: agotado ? C.textDim : "#fff", fontSize: 12, fontWeight: 850, cursor: agotado ? "not-allowed" : "pointer" }}>Agregar</button>
       </div>
+      {promo && !agotado && typeof onAddPromo === "function" ? (
+        <button type="button" onClick={() => onAddPromo(producto, promo)} style={{ minHeight: 38, border: 0, borderRadius: 9, background: C.greenDark || C.green, color: "#fff", fontSize: 12, fontWeight: 850, cursor: "pointer" }}>
+          Agregar {promo.piezas} por {$(promo.precioPaquete)}
+        </button>
+      ) : null}
     </article>
   );
 }
@@ -109,28 +120,28 @@ function MarcoTablero({ titulo, children }) {
 }
 
 /** Búsqueda genérica (leche, pañal…): mismas tarjetas, sin agrupar por activo. */
-export function TableroResultados({ productos, titulo, onSelect, onAdd, estadoStock }) {
+export function TableroResultados({ productos, titulo, onSelect, onAdd, estadoStock, promoDe, onAddPromo }) {
   const fotoDe = useImagenesPrincipales();
   if (!productos?.length) return null;
   return (
     <MarcoTablero titulo={titulo}>
       <div className="pos-related-products-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 8, alignItems: "stretch" }}>
-        {productos.map((p) => <TarjetaProducto key={p.id} producto={p} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} />)}
+        {productos.map((p) => <TarjetaProducto key={p.id} producto={p} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} promoDe={promoDe} onAddPromo={onAddPromo} />)}
       </div>
     </MarcoTablero>
   );
 }
 
-export default function TableroEquivalentes({ grupo, onSelect, onAdd, estadoStock }) {
+export default function TableroEquivalentes({ grupo, onSelect, onAdd, estadoStock, promoDe, onAddPromo }) {
   const fotoDe = useImagenesPrincipales();
   if (!grupo?.total) return null;
   const otras = [...(grupo.otroContenido || []), ...(grupo.otrasPresentaciones || [])];
   const idsOtroContenido = new Set((grupo.otroContenido || []).map((p) => p.id));
   return (
     <MarcoTablero titulo={`${grupo.total} opciones con ${etiquetaSustanciaVisible(grupo.etiqueta)}${grupo.mostrados && grupo.mostrados < grupo.total ? ` · mostrando ${grupo.mostrados}` : ""}`}>
-      <Seccion titulo={grupo.etiquetaDirecta || "Lo que buscaste"} productos={grupo.coincidenciasDirectas} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} />
-      <Seccion titulo="Misma presentación" productos={grupo.mismaConfiguracion} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} />
-      <Seccion titulo="Otras presentaciones" productos={otras} diferencia={(p) => idsOtroContenido.has(p.id) ? "Cambia contenido" : "Cambia forma, vía o concentración"} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} />
+      <Seccion titulo={grupo.etiquetaDirecta || "Lo que buscaste"} productos={grupo.coincidenciasDirectas} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} promoDe={promoDe} onAddPromo={onAddPromo} />
+      <Seccion titulo="Misma presentación" productos={grupo.mismaConfiguracion} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} promoDe={promoDe} onAddPromo={onAddPromo} />
+      <Seccion titulo="Otras presentaciones" productos={otras} diferencia={(p) => idsOtroContenido.has(p.id) ? "Cambia contenido" : "Cambia forma, vía o concentración"} onSelect={onSelect} onAdd={onAdd} estadoStock={estadoStock} fotoDe={fotoDe} promoDe={promoDe} onAddPromo={onAddPromo} />
     </MarcoTablero>
   );
 }

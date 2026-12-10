@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
-import { Tag, TrendingUp } from "lucide-react";
+import { Tag, TrendingUp, Store } from "lucide-react";
 import { C_LIGHT } from "./constants";
 import { SegmentedNav } from "./components/SegmentedNav";
 import { PageHero } from "./components/AdminChrome";
 import { supabase } from "./supabase";
 import { showToast } from "./ui";
 import { hoyISOMexico } from "./lib/fecha";
+import PromosPosMostrador from "./modules/promos/PromosPosMostrador";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", accent:"#16a34a", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
@@ -301,7 +302,7 @@ export default function PromocionesModule({ onNavigate }) {
   const fetchProds = useCallback(async () => {
     const { data, error } = await supabase
       .from("productos")
-      .select("id,nombre,precio")
+      .select("id,nombre,precio,costo")
       .eq("activo", true)
       .order("nombre");
     if (error) {
@@ -328,12 +329,14 @@ export default function PromocionesModule({ onNavigate }) {
           onChange={setTab}
           items={[
             { id: "promos", label: "Promociones activas", Icon: Tag },
+            { id: "mostrador", label: "Promos de mostrador", Icon: Store },
             { id: "precios", label: "Precios vs competencia", Icon: TrendingUp },
           ]}
         />
       </div>
 
       {tab==="promos"  && <Promociones productos={productos}/>}
+      {tab==="mostrador" && <PromosPosMostrador productos={productos}/>}
       {tab==="precios" && <ReferenciasPrecioRedirect onNavigate={onNavigate}/>}
     </div>
   );
