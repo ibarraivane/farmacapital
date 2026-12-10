@@ -26,7 +26,7 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getByText("Faltan gastos por capturar")).toBeInTheDocument();
   expect(screen.getByText("Dinero contado hasta hoy")).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar este mes")).toBeInTheDocument();
-  expect(screen.getByText(/La nómina se paga los viernes/)).toBeInTheDocument();
+  expect(screen.getByText(/gastos fijos entran solos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Capturar gastos" })).toBeInTheDocument();
   expect(screen.getByText("Este mes no compré a proveedor")).toBeInTheDocument();
   expect(screen.getByText("Recargas: el cobro ya está contado")).toBeInTheDocument();
@@ -60,7 +60,7 @@ test("si hubo recargas con tarjeta, el flujo las muestra fuera del cajón", asyn
 test("en Gastos la nómina se describe como semanal de viernes", async () => {
   render(<FlujoCajaTab usuario={{ nombre: "Ivan Ibarra" }} demoBundle={FLUJO_DEMO_BUNDLE} />);
   await userEvent.click(screen.getByRole("tab", { name: "Gastos" }));
-  expect(await screen.findByText(/Nómina \(viernes\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/compras de Recibir entran solos/)).toBeInTheDocument();
   await userEvent.selectOptions(screen.getByDisplayValue("Renta"), "nomina");
   expect(screen.getByPlaceholderText(/Nómina viernes/i)).toBeInTheDocument();
   expect(screen.getByText(/nómina: cada viernes/i)).toBeInTheDocument();

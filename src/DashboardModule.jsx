@@ -5,6 +5,7 @@ import {
   Banknote,
   Building2,
   CalendarRange,
+  FileBarChart,
   LayoutDashboard,
   PieChart,
   RefreshCw,
@@ -392,6 +393,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
   const [loading, setLoading] = useState(true);
   const [panelTab, setPanelTab] = useState(() => loadDashboardInitialTab(initialTab || (soloTransacciones ? "transacciones" : "operacion")));
   const [tabOrder, setTabOrder] = useState(loadDashboardTabOrder);
+  const [flujoNav, setFlujoNav] = useState({ sub: "flujo", n: 0 });
   const dragTabId = useRef(null);
   const [periodo, setPeriodo] = useState("mes");
   const [rep, setRep] = useState(null);
@@ -963,7 +965,17 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
         </div>
         <div style={{display:"flex",gap:10,alignItems:"center",flexShrink:0,flexWrap:"wrap"}}>
           <div className="fc-dash-greet" style={{color:C.textMid,fontSize:12}}><strong style={{color:C.text}}>{saludoUsuario(usuario?.nombre)}</strong> 👋</div>
-          <BotonesReporte rol={usuario?.rol} mostrarPdf />
+          <BotonesReporte rol={usuario?.rol} />
+          {!soloTransacciones ? (
+            <button
+              type="button"
+              onClick={() => { setFlujoNav((x) => ({ sub: "resultados", n: x.n + 1 })); setPanelTab("flujo"); }}
+              style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 14px",borderRadius:8,border:`1px solid ${BRAND.primary}`,background:BRAND.primary,color:"#fff",cursor:"pointer",fontWeight:700,fontSize:12}}
+            >
+              <FileBarChart size={13} strokeWidth={2.1} aria-hidden />
+              Estado de resultados
+            </button>
+          ) : null}
           <button type="button" onClick={()=>{ fetchAll(); if(panelTab==="resumen"||panelTab==="margen") fetchRep(); }} style={{display:"inline-flex",alignItems:"center",gap:6,padding:"7px 14px",borderRadius:8,border:`1px solid ${C.border}`,background:"transparent",color:C.textMid,cursor:"pointer",fontWeight:700,fontSize:12}}>
             <RefreshCw size={13} strokeWidth={2.1} aria-hidden />
             Actualizar
@@ -1118,7 +1130,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
 
       {panelTab==="flujo" && (
         <DashPanel tabId="flujo">
-        <FlujoCajaTab usuario={usuario} setPage={setPage} showConfirm={showConfirm} />
+        <FlujoCajaTab key={flujoNav.n} initialSub={flujoNav.sub} usuario={usuario} setPage={setPage} showConfirm={showConfirm} />
         </DashPanel>
       )}
 
