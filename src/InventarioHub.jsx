@@ -147,7 +147,7 @@ export default function InventarioHub({ initialTab, usuario, onNavigate }) {
           <SkeletonCard height={120} />
         </div>
       }>
-        {enRecibir && <RecepcionModule ocultarMontos={modoConsulta} />}
+        {enRecibir && <RecepcionModule ocultarMontos={modoConsulta} puedeAutorizar={["admin", "gerente"].includes(usuario?.rol)} />}
         {tab === "catalogo" && (
           <InventarioModule
             modoConsulta={modoConsulta}

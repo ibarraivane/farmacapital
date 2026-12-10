@@ -306,7 +306,13 @@ export function recepcionItemEnAnaquel(it) {
 /** Confirmado en pantalla pero sin stock en anaquel. */
 export function recepcionItemVerdeSinStock(it) {
   if (!it) return false;
+  if (it.revision_estado === "pendiente") return false; // Por autorizar: entra al autorizarlo
   return !!(it.confirmado && it.fecha_caducidad && !it.lote_id && !it.pendiente_alta);
+}
+
+/** Confirmado y esperando que un admin lo autorice (todavía no está en inventario). */
+export function recepcionItemPorAutorizar(it) {
+  return !!(it && it.confirmado && !it.lote_id && it.revision_estado === "pendiente");
 }
 
 export function recepcionItemsVerdeSinStock(items) {

@@ -4,6 +4,7 @@ import {
   resolverEscaneoRecepcion,
   recepcionItemEnAnaquel,
   recepcionItemVerdeSinStock,
+  recepcionItemPorAutorizar,
   recepcionItemsVerdeSinStock,
   pedidoEsperaEntrada,
   formatoFechaRecepcionTicket,
@@ -186,6 +187,13 @@ describe("recepcionItemVerdeSinStock", () => {
     const it = { confirmado: true, fecha_caducidad: "2027-06-01", lote_id: null, pendiente_alta: false };
     expect(recepcionItemEnAnaquel(it)).toBe(false);
     expect(recepcionItemVerdeSinStock(it)).toBe(true);
+  });
+
+  test("por autorizar (sin lote) no es verde mentiroso: entra al autorizarlo", () => {
+    const it = { confirmado: true, fecha_caducidad: "2027-06-01", lote_id: null, pendiente_alta: false, revision_estado: "pendiente" };
+    expect(recepcionItemVerdeSinStock(it)).toBe(false);
+    expect(recepcionItemPorAutorizar(it)).toBe(true);
+    expect(recepcionItemPorAutorizar({ ...it, lote_id: 5 })).toBe(false);
   });
 
   test("pendiente de alta no cuenta como verde mentiroso", () => {
