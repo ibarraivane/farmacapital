@@ -8,6 +8,7 @@
 import { esServicio } from "./servicioSalud";
 import { opcionesTiendaCompra, fmtPrecioRef } from "./preciosReferencia";
 import { normalizeProveedorCompra, parseCostoTicket, proveedorCompraVisible } from "./ultimaCompra";
+import { claveSustancia, clasificarRelacionProducto } from "../utils/equivalentesPos";
 
 export const STOCK_MIN_DEFAULT = 5;
 export const NIVELES_PEDIDO = ["AGOTADO", "CRÍTICO", "BAJO"];
@@ -118,15 +119,77 @@ export function filasAlertaStockAnaquel(rows) {
   return (Array.isArray(rows) ? rows : []).filter((p) => p?.bajo_pedido !== true && !esServicio(p));
 }
 
-export function nivelStockUrgencia(p, stockPorIdentidad) {
+/** Índice sustancia → productos con piezas (activos, no bajo pedido, no servicio). */
+export function indiceSustanciaConStock(productos, stockPorIdentidad) {
+  const map = new Map();
+  for (const p of productos || []) {
+    if (p?.activo === false || p?.bajo_pedido === true || esServicio(p)) continue;
+    const k = claveSustancia(p);
+    if (!k) continue;
+    const piezas = stockParaComprar(p, stockPorIdentidad);
+    if (piezas <= 0) continue;
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push({ p, piezas });
+  }
+  return map;
+}
+
+export function coberturaAgotado(p, indice) {
+  const k = claveSustancia(p);
+  const cands = (k && indice.get(k)) || [];
+  const sust = cands
+    .filter((c) => String(c.p.id) !== String(p.id))
+    .map((c) => ({ id: c.p.id, nombre: c.p.nombre, piezas: c.piezas, relacion: clasificarRelacionProducto(c.p, p) }))
+    .filter((c) => c.relacion !== "ninguna")
+    .sort((a, b) => (a.relacion === "otra_forma") - (b.relacion === "otra_forma") || b.piezas - a.piezas);
+  const exactos = sust.filter((s) => s.relacion !== "otra_forma");
+  return {
+    nivel: exactos.length ? "cubierto" : sust.length ? "otra_dosis" : "sin_sustituto",
+    sustitutos: sust.slice(0, 4),
+    piezasEquivalentes: exactos.reduce((a, s) => a + s.piezas, 0),
+  };
+}
+
+/**
+ * senal = [tuvo_lote, ventas_90d, ultima_venta] de empleado_senales_compra.
+ * Devuelve: "comprar" | "cubierto" | "nunca_surtido" | "no_resurtir" | null (no está agotado)
+ */
+export function estadoAgotado(p, { stockPorIdentidad, indice, senal } = {}) {
+  if (p?.activo === false || p?.bajo_pedido === true || esServicio(p)) return null;
+  if (esCodigoRepetido(p, stockPorIdentidad)) return null;
+  if (stockParaComprar(p, stockPorIdentidad) > 0) return null;
+  if (p.no_resurtir) return "no_resurtir";
+  const [tuvoLote, v90] = senal || [false, 0];
+  if (!tuvoLote && !(v90 > 0)) return "nunca_surtido";
+  if (!p.siempre_tener && coberturaAgotado(p, indice).nivel === "cubierto") return "cubierto";
+  return "comprar";
+}
+
+/**
+ * opts.senales: Map|object id → [tuvo_lote, ventas_90d, ultima_venta]
+ * opts.indice: índice sustancia (si falta se arma aquí).
+ * Si no hay senales, se asume [true, 1] (mejor mostrar de más).
+ */
+export function nivelStockUrgencia(p, stockPorIdentidad, opts = {}) {
   // Bajo pedido no es hueco de anaquel: nunca entra a agotados / stock bajo / pedir.
   if (p?.bajo_pedido === true || esServicio(p)) return null;
   // Mismo nombre con otra dosis o presentación se juzga solo. El código repetido no.
   if (esCodigoRepetido(p, stockPorIdentidad)) return null;
+  if (p?.no_resurtir) return null;
   const min = stockMinimoEfectivo(p);
   const stock = stockParaComprar(p, stockPorIdentidad);
   const pct = min > 0 ? stock / min : 0;
-  if (stock === 0) return "AGOTADO";
+  if (stock === 0) {
+    const indice = opts.indice || indiceSustanciaConStock([], stockPorIdentidad);
+    const senales = opts.senales;
+    let senal = [true, 1];
+    if (senales) {
+      const raw = typeof senales.get === "function" ? senales.get(String(p.id)) ?? senales.get(p.id) : senales[p.id] ?? senales[String(p.id)];
+      senal = raw || [true, 1];
+    }
+    const est = estadoAgotado(p, { stockPorIdentidad, indice, senal });
+    return est === "comprar" ? "AGOTADO" : null;
+  }
   if (pct <= 0.5) return "CRÍTICO";
   if (pct <= 1) return "BAJO";
   if (pct <= 1.5) return "PRONTO";
@@ -222,11 +285,21 @@ export function metaCompraDeProducto(p, refsMap = {}) {
   };
 }
 
-export function clasificarAlertas(productos) {
+export function optsUrgenciaDesdeProductos(productos, stockPorIdentidad, senales) {
+  const stockMap = stockPorIdentidad || stockVisiblePorIdentidad(productos);
+  return {
+    stockPorIdentidad: stockMap,
+    indice: indiceSustanciaConStock(productos, stockMap),
+    senales: senales || null,
+  };
+}
+
+export function clasificarAlertas(productos, senales) {
   const buckets = { AGOTADO: [], CRÍTICO: [], BAJO: [], PRONTO: [] };
   const stockPorIdentidad = stockVisiblePorIdentidad(productos);
+  const opts = optsUrgenciaDesdeProductos(productos, stockPorIdentidad, senales);
   for (const p of productos || []) {
-    const nivel = nivelStockUrgencia(p, stockPorIdentidad);
+    const nivel = nivelStockUrgencia(p, stockPorIdentidad, opts);
     if (!nivel) continue;
     buckets[nivel].push(p);
   }
@@ -239,9 +312,10 @@ export function clasificarAlertas(productos) {
   };
 }
 
-export function filaReporteDe(p, stockPorIdentidad) {
+export function filaReporteDe(p, stockPorIdentidad, opts = {}) {
   const tienda = p.mejorTienda;
   const stock = stockParaComprar(p, stockPorIdentidad);
+  const cob = coberturaAgotado(p, opts.indice || new Map());
   return {
     id: p.id,
     nombre: p.nombre || "",
@@ -250,7 +324,7 @@ export function filaReporteDe(p, stockPorIdentidad) {
     stock,
     stock_minimo: stockMinimoEfectivo(p),
     sugerido: cantidadSugerida(p, stock),
-    urgencia: nivelStockUrgencia(p, stockPorIdentidad),
+    urgencia: nivelStockUrgencia(p, stockPorIdentidad, opts),
     surtidor: tienda?.label || "",
     surtidorId: tienda?.fuente || "",
     precio: tienda?.precio ?? null,
@@ -258,16 +332,22 @@ export function filaReporteDe(p, stockPorIdentidad) {
       .slice(1)
       .map((o) => `${o.label} ${fmtPrecioRef(o.precio)}`)
       .join(" · "),
+    equivalente: cob.sustitutos
+      .filter((s) => s.relacion !== "otra_forma")
+      .slice(0, 2)
+      .map((s) => `${s.nombre} (${s.piezas})`)
+      .join(" · "),
     producto: p,
   };
 }
 
-export function filasReporte(productos) {
+export function filasReporte(productos, senales) {
   const stockPorIdentidad = stockVisiblePorIdentidad(productos);
+  const opts = optsUrgenciaDesdeProductos(productos, stockPorIdentidad, senales);
   return (productos || [])
-    .map((p) => ({ p, nivel: nivelStockUrgencia(p, stockPorIdentidad) }))
+    .map((p) => ({ p, nivel: nivelStockUrgencia(p, stockPorIdentidad, opts) }))
     .filter((x) => x.nivel)
-    .map(({ p, nivel }) => ({ ...filaReporteDe(p, stockPorIdentidad), urgencia: nivel }))
+    .map(({ p, nivel }) => ({ ...filaReporteDe(p, stockPorIdentidad, opts), urgencia: nivel }))
     .sort((a, b) => {
       const d = (ORDEN_URGENCIA[a.urgencia] ?? 9) - (ORDEN_URGENCIA[b.urgencia] ?? 9);
       if (d) return d;
@@ -275,6 +355,41 @@ export function filasReporte(productos) {
       if (sa) return sa;
       return String(a.nombre).localeCompare(String(b.nombre), "es");
     });
+}
+
+/** Filas de agotados cubiertos por equivalente (para hoja Excel aparte). */
+export function filasCubiertosEquivalente(productos, senales) {
+  const stockPorIdentidad = stockVisiblePorIdentidad(productos);
+  const indice = indiceSustanciaConStock(productos, stockPorIdentidad);
+  const out = [];
+  for (const p of productos || []) {
+    const senalRaw = senales
+      ? (typeof senales.get === "function" ? senales.get(String(p.id)) ?? senales.get(p.id) : senales[p.id] ?? senales[String(p.id)])
+      : [true, 1];
+    const senal = senalRaw || [true, 1];
+    if (estadoAgotado(p, { stockPorIdentidad, indice, senal }) !== "cubierto") continue;
+    const cob = coberturaAgotado(p, indice);
+    out.push({
+      id: p.id,
+      nombre: p.nombre || "",
+      sku: p.sku || "",
+      codigo_barras: p.codigo_barras || "",
+      stock: 0,
+      stock_minimo: stockMinimoEfectivo(p),
+      sugerido: 0,
+      urgencia: "CUBIERTO",
+      surtidor: "",
+      surtidorId: "",
+      precio: null,
+      alternativas: "",
+      equivalente: cob.sustitutos
+        .filter((s) => s.relacion !== "otra_forma")
+        .map((s) => `${s.nombre} (${s.piezas})`)
+        .join(" · "),
+      producto: p,
+    });
+  }
+  return out.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
 }
 
 export function agruparFilasPorSurtidor(filas) {
@@ -305,6 +420,13 @@ const HEADERS_REPORTE = [
   "Otras opciones",
 ];
 
+const HEADERS_CUBIERTOS = [
+  "Producto",
+  "SKU",
+  "Código de barras",
+  "Equivalente con piezas",
+];
+
 function filaAoa(f) {
   return [
     f.urgencia,
@@ -320,7 +442,7 @@ function filaAoa(f) {
   ];
 }
 
-export function buildReporteReabastoSheets(filas) {
+export function buildReporteReabastoSheets(filas, cubiertos = []) {
   const agotados = (filas || []).filter((f) => f.urgencia === "AGOTADO");
   const bajo = (filas || []).filter((f) => f.urgencia === "CRÍTICO" || f.urgencia === "BAJO");
   const pronto = (filas || []).filter((f) => f.urgencia === "PRONTO");
@@ -335,6 +457,7 @@ export function buildReporteReabastoSheets(filas) {
     ["Agotados (stock 0)", agotados.length],
     ["Críticos / bajo (≤ mínimo)", bajo.length],
     ["Pronto (cerca del mínimo)", pronto.length],
+    ["Cubiertos por equivalente", (cubiertos || []).length],
     [],
     ["Surtidor", "Líneas a pedir", "Total estimado"],
     ...grupos.map((g) => [
@@ -349,14 +472,19 @@ export function buildReporteReabastoSheets(filas) {
     Agotados: [HEADERS_REPORTE, ...agotados.map(filaAoa)],
     "Stock bajo": [HEADERS_REPORTE, ...bajo.map(filaAoa)],
     "Por surtidor": [HEADERS_REPORTE, ...grupos.flatMap((g) => g.filas.map(filaAoa))],
+    "Cubiertos por equivalente": [
+      HEADERS_CUBIERTOS,
+      ...(cubiertos || []).map((f) => [f.nombre, f.sku, f.codigo_barras, f.equivalente || ""]),
+    ],
   };
 }
 
-export function itemsParaPedir(productos, { incluirPronto = false } = {}) {
+export function itemsParaPedir(productos, { incluirPronto = false, senales } = {}) {
   const stockPorIdentidad = stockVisiblePorIdentidad(productos);
+  const opts = optsUrgenciaDesdeProductos(productos, stockPorIdentidad, senales);
   return (productos || [])
     .filter((p) => {
-      const n = nivelStockUrgencia(p, stockPorIdentidad);
+      const n = nivelStockUrgencia(p, stockPorIdentidad, opts);
       if (!n) return false;
       if (incluirPronto) return true;
       return NIVELES_PEDIDO.includes(n);

@@ -4,13 +4,18 @@ import {
   calcMejorTiendaPedido,
   cantidadSugerida,
   clasificarAlertas,
+  coberturaAgotado,
+  estadoAgotado,
   filasReporte,
   idFuenteSurtidor,
+  indiceSustanciaConStock,
   itemsParaPedir,
   filasAlertaStockAnaquel,
   nivelStockUrgencia,
   opcionesPedidoProducto,
+  stockVisiblePorIdentidad,
 } from "./reporteReabasto";
+import { claveSustancia } from "../utils/equivalentesPos";
 
 const prod = (over = {}) => ({
   id: 1,
@@ -224,6 +229,102 @@ describe("reporte", () => {
     expect(sheets.Agotados[1][1]).toBe("Agua");
     expect(sheets["Stock bajo"][1][1]).toBe("Amox");
     expect(sheets["Por surtidor"].length).toBe(3);
+    expect(sheets["Cubiertos por equivalente"][0][3]).toBe("Equivalente con piezas");
     expect(itemsParaPedir(productos)).toHaveLength(2);
+  });
+});
+
+describe("estadoAgotado / cobertura por sustancia", () => {
+  test("Vivradoxil cubierto por Doxiciclina alpharma; siempre_tener → comprar", () => {
+    const vivra = prod({
+      id: 10,
+      nombre: "Vivradoxil doxiciclina 100 mg",
+      principio_activo: "Doxiciclina",
+      concentracion: "100 mg",
+      forma_farmaceutica: "Tableta",
+      presentacion: "10 tabletas",
+      stock: 0,
+    });
+    const alpha = prod({
+      id: 11,
+      nombre: "Doxiciclina 100 mg alpharma",
+      principio_activo: "Doxiciclina",
+      concentracion: "100 mg",
+      forma_farmaceutica: "Tableta",
+      presentacion: "10 tabletas",
+      stock: 8,
+    });
+    const stockPorIdentidad = stockVisiblePorIdentidad([vivra, alpha]);
+    const indice = indiceSustanciaConStock([vivra, alpha], stockPorIdentidad);
+    expect(coberturaAgotado(vivra, indice).nivel).toBe("cubierto");
+    expect(estadoAgotado(vivra, { stockPorIdentidad, indice, senal: [true, 2, "2026-11-01"] })).toBe("cubierto");
+    expect(estadoAgotado(
+      { ...vivra, siempre_tener: true },
+      { stockPorIdentidad, indice, senal: [true, 2, "2026-11-01"] },
+    )).toBe("comprar");
+    expect(clasificarAlertas([vivra, alpha]).agotados.map((p) => p.id)).toEqual([]);
+    expect(clasificarAlertas([{ ...vivra, siempre_tener: true }, alpha]).agotados.map((p) => p.id)).toEqual([10]);
+  });
+
+  test("Advil 200 mg cápsula agotado + Adopren 600 mg tableta → comprar (otra dosis no cubre)", () => {
+    const advil = prod({
+      id: 20,
+      nombre: "Advil 200 mg",
+      principio_activo: "Ibuprofeno",
+      concentracion: "200 mg",
+      forma_farmaceutica: "Cápsula",
+      presentacion: "20 cápsulas",
+      stock: 0,
+    });
+    const adopren = prod({
+      id: 21,
+      nombre: "Adopren 600 mg",
+      principio_activo: "Ibuprofeno",
+      concentracion: "600 mg",
+      forma_farmaceutica: "Tableta",
+      presentacion: "10 tabletas",
+      stock: 4,
+    });
+    const stockPorIdentidad = stockVisiblePorIdentidad([advil, adopren]);
+    const indice = indiceSustanciaConStock([advil, adopren], stockPorIdentidad);
+    expect(coberturaAgotado(advil, indice).nivel).toBe("otra_dosis");
+    expect(estadoAgotado(advil, { stockPorIdentidad, indice, senal: [true, 5, "2026-12-01"] })).toBe("comprar");
+  });
+
+  test("Rexona (PA antitranspirante) + Axe → comprar (claveSustancia vacía)", () => {
+    const rexona = prod({
+      id: 30,
+      nombre: "Rexona Clinical",
+      principio_activo: "antitranspirante",
+      stock: 0,
+    });
+    const axe = prod({
+      id: 31,
+      nombre: "Axe Dark Temptation",
+      principio_activo: "antitranspirante",
+      stock: 4,
+    });
+    expect(claveSustancia(rexona)).toBe("");
+    const stockPorIdentidad = stockVisiblePorIdentidad([rexona, axe]);
+    const indice = indiceSustanciaConStock([rexona, axe], stockPorIdentidad);
+    expect(estadoAgotado(rexona, { stockPorIdentidad, indice, senal: [true, 1, "2026-10-01"] })).toBe("comprar");
+  });
+
+  test("señal nunca surtido y no_resurtir", () => {
+    const p = prod({ id: 40, nombre: "Algo", stock: 0, principio_activo: "Paracetamol", concentracion: "500 mg", forma_farmaceutica: "Tableta" });
+    const stockPorIdentidad = stockVisiblePorIdentidad([p]);
+    const indice = indiceSustanciaConStock([p], stockPorIdentidad);
+    expect(estadoAgotado(p, { stockPorIdentidad, indice, senal: [false, 0] })).toBe("nunca_surtido");
+    expect(estadoAgotado(
+      { ...p, no_resurtir: true },
+      { stockPorIdentidad, indice, senal: [true, 9, "2026-12-01"] },
+    )).toBe("no_resurtir");
+    expect(nivelStockUrgencia({ ...p, no_resurtir: true }, stockPorIdentidad)).toBe(null);
+    expect(nivelStockUrgencia(prod({ id: 41, stock: 2, stock_minimo: 10, no_resurtir: true }), stockPorIdentidad)).toBe(null);
+  });
+
+  test("amoxicilina/ac. clavulanico vs amoxicilina / ácido clavulánico → misma clave", () => {
+    expect(claveSustancia({ principio_activo: "amoxicilina/ac. clavulanico" }))
+      .toBe(claveSustancia({ principio_activo: "amoxicilina / ácido clavulánico" }));
   });
 });

@@ -1,4 +1,10 @@
-import { mapPagoServicio, mergeDetalleTurno, recargoServiciosPorMetodo, snapshotFromCorte } from "./corteTicket";
+import {
+  foliosDevolucionesDesdeSnap,
+  mapPagoServicio,
+  mergeDetalleTurno,
+  recargoServiciosPorMetodo,
+  snapshotFromCorte,
+} from "./corteTicket";
 
 describe("detalle de corte: recargas + ventas", () => {
   test("mapPagoServicio arma un renglón con folio SRV y el cobrado", () => {
@@ -100,5 +106,29 @@ describe("detalle de corte: recargas + ventas", () => {
     expect(snap.suma_tickets).toBe(214);
     expect(snap.sistema).toBe(214);
     expect(snap.devoluciones_efectivo).toBe(0);
+    expect(snap.devoluciones_folios).toEqual([]);
+  });
+
+  test("snapshotFromCorte lista folios DEV si vienen en detalle o dev_turno", () => {
+    const snap = snapshotFromCorte({
+      resultado: {
+        efectivo_sistema: 100,
+        fondo_inicial: 1000,
+        esperado: 1050,
+        diferencia: 0,
+        detalle_metodos: {
+          efectivo_devoluciones: 50,
+          devoluciones_folios: ["DEV-000021", "DEV-000022"],
+        },
+      },
+      turno: "matutino",
+      zTransac: [],
+    });
+    expect(snap.devoluciones_efectivo).toBe(50);
+    expect(snap.devoluciones_folios).toEqual(["DEV-000021", "DEV-000022"]);
+
+    expect(foliosDevolucionesDesdeSnap({
+      dev_turno: [{ folio: "DEV-9" }, { id: 10 }],
+    })).toEqual(["DEV-9", "DEV-10"]);
   });
 });

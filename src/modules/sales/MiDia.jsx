@@ -30,11 +30,41 @@ import {
 import TicketVenta from "../../components/tickets/TicketVenta";
 import { printTicket } from "../../utils/printTicket";
 import { printServicioTicket } from "../../utils/servicioTicket";
+import { printDevolucionTicket } from "../../utils/devolucionTicket";
 import { configRowsToMap, mergeFarmaciaConfig } from "../../constants/farmaciaFiscal";
 import { parseRpcJsonArray } from "../../utils/rpcJson";
 import { usePedidoTicketUrl } from "../../hooks/usePedidoTicketUrl";
 
 const C = C_LIGHT;
+
+const fmtMoney = (n) =>
+  `$${parseFloat(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const fmtAfectacionCorta = (n) => {
+  const v = parseFloat(n || 0);
+  if (!v) return fmtMoney(0);
+  return `${v > 0 ? "−" : "+"}${fmtMoney(Math.abs(v))}`;
+};
+
+function sumAfectacion(list) {
+  return (Array.isArray(list) ? list : []).reduce((a, d) => {
+    const v = parseFloat(d?.afectacion_neta ?? d?.afectacionNeta ?? 0);
+    return a + (Number.isFinite(v) ? v : 0);
+  }, 0);
+}
+
+function resumenLineasDev(d) {
+  const devuelve = Array.isArray(d?.devuelve)
+    ? d.devuelve
+    : Array.isArray(d?.devueltos) ? d.devueltos : [];
+  const lleva = Array.isArray(d?.se_lleva)
+    ? d.se_lleva
+    : Array.isArray(d?.entregados) ? d.entregados : [];
+  const nom = (it) => it?.nombre || it?.producto_nombre || "Producto";
+  const left = devuelve.map(nom).filter(Boolean).join(", ") || "—";
+  const right = lleva.map(nom).filter(Boolean).join(", ");
+  return right ? `${left} → ${right}` : left;
+}
 
 const fmtFechaLargaEs = (d) => {
   const meses = ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
@@ -194,6 +224,93 @@ function TicketsTurnoList({ tickets, onReimprimir, reimprimiendoId }) {
   );
 }
 
+function DevolucionesTurnoList({ items, onReimprimir, reimprimiendoId }) {
+  const list = Array.isArray(items) ? items : [];
+  return (
+    <section
+      aria-label="Devoluciones de tu turno"
+      style={{
+        background: C.card,
+        border: `1px solid ${C.border}`,
+        borderRadius: 14,
+        padding: "16px 18px",
+        marginBottom: 20,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+        <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, letterSpacing: 1.5 }}>
+          DEVOLUCIONES DE MI TURNO
+        </div>
+        <div style={{ color: C.textMid, fontSize: 11 }}>{list.length} registro{list.length === 1 ? "" : "s"}</div>
+      </div>
+      {!list.length ? (
+        <p style={{ margin: 0, color: C.textMid, fontSize: 13 }}>Sin devoluciones atendidas en este turno.</p>
+      ) : (
+        <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+          {list.map((d) => {
+            const id = d.id ?? d.devolucion_id;
+            const busy = reimprimiendoId === id;
+            const af = parseFloat(d.afectacion_neta ?? d.afectacionNeta ?? 0);
+            return (
+              <li
+                key={id || d.folio}
+                style={{
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 10,
+                  padding: "12px 14px",
+                  background: C.bg,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ minWidth: 0, flex: "1 1 160px" }}>
+                    <div style={{ color: C.text, fontWeight: 800, fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
+                      {d.folio || (id != null ? `DEV-${id}` : "DEV")}
+                    </div>
+                    <div style={{ color: C.textMid, fontSize: 12, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+                      {d.created_at || d.fecha ? fmtHora(new Date(d.created_at || d.fecha)) : "—"}
+                      {" · "}
+                      <span style={{ color: af > 0 ? C.red : af < 0 ? C.green : C.textMid, fontWeight: 700 }}>
+                        {fmtAfectacionCorta(af)}
+                      </span>
+                    </div>
+                    <div style={{ color: C.text, fontSize: 13, marginTop: 6, lineHeight: 1.35 }}>
+                      {resumenLineasDev(d)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onReimprimir?.(d)}
+                    disabled={busy || !onReimprimir || id == null}
+                    title="Reimprimir ticket"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "8px 12px",
+                      borderRadius: 8,
+                      border: `1px solid ${C.border}`,
+                      background: C.card,
+                      color: C.textMid,
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: busy ? "wait" : "pointer",
+                      opacity: busy ? 0.7 : 1,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Printer size={14} strokeWidth={2.3} aria-hidden />
+                    {busy ? "…" : "🖨"}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Logro({ icon: Icon, titulo, sub, col }) {
   return (
     <div style={{
@@ -252,12 +369,20 @@ export default function MiDia({ usuario, setPage }) {
     citasEnEspera: 0,
     bonosOn: false,
     ticketsTurno: [],
+    devTurno: [],
+    devMes: { n: 0, afectacion_neta: 0 },
+    devDeMisVentas: [],
+    afectacionTurno: 0,
+    netoTurno: 0,
+    afectacionMes: 0,
+    netoMes: 0,
   });
   const [jornada, setJornada] = useState(null);
   const [estadoTurno, setEstadoTurno] = useState({ turno: null, cubreAmbos: false, fuente: null });
   const [verTickets, setVerTickets] = useState(false);
   const [ticketReprint, setTicketReprint] = useState(null);
   const [reimprimiendoId, setReimprimiendoId] = useState(null);
+  const [reimprimiendoDevId, setReimprimiendoDevId] = useState(null);
   const [farmaciaConfig, setFarmaciaConfig] = useState(() => mergeFarmaciaConfig({}));
 
   useEffect(() => {
@@ -325,6 +450,29 @@ export default function MiDia({ usuario, setPage }) {
       setReimprimiendoId(null);
     }
   }, [farmaciaConfig, mapItemsBasico]);
+
+  const reimprimirDevolucion = useCallback(async (d) => {
+    const id = d?.id ?? d?.devolucion_id;
+    if (id == null) {
+      showToast("Esta devolución no tiene id para reimprimir.", "warning");
+      return;
+    }
+    setReimprimiendoDevId(id);
+    try {
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      if (!tok) throw new Error("Sesión expirada");
+      const { data: ticket, error } = await supabase.rpc("empleado_devolucion_ticket", {
+        p_session_token: tok,
+        p_devolucion_id: id,
+      });
+      if (error || !ticket) throw error || new Error("sin ticket");
+      printDevolucionTicket(ticket, farmaciaConfig);
+    } catch (e) {
+      showToast(e?.message || "No se pudo imprimir el ticket", "error");
+    } finally {
+      setReimprimiendoDevId(null);
+    }
+  }, [farmaciaConfig]);
 
   // Reloj vivo (solo para la hora visible).
   useEffect(() => {
@@ -481,6 +629,20 @@ export default function MiDia({ usuario, setPage }) {
       const ventasMes = sumarVentasConServicios(ventasPedMes, srvMes);
       const metaMes = parseFloat(configMap.meta_ventas_mes || 0);
 
+      // Devoluciones: cuentan a quien las atiende. afectacion_neta > 0 resta al día.
+      const devTurno = Array.isArray(snap.dev_turno) ? snap.dev_turno
+        : Array.isArray(snap.devTurno) ? snap.devTurno : [];
+      const devMesRaw = snap.dev_mes || snap.devMes || {};
+      const afectacionTurno = sumAfectacion(devTurno);
+      const afectacionMes = Number.isFinite(parseFloat(devMesRaw.afectacion_neta ?? devMesRaw.afectacionNeta))
+        ? parseFloat(devMesRaw.afectacion_neta ?? devMesRaw.afectacionNeta)
+        : 0;
+      const netoTurno = ventasTurno - afectacionTurno;
+      const netoMes = ventasMes - afectacionMes;
+      const devDeMisVentas = Array.isArray(snap.dev_de_mis_ventas)
+        ? snap.dev_de_mis_ventas
+        : Array.isArray(snap.devDeMisVentas) ? snap.devDeMisVentas : [];
+
       setData({
         ventasTurno, metaTurno, tickets, ticketsProducto, itemsTotales,
         ticketsConDosItems, ticketsConCliente,
@@ -490,6 +652,16 @@ export default function MiDia({ usuario, setPage }) {
         citasEnEspera: citasEspera,
         bonosOn: bonosActivos(configMap),
         ticketsTurno: ticketsTurnoDesdePedidosYServicios(pedTurno, srvTurno),
+        devTurno,
+        devMes: {
+          n: Number(devMesRaw.n ?? devMesRaw.count ?? 0) || 0,
+          afectacion_neta: afectacionMes,
+        },
+        devDeMisVentas,
+        afectacionTurno,
+        netoTurno,
+        afectacionMes,
+        netoMes,
       });
     } catch (e) {
       console.warn("[MiDia] cargarDatos:", e?.message || e);
@@ -525,9 +697,9 @@ export default function MiDia({ usuario, setPage }) {
     };
   }, [usuario, cargarDatos]);
 
-  // ── Derivados
-  const pctDia = data.metaTurno > 0 ? Math.round((data.ventasTurno / data.metaTurno) * 100) : 0;
-  const pctMes = data.metaMes > 0 ? Math.round((data.ventasMes / data.metaMes) * 100) : 0;
+  // ── Derivados (meta usa neto = ventas − afectación de devoluciones atendidas)
+  const pctDia = data.metaTurno > 0 ? Math.round((data.netoTurno / data.metaTurno) * 100) : 0;
+  const pctMes = data.metaMes > 0 ? Math.round((data.netoMes / data.metaMes) * 100) : 0;
   const faltaDia = Math.max(0, 100 - pctDia);
   // Prod/cruzada/cliente solo sobre tickets de producto.
   const denomProducto = data.ticketsProducto > 0 ? data.ticketsProducto : 0;
@@ -624,12 +796,21 @@ export default function MiDia({ usuario, setPage }) {
           <div style={{ fontSize: 54, fontWeight: 800, lineHeight: 1 }}>{pctDia}%</div>
           {data.metaTurno > 0 && (
             <div style={{ fontSize: 13, opacity: 0.85 }}>
-              del objetivo del turno · ventas de hoy
+              del objetivo del turno · neto de hoy
             </div>
           )}
         </div>
         <div style={{ background: "rgba(255,255,255,.25)", height: 14, borderRadius: 7, overflow: "hidden", marginBottom: 14 }}>
           <div style={{ width: `${Math.min(100, pctDia)}%`, height: "100%", background: "#fff", borderRadius: 7, transition: "width .5s ease" }} />
+        </div>
+        <div style={{ fontSize: 13, fontWeight: 600, opacity: 0.95, marginBottom: 10, fontVariantNumeric: "tabular-nums" }}>
+          Ventas {fmtMoney(data.ventasTurno)}
+          {" · "}
+          Devoluciones {data.afectacionTurno < 0
+            ? `+${fmtMoney(Math.abs(data.afectacionTurno))}`
+            : `−${fmtMoney(data.afectacionTurno)}`}
+          {" · "}
+          Neto {fmtMoney(data.netoTurno)}
         </div>
         <div style={{ fontSize: 14, fontWeight: 600, opacity: 0.95 }}>
           {data.metaTurno === 0
@@ -669,6 +850,25 @@ export default function MiDia({ usuario, setPage }) {
         />
       )}
 
+      <DevolucionesTurnoList
+        items={data.devTurno || []}
+        onReimprimir={reimprimirDevolucion}
+        reimprimiendoId={reimprimiendoDevId}
+      />
+
+      {(data.devDeMisVentas || []).length > 0 && (
+        <div style={{
+          marginBottom: 18, padding: "10px 14px", borderRadius: 10,
+          background: C.amberDim || `${C.amber}18`, border: `1px solid ${C.amber}40`,
+          color: C.textMid, fontSize: 12, lineHeight: 1.45,
+        }}>
+          {(data.devDeMisVentas || []).length === 1
+            ? "Hay 1 devolución sobre una venta tuya atendida por otra persona."
+            : `Hay ${data.devDeMisVentas.length} devoluciones sobre ventas tuyas atendidas por otra persona.`}
+          {" "}No restan de tu meta (cuentan a quien las atiende).
+        </div>
+      )}
+
       {/* ── SECCIÓN 4: TU MES ─────────────────────────────── */}
       <div style={{
         background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
@@ -688,10 +888,17 @@ export default function MiDia({ usuario, setPage }) {
           </div>
         )}
 
+        {(data.devMes?.n > 0 || data.afectacionMes !== 0) && (
+          <div style={{ color: C.textMid, fontSize: 12, marginBottom: 10, fontVariantNumeric: "tabular-nums" }}>
+            Neto del mes: {fmtMoney(data.netoMes)}
+            {data.devMes?.n > 0 ? ` · ${data.devMes.n} devolución${data.devMes.n === 1 ? "" : "es"} atendida${data.devMes.n === 1 ? "" : "s"}` : ""}
+          </div>
+        )}
+
         {data.metaMes > 0 && (
           <>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6, fontSize: 12, color: C.textMid, fontWeight: 700 }}>
-              <span>META MENSUAL</span>
+              <span>META MENSUAL (NETO)</span>
               <span style={{ color: colorPctMes, fontSize: 16 }}>{pctMes}%</span>
             </div>
             <ProgressBar pct={pctMes} col={colorPctMes} />

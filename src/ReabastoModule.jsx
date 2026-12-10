@@ -16,10 +16,12 @@ import {
   calcMejorTiendaPedido,
   cantidadSugerida,
   estiloUrgencia,
+  filasCubiertosEquivalente,
   filasReporte,
   itemsParaPedir,
   metaCompraDeProducto,
   nivelStockUrgencia,
+  optsUrgenciaDesdeProductos,
   stockDe,
   stockVisiblePorIdentidad,
 } from "./lib/reporteReabasto";
@@ -34,12 +36,6 @@ import { inventarioProductMatchesBusqueda } from "./utils/fuzzySearch";
 
 const BRAND = { primary:"#0D1B2A", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 const fmt = n => `$${parseFloat(n||0).toLocaleString("es-MX",{minimumFractionDigits:2})}`;
-
-const calcStockUrgencia = (p, C, stockPorNombre) => {
-  const nivel = nivelStockUrgencia(p, stockPorNombre);
-  if (!nivel) return null;
-  return estiloUrgencia(nivel, C);
-};
 
 const calcCaducidadUrgencia = (p, C) => {
   const dias = p.diasCaducidad;
@@ -62,16 +58,26 @@ export default function ReabastoModule() {
   const [busqueda,    setBusqueda]    = useState("");
   const [filtroTienda, setFiltroTienda] = useState("todas");
   const [filtroUrgencia, setFiltroUrgencia] = useState("");
+  const [senalesCompra, setSenalesCompra] = useState(null);
 
   const fetchProductos = useCallback(async (opts) => {
     const silencioso = !!(opts && typeof opts === "object" && opts.silencioso);
     if (!silencioso) setLoading(true);
     const tok = sessionStorage.getItem("farmacapital_session_token");
-    const [prodRes, lotesRes, viewRes] = await Promise.all([
+    const [prodRes, lotesRes, viewRes, senalesRes] = await Promise.all([
       fetchProductosPaginados({ activosSolo: true, order: "nombre" }),
       fetchLotesInventario(tok),
       supabase.from("producto_precios_referencia_actual").select("*"),
+      tok
+        ? supabase.rpc("empleado_senales_compra", { p_session_token: tok })
+        : Promise.resolve({ data: null, error: null }),
     ]);
+    if (senalesRes?.error) {
+      console.warn("[Reabasto] empleado_senales_compra:", senalesRes.error.message || senalesRes.error);
+      setSenalesCompra(null);
+    } else {
+      setSenalesCompra(senalesRes?.data && typeof senalesRes.data === "object" ? senalesRes.data : null);
+    }
 
     if (prodRes.error) {
       if (!silencioso) {
@@ -121,27 +127,37 @@ export default function ReabastoModule() {
   useCatalogoVivo(() => fetchProductos({ silencioso: true }));
 
   const stockPorNombre = useMemo(() => stockVisiblePorIdentidad(productos), [productos]);
+  const optsUrgencia = useMemo(
+    () => optsUrgenciaDesdeProductos(productos, stockPorNombre, senalesCompra),
+    [productos, stockPorNombre, senalesCompra],
+  );
+
+  const calcStockUrgenciaOpts = useCallback((p, colors) => {
+    const nivel = nivelStockUrgencia(p, stockPorNombre, optsUrgencia);
+    if (!nivel) return null;
+    return estiloUrgencia(nivel, colors);
+  }, [stockPorNombre, optsUrgencia]);
 
   const alertas = useMemo(() => (
     productos
-      .map(p=>({...p, urgencia: calcStockUrgencia(p, C, stockPorNombre)}))
+      .map(p=>({...p, urgencia: calcStockUrgenciaOpts(p, C)}))
       .filter(p=>p.urgencia)
       .sort((a,b)=>{
         const ord={AGOTADO:0,CRÍTICO:1,BAJO:2,PRONTO:3};
         return (ord[a.urgencia.nivel]??9)-(ord[b.urgencia.nivel]??9);
       })
-  ), [productos, C, stockPorNombre]);
+  ), [productos, C, calcStockUrgenciaOpts]);
 
   const colaCaduca = useMemo(() => (
     productos
       .map(p=>({
         ...p,
         caducidad: calcCaducidadUrgencia(p, C),
-        urgencia: calcCaducidadUrgencia(p, C) || calcStockUrgencia(p, C, stockPorNombre),
+        urgencia: calcCaducidadUrgencia(p, C) || calcStockUrgenciaOpts(p, C),
       }))
       .filter(p=>p.caducidad)
       .sort((a,b)=>(a.diasCaducidad ?? 9999)-(b.diasCaducidad ?? 9999))
-  ), [productos, C, stockPorNombre]);
+  ), [productos, C, calcStockUrgenciaOpts]);
 
   const menores = useMemo(() => (
     [...productos].sort((a,b)=>stockDe(a)-stockDe(b)).slice(0, 40)
@@ -149,8 +165,8 @@ export default function ReabastoModule() {
   const filasStock = useMemo(() => (
     alertas.length
       ? alertas
-      : menores.map(p=>({...p, urgencia: calcStockUrgencia(p, C, stockPorNombre) || { nivel:"OK", col:C.textMid, bg:C.cardDark, icon:"·" }}))
-  ), [alertas, menores, C, stockPorNombre]);
+      : menores.map(p=>({...p, urgencia: calcStockUrgenciaOpts(p, C) || { nivel:"OK", col:C.textMid, bg:C.cardDark, icon:"·" }}))
+  ), [alertas, menores, C, calcStockUrgenciaOpts]);
   const filasFuente = filtroUrgencia === "CADUCA" ? colaCaduca : filasStock;
   const surtidoresFiltro = useMemo(() => {
     const m = new Map();
@@ -174,11 +190,11 @@ export default function ReabastoModule() {
   }, [filasTienda, filtroUrgencia, selProds]);
   const listaVacia = !loading && !productos.length;
   const nMarcados = Object.values(selProds).filter((v) => v > 0).length;
-  const nAgotados = productos.filter((p) => calcStockUrgencia(p, C, stockPorNombre)?.nivel === "AGOTADO").length;
-  const nCriticos = productos.filter((p) => calcStockUrgencia(p, C, stockPorNombre)?.nivel === "CRÍTICO").length;
+  const nAgotados = productos.filter((p) => calcStockUrgenciaOpts(p, C)?.nivel === "AGOTADO").length;
+  const nCriticos = productos.filter((p) => calcStockUrgenciaOpts(p, C)?.nivel === "CRÍTICO").length;
   const nCaduca = colaCaduca.length;
-  const nBajo = productos.filter((p) => calcStockUrgencia(p, C, stockPorNombre)?.nivel === "BAJO").length;
-  const nPronto = productos.filter((p) => calcStockUrgencia(p, C, stockPorNombre)?.nivel === "PRONTO").length;
+  const nBajo = productos.filter((p) => calcStockUrgenciaOpts(p, C)?.nivel === "BAJO").length;
+  const nPronto = productos.filter((p) => calcStockUrgenciaOpts(p, C)?.nivel === "PRONTO").length;
 
   const toggleSel = (id) => {
     const fila = filasAlertas.find(p=>p.id===id) || productos.find(p=>p.id===id) || {};
@@ -253,19 +269,20 @@ export default function ReabastoModule() {
   };
 
   const bajarReporte = () => {
-    const filas = filasReporte(productos);
-    if (!filas.length) {
+    const filas = filasReporte(productos, senalesCompra);
+    const cubiertos = filasCubiertosEquivalente(productos, senalesCompra);
+    if (!filas.length && !cubiertos.length) {
       showToast("No hay agotados ni stock bajo en el catálogo", "warning");
       return;
     }
-    descargarReporteReabasto(filas);
+    descargarReporteReabasto(filas, cubiertos);
     const nAg = filas.filter((f) => f.urgencia === "AGOTADO").length;
     const nLo = filas.filter((f) => f.urgencia === "CRÍTICO" || f.urgencia === "BAJO").length;
-    showToast(`Reporte: ${nAg} agotado${nAg===1?"":"s"} · ${nLo} stock bajo`, "success");
+    showToast(`Reporte: ${nAg} agotado${nAg===1?"":"s"} · ${nLo} stock bajo · ${cubiertos.length} cubiertos`, "success");
   };
 
   const pedirAgotadosYBajos = async () => {
-    const items = itemsParaPedir(productos);
+    const items = itemsParaPedir(productos, { senales: senalesCompra });
     if (!items.length) {
       showToast("No hay agotados ni stock bajo para pedir", "warning");
       return;

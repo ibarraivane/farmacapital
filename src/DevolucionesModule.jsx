@@ -6,6 +6,7 @@ import { supabase } from "./supabase";
 import { productMatchesSearchQuery } from "./utils/fuzzySearch";
 import { queryRpcDevolucion } from "./utils/busquedaDevolucion";
 import { formatFolioPOS } from "./utils/orderReceiptWhatsApp";
+import { printDevolucionTicket } from "./utils/devolucionTicket";
 import { showToast } from "./ui";
 import { rolEsAdmin } from "./utils/permissions";
 import { useHidBarcodeWedge } from "./hooks/useHidBarcodeWedge";
@@ -20,6 +21,28 @@ import {
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 const fmt = n => `$${parseFloat(n||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
 const fmtDT = s => { if(!s)return"—"; const d=new Date(s); return d.toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"numeric"})+" "+d.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}); };
+const fmtAfectacion = (n) => {
+  const v = parseFloat(n || 0);
+  if (!v) return fmt(0);
+  const sign = v > 0 ? "+" : "−";
+  return `${sign}${fmt(Math.abs(v))}`;
+};
+const colorAfectacion = (n, C) => {
+  const v = parseFloat(n || 0);
+  if (v > 0) return C.red;
+  if (v < 0) return C.green;
+  return C.textMid;
+};
+
+async function imprimirTicketDevolucion(id) {
+  const tok = sessionStorage.getItem("farmacapital_session_token");
+  const { data, error } = await supabase.rpc("empleado_devolucion_ticket", {
+    p_session_token: tok,
+    p_devolucion_id: id,
+  });
+  if (error || !data) throw error || new Error("sin ticket");
+  printDevolucionTicket(data);
+}
 
 const mkInpS = (C) => ({ width:"100%", boxSizing:"border-box", padding:"9px 12px", borderRadius:8, border:`1px solid ${C.border}`, background:C.card, color:C.text, fontSize:13, outline:"none" });
 const mkLabelS = (C) => ({ color:C.textMid, fontSize:11, fontWeight:700, display:"block", marginBottom:4 });
@@ -299,6 +322,15 @@ export function NuevaDevolucionModal({ usuario, onClose, onSaved, initialQuery =
         showToast(`Entrega ${fmt(resp.monto_efectivo)} en efectivo. El corte lo va a restar.`, "success");
       } else if (resp.monto_credito > 0) {
         showToast(`Crédito ${fmt(resp.monto_credito)} en el teléfono del cliente.`, "success");
+      }
+
+      const devId = resp.devolucion_id ?? resp.id;
+      if (devId != null) {
+        try {
+          await imprimirTicketDevolucion(devId);
+        } catch {
+          showToast("Reimprimir desde la lista", "warning");
+        }
       }
       onSaved(resp);
     } catch(e) { setError("Error al guardar: "+e.message); }
@@ -637,6 +669,7 @@ export default function DevolucionesModule({ usuario }) {
   const [modal,        setModal]  = useState(false);
   const [filtro,       setFiltro] = useState("todos");
   const [busq,         setBusq]   = useState("");
+  const [imprimiendoId, setImprimiendoId] = useState(null);
 
   const esAdmin = rolEsAdmin(usuario?.rol);
 
@@ -677,14 +710,49 @@ export default function DevolucionesModule({ usuario }) {
 
   const fil = devoluciones.filter(d=>{
     const matchF = filtro==="todos" || d.estado===filtro;
-    const matchB = !busq.trim() || d.id?.toString().includes(busq.trim()) || (d.clientes && productMatchesSearchQuery(d.clientes, busq, [(x) => x.nombre]));
+    const q = busq.trim().toLowerCase();
+    const matchB = !q
+      || d.id?.toString().includes(q)
+      || String(d.folio || "").toLowerCase().includes(q)
+      || (d.clientes && productMatchesSearchQuery(d.clientes, busq, [(x) => x.nombre]));
     return matchF && matchB;
   });
 
   const totalMes = devoluciones.filter(d=>{
     const hace30 = new Date(Date.now()-30*86400000);
     return new Date(d.created_at)>=hace30 && d.estado==="aprobada";
-  }).reduce((a,d)=>a+parseFloat(d.total_devuelto||0),0);
+  }).reduce((a,d)=>{
+    const af = d.afectacion_neta != null ? parseFloat(d.afectacion_neta) : parseFloat(d.total_devuelto || 0);
+    return a + (Number.isFinite(af) ? af : 0);
+  }, 0);
+
+  const kpis = [
+    { label: "Total este mes", value: fmtAfectacion(totalMes), col: colorAfectacion(totalMes, C) },
+    { label: "Pendientes", value: devoluciones.filter(d => d.estado === "pendiente").length, col: C.amber },
+    { label: "Aprobadas", value: devoluciones.filter(d => d.estado === "aprobada").length, col: C.green },
+  ];
+  if (esAdmin) {
+    kpis.push({ label: "Total registradas", value: devoluciones.length, col: C.blue });
+  }
+
+  const headers = [
+    "Folio", "Fecha", "Cliente", "Pedido orig.", "Productos", "Total",
+    "Afecta el día",
+    ...(esAdmin ? ["Atendió"] : []),
+    "Método", "Estado", "Acciones",
+  ];
+  const colSpan = headers.length;
+
+  const onPrint = async (d) => {
+    setImprimiendoId(d.id);
+    try {
+      await imprimirTicketDevolucion(d.id);
+    } catch (e) {
+      showToast(e?.message || "No se pudo imprimir el ticket", "error");
+    } finally {
+      setImprimiendoId(null);
+    }
+  };
 
   return (
     <div>
@@ -695,12 +763,7 @@ export default function DevolucionesModule({ usuario }) {
 
       {/* KPIs */}
       <div style={{display:"flex",gap:12,marginBottom:20,flexWrap:"wrap"}}>
-        {[
-          {label:"Total este mes",value:fmt(totalMes),col:C.red},
-          {label:"Pendientes",value:devoluciones.filter(d=>d.estado==="pendiente").length,col:C.amber},
-          {label:"Aprobadas",value:devoluciones.filter(d=>d.estado==="aprobada").length,col:C.green},
-          {label:"Total registradas",value:devoluciones.length,col:C.blue},
-        ].map(k=>(
+        {kpis.map(k=>(
           <div key={k.label} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:"14px 20px",flex:1,minWidth:120}}>
             <div style={{color:C.textDim,fontSize:10,fontWeight:700,marginBottom:4}}>{k.label.toUpperCase()}</div>
             <div style={{color:k.col,fontWeight:900,fontSize:22}}>{k.value}</div>
@@ -710,7 +773,7 @@ export default function DevolucionesModule({ usuario }) {
 
       {/* Filtros */}
       <div style={{display:"flex",gap:8,marginBottom:16,flexWrap:"wrap",alignItems:"center"}}>
-        <input placeholder="🔍 ID o cliente…" value={busq} onChange={e=>setBusq(e.target.value)}
+        <input placeholder="🔍 Folio o cliente…" value={busq} onChange={e=>setBusq(e.target.value)}
           style={{...inpS,maxWidth:200,width:"auto"}}/>
         {["todos","pendiente","aprobada","rechazada"].map(f=>(
           <button key={f} onClick={()=>setFiltro(f)} style={{padding:"6px 14px",borderRadius:20,border:`1px solid ${filtro===f?BRAND.primary:C.border}`,background:filtro===f?BRAND.primary+"18":"transparent",color:filtro===f?BRAND.primary:C.textMid,fontSize:12,fontWeight:600,cursor:"pointer"}}>
@@ -726,25 +789,31 @@ export default function DevolucionesModule({ usuario }) {
           <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
             <thead>
               <tr style={{background:C.cardDark}}>
-                {["ID","Fecha","Cliente","Pedido orig.","Productos","Total","Método","Estado","Acciones"].map(h=>(
+                {headers.map(h=>(
                   <th key={h} style={{padding:"9px 12px",textAlign:"left",color:C.textMid,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {!fil.length&&<tr><td colSpan={9} style={{textAlign:"center",padding:32,color:C.textMid}}>Sin devoluciones registradas</td></tr>}
+              {!fil.length&&<tr><td colSpan={colSpan} style={{textAlign:"center",padding:32,color:C.textMid}}>Sin devoluciones registradas</td></tr>}
               {fil.map((d,i)=>(
                 <tr key={d.id} style={{background:i%2===0?"transparent":"#f8fafc"}}>
-                  <td data-label="ID" data-primary style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,fontFamily:"monospace"}}>#{d.id}</td>
+                  <td data-label="Folio" data-primary style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,fontFamily:"monospace"}}>{d.folio || `DEV-${d.id}`}</td>
                   <td data-label="Fecha" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{fmtDT(d.created_at)}</td>
                   <td data-label="Cliente" style={{padding:"8px 12px",color:C.text,fontWeight:600,borderBottom:`1px solid ${C.border}`}}>{d.clientes?.nombre||"—"}</td>
-                  <td data-label="Pedido" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>#{d.pedido_id||"—"}</td>
+                  <td data-label="Pedido" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{d.pedido_id != null ? (formatFolioPOS(d.pedido_id) || `#${d.pedido_id}`) : "—"}</td>
                   <td data-label="Productos" data-wide style={{padding:"8px 12px",borderBottom:`1px solid ${C.border}`,maxWidth:180}}>
                     {(d.devolucion_items||[]).map((it,idx)=>(
                       <div key={idx} style={{color:C.text,fontSize:11}}>{it.producto_nombre} ×{it.cantidad}</div>
                     ))}
                   </td>
                   <td data-label="Total" style={{padding:"8px 12px",color:C.red,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{fmt(d.total_devuelto)}</td>
+                  <td data-label="Afecta el día" style={{padding:"8px 12px",color:colorAfectacion(d.afectacion_neta, C),fontWeight:700,borderBottom:`1px solid ${C.border}`,fontVariantNumeric:"tabular-nums"}}>
+                    {d.afectacion_neta != null ? fmtAfectacion(d.afectacion_neta) : "—"}
+                  </td>
+                  {esAdmin && (
+                    <td data-label="Atendió" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{d.atendio_nombre || "—"}</td>
+                  )}
                   <td data-label="Método" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{d.metodo_reembolso||"—"}</td>
                   <td data-label="Estado" style={{padding:"8px 12px",borderBottom:`1px solid ${C.border}`}}>
                     <span style={{padding:"2px 8px",borderRadius:20,fontSize:10,fontWeight:700,background:estCol(d.estado, C)+"20",color:estCol(d.estado, C)}}>
@@ -752,14 +821,25 @@ export default function DevolucionesModule({ usuario }) {
                     </span>
                   </td>
                   <td data-label="Acciones" data-actions style={{padding:"8px 12px",borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
-                    {d.estado==="pendiente" && esAdmin ? (
-                      <div style={{display:"flex",gap:6}}>
-                        <button type="button" onClick={()=>resolver(d,"aprobar")} style={btnSmall(C.green)}>Aprobar</button>
-                        <button type="button" onClick={()=>resolver(d,"rechazar")} style={btnSmall(C.red)}>Rechazar</button>
-                      </div>
-                    ) : d.estado==="pendiente" ? (
-                      <span style={{color:C.textDim,fontSize:11}}>Espera admin</span>
-                    ) : "—"}
+                    <div style={{display:"flex",gap:6,alignItems:"center",flexWrap:"wrap"}}>
+                      <button
+                        type="button"
+                        title="Imprimir ticket"
+                        onClick={() => onPrint(d)}
+                        disabled={imprimiendoId === d.id}
+                        style={{...btnSmall(BRAND.primary), opacity: imprimiendoId === d.id ? 0.6 : 1}}
+                      >
+                        {imprimiendoId === d.id ? "…" : "🖨"}
+                      </button>
+                      {d.estado==="pendiente" && esAdmin ? (
+                        <>
+                          <button type="button" onClick={()=>resolver(d,"aprobar")} style={btnSmall(C.green)}>Aprobar</button>
+                          <button type="button" onClick={()=>resolver(d,"rechazar")} style={btnSmall(C.red)}>Rechazar</button>
+                        </>
+                      ) : d.estado==="pendiente" ? (
+                        <span style={{color:C.textDim,fontSize:11}}>Espera admin</span>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
