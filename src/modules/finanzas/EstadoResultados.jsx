@@ -11,6 +11,7 @@ import {
   etiquetaMes,
   fmtMxn,
   fmtPct,
+  interpretarEstado,
   lineasEstado,
   moverMes,
   notasCalidad,
@@ -45,6 +46,12 @@ const CSS = `
 .fc-er-bloque { margin-top:26px; }
 .fc-er-bloque h3 { font-size:13px; font-weight:800; margin:0 0 8px; text-transform:uppercase; letter-spacing:.04em; color:${C.textMid}; }
 .fc-er-notas { margin:0; padding-left:18px; font-size:12px; color:${C.textMid}; line-height:1.55; }
+.fc-er-lectura p { margin:0 0 9px; font-size:13px; line-height:1.6; color:${C.text}; }
+.fc-er-recs { display:grid; gap:8px; }
+.fc-er-rec { display:flex; gap:10px; align-items:flex-start; border:1px solid ${C.border}; border-radius:10px; padding:10px 12px; break-inside:avoid; }
+.fc-er-rec i { flex:0 0 9px; height:9px; border-radius:50%; margin-top:5px; }
+.fc-er-rec b { display:block; font-size:13px; margin-bottom:2px; }
+.fc-er-rec span { font-size:12.5px; color:${C.textMid}; line-height:1.5; }
 .fc-er-pie { margin-top:24px; font-size:10.5px; color:${C.textDim}; border-top:1px solid ${C.border}; padding-top:8px; }
 .fc-er-barra { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
 .fc-er-mes { display:inline-flex; align-items:center; gap:4px; border:1px solid ${C.border}; border-radius:9px; background:#fff; padding:3px; }
@@ -135,6 +142,10 @@ export default function EstadoResultados({ showConfirm }) {
   };
 
   const estado = useMemo(() => (data ? lineasEstado(data.actual, data.anterior) : null), [data]);
+  const lectura = useMemo(
+    () => (data ? interpretarEstado(data.actual, data.anterior, data.meta, { gastosFijosMes: data.gastos_fijos_mes }) : null),
+    [data],
+  );
   const notas = useMemo(
     () => (data ? notasCalidad(data.actual, { gastosFijosMes: data.gastos_fijos_mes }) : []),
     [data],
@@ -290,6 +301,27 @@ export default function EstadoResultados({ showConfirm }) {
               Por eso la utilidad y el dinero que salió no son el mismo número.
             </p>
           </div>
+
+          {lectura?.lectura?.length ? (
+            <div className="fc-er-bloque fc-er-lectura">
+              <h3>¿Cómo leer este mes?</h3>
+              {lectura.lectura.map((t) => <p key={t}>{t}</p>)}
+            </div>
+          ) : null}
+
+          {lectura?.recomendaciones?.length ? (
+            <div className="fc-er-bloque">
+              <h3>Recomendaciones</h3>
+              <div className="fc-er-recs">
+                {lectura.recomendaciones.map((r) => (
+                  <div key={r.titulo} className="fc-er-rec">
+                    <i style={{ background: { alerta: C.red, atencion: C.amber, info: C.blue, bien: C.green }[r.nivel] || C.textDim }} aria-hidden />
+                    <div><b>{r.titulo}</b><span>{r.texto}</span></div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {notas.length ? (
             <div className="fc-er-bloque">

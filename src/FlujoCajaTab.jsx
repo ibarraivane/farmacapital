@@ -251,6 +251,33 @@ function gastoEsEditable(g) {
   return !g?.origen || g.origen === "manual" || g.origen === "gasto_fijo";
 }
 
+function horaCorta(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+}
+
+/** Debajo del efectivo en el cajón: de dónde sale y el acumulado desde la apertura. */
+export function textoEfectivoCajon(bundle) {
+  const ec = bundle?.efectivo_cajon;
+  const acum = Number(bundle?.en_caja_hoy);
+  const lineaAcum = Number.isFinite(acum)
+    ? `Acumulado desde la apertura: ${$(acum)}${acum < 0 ? " (dinero que has puesto tú)" : ""}`
+    : null;
+  let base = "Sin datos del cajón";
+  if (ec?.fuente === "turno_abierto") {
+    const t = Array.isArray(ec.turnos) ? ec.turnos[0] : null;
+    base = `Turno abierto desde ${horaCorta(ec.desde)}${t ? ` · fondo ${$(t.fondo)}` : ""}`;
+  } else if (ec?.fuente === "ultimo_corte") {
+    base = "Lo que se contó en el último corte";
+  }
+  return (
+    <>
+      <span>{base}</span>
+      {lineaAcum ? <span style={{ display: "block", color: C.textDim, fontSize: 10.5, marginTop: 3 }}>{lineaAcum}</span> : null}
+    </>
+  );
+}
+
 function etiquetaOrigenGasto(origen) {
   if (!origen || origen === "manual") return "a mano";
   if (origen === "recepcion") return "Recibir";
@@ -618,10 +645,10 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
               sub={incompleta ? <span className="fc-chip-amber">Faltan gastos por capturar</span> : null}
             />
             <KPI
-              label="En caja hoy"
-              value={$(bundle.en_caja_hoy)}
+              label="Efectivo en el cajón"
+              value={bundle.efectivo_cajon ? $(bundle.efectivo_cajon.monto) : "—"}
               col={cajaCol}
-              sub="Dinero contado hasta hoy"
+              sub={textoEfectivoCajon(bundle)}
             />
           </div>
 

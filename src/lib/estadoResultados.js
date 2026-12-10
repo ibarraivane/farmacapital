@@ -181,17 +181,6 @@ export function lineasEstado(actualRaw, anteriorRaw) {
 export function notasCalidad(actualRaw, { gastosFijosMes } = {}) {
   const x = actualRaw || {};
   const notas = [];
-  const corr = n(x.costo_corregido_n);
-  if (corr > 0) {
-    notas.push({
-      nivel: "info",
-      texto: `${corr} renglones de venta tenían el costo de la caja completa cargado a una pieza suelta `
-        + `(inflaban el costo en ${fmtMxn(x.costo_corregido_dif)}). Se calcularon con el costo por pieza.`,
-    });
-  }
-  if (n(x.sin_costo_n) > 0) {
-    notas.push({ nivel: "ambar", texto: `${n(x.sin_costo_n)} renglones vendidos no tienen costo: cuentan como $0 de costo.` });
-  }
   if (n(x.servicios_descartados_n) > 0) {
     notas.push({
       nivel: "ambar",
@@ -332,4 +321,171 @@ export function payloadPlantilla(f, { inicioMes } = {}) {
 export function cambiarPeriodicidad(f, periodicidad) {
   if (f.periodicidad === periodicidad) return f;
   return { ...f, periodicidad, dia: periodicidad === "semanal" ? "5" : "1" };
+}
+
+/* ------------------- Explicación y recomendaciones ------------------- */
+
+function diasDelMes(iso) {
+  const [y, m] = String(iso || "").slice(0, 7).split("-").map(Number);
+  if (!y || !m) return 30;
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+function pesos(v) {
+  const x = Math.round(n(v));
+  return `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString("es-MX")}`;
+}
+
+function pct0(v) {
+  return v == null || !Number.isFinite(v) ? "—" : `${Math.round(v)}%`;
+}
+
+/**
+ * Explicación en palabras simples y recomendaciones a partir de los números.
+ * Devuelve { lectura: [texto], recomendaciones: [{ nivel, titulo, texto }] }.
+ * nivel: "alerta" | "atencion" | "bien" | "info".
+ */
+export function interpretarEstado(actualRaw, anteriorRaw, meta = {}, { gastosFijosMes } = {}) {
+  const a = calcularPeriodo(actualRaw);
+  const b = calcularPeriodo(anteriorRaw);
+  const x = actualRaw || {};
+  const lectura = [];
+  const recs = [];
+  const parcial = Boolean(meta.parcial);
+  const dias = Math.max(1, n(meta.dias) || 1);
+  const diasMes = diasDelMes(meta.desde);
+
+  if (!a.ventasNetas && !a.gastosTotal) {
+    return { lectura: ["Todavía no hay ventas ni gastos en este periodo."], recomendaciones: [] };
+  }
+
+  // 1. Ventas
+  const ticketProm = a.tickets ? a.ventasNetas / a.tickets : 0;
+  const varVentas = variacion(a.ventasNetas, b.ventasNetas).pct;
+  let t1 = `${parcial ? `En los primeros ${dias} días del mes` : "En el mes"} vendiste ${pesos(a.ventasNetas)} `
+    + `en ${a.tickets} tickets (en promedio ${pesos(ticketProm)} por ticket).`;
+  if (varVentas != null && b.ventasNetas > 0) {
+    t1 += ` Contra ${parcial ? "los mismos días del mes anterior" : "el mes anterior"} `
+      + (Math.abs(varVentas) < 3 ? "vendiste prácticamente lo mismo."
+        : `${varVentas > 0 ? "subiste" : "bajaste"} ${pct0(Math.abs(varVentas))}.`);
+  }
+  if (parcial && dias < diasMes) {
+    t1 += ` A este ritmo cerrarías el mes cerca de ${pesos((a.ventasNetas / dias) * diasMes)}.`;
+  }
+  lectura.push(t1);
+
+  // 2. Margen
+  if (a.ventasNetas > 0) {
+    const costo100 = (a.costo / a.ventasNetas) * 100;
+    lectura.push(`De cada $100 que cobraste, unos $${Math.round(costo100)} fueron lo que te costó la mercancía `
+      + `y te quedaron $${Math.round(100 - costo100)} para pagar sueldos y gastos (margen bruto de ${pct0(a.margenBruto)}).`);
+  }
+
+  // 3. Gastos
+  if (a.gastosTotal > 0) {
+    const top = [...a.gastos].sort((p, q) => n(q.monto) - n(p.monto)).slice(0, 3)
+      .map((g) => `${etiquetaGasto(g.categoria).toLowerCase()} ${pesos(g.monto)}`).join(", ");
+    lectura.push(`Los gastos de operación fueron ${pesos(a.gastosTotal)}`
+      + (a.ventasNetas > 0 ? ` (${pct0((a.gastosTotal / a.ventasNetas) * 100)} de lo vendido)` : "")
+      + `: ${top}.`);
+  }
+
+  // 4. Resultado
+  const gano = a.utilidadOperacion >= 0;
+  let t4 = `Restando mercancía y gastos, la operación normal de la farmacia ${gano ? "ganó" : "perdió"} `
+    + `${pesos(Math.abs(a.utilidadOperacion))}`;
+  if (a.otrosIngresos > 0) t4 += ` (incluye ${pesos(a.otrosIngresos)} de comisiones por servicios)`;
+  t4 += ".";
+  if (a.extraVentas > 0 || a.extraGastos > 0) {
+    t4 += ` Aparte, las partidas extraordinarias dejaron ${pesos(a.resultadoExtra)}; por eso la utilidad neta fue `
+      + `${pesos(a.utilidadNeta)}. Esa venta no se repite cada mes, así que para saber cómo va el negocio fíjate en `
+      + `la utilidad de operación.`;
+  }
+  lectura.push(t4);
+
+  // 5. Punto de equilibrio
+  const margenFrac = a.ventasNetas > 0 ? (a.ventasNetas - a.costo) / a.ventasNetas : 0;
+  const gastosMes = parcial
+    ? Math.max((a.gastosTotal / dias) * diasMes, n(gastosFijosMes))
+    : a.gastosTotal;
+  let equilibrio = null;
+  if (margenFrac > 0.05 && gastosMes > 0) {
+    equilibrio = (gastosMes - a.otrosIngresos * (parcial ? diasMes / dias : 1)) / margenFrac;
+    lectura.push(`Punto de equilibrio: con un margen de ${pct0(margenFrac * 100)} y gastos de unos ${pesos(gastosMes)} al mes, `
+      + `necesitas vender al menos ${pesos(equilibrio)} al mes (unos ${pesos(equilibrio / diasMes)} diarios) para no perder.`);
+  }
+
+  // 6. Dinero vs utilidad
+  const f = a.flujo;
+  if (f.entro > 0 || f.salio > 0) {
+    let t6 = `En dinero: entraron ${pesos(f.entro)} y salieron ${pesos(f.salio)} `
+      + `(${pesos(f.compras)} en compras de mercancía, ${pesos(f.nomina)} en sueldos y ${pesos(f.otros)} en otros gastos).`;
+    const costoTotal = a.costo + a.extraCosto;
+    if (f.compras > costoTotal * 1.15 && f.compras - costoTotal > 1000) {
+      t6 += ` Compraste ${pesos(f.compras - costoTotal)} más de mercancía de lo que vendiste a costo: ese dinero no se perdió, `
+        + "se quedó en el anaquel como inventario.";
+    } else if (costoTotal > f.compras * 1.15 && costoTotal - f.compras > 1000) {
+      t6 += ` Vendiste más mercancía (a costo ${pesos(costoTotal)}) de la que compraste: estás usando inventario que ya tenías; `
+        + "habrá que reponerlo.";
+    }
+    lectura.push(t6);
+  }
+
+  // ---------------- Recomendaciones ----------------
+  const mb = a.margenBruto;
+  if (mb != null && a.ventasNetas > 0) {
+    if (mb < 25) {
+      recs.push({ nivel: "alerta", titulo: "Margen bajo",
+        texto: `Te queda el ${pct0(mb)} de cada venta. Revisa en «Margen» los productos que más vendes y sube los que estén por debajo de 30 %; un par de pesos en los más vendidos se nota mucho.` });
+    } else if (mb < 32) {
+      recs.push({ nivel: "atencion", titulo: "Margen ajustado",
+        texto: `El margen es de ${pct0(mb)}. Una farmacia de barrio suele moverse entre 30 % y 40 %. Cuida que los productos nuevos de Recibir se publiquen con buen margen al autorizarlos.` });
+    } else {
+      recs.push({ nivel: "bien", titulo: "Margen sano", texto: `Te queda el ${pct0(mb)} de cada venta. Mantén la revisión de precios al autorizar compras.` });
+    }
+    if (b.margenBruto != null && b.ventasNetas > 0 && b.margenBruto - mb >= 5) {
+      recs.push({ nivel: "atencion", titulo: "El margen bajó",
+        texto: `Pasó de ${pct0(b.margenBruto)} a ${pct0(mb)}. Suele pasar por promociones, por vender más de lo barato o porque subió el costo de compra y no el precio.` });
+    }
+  }
+  if (equilibrio != null) {
+    const ventasMes = parcial ? (a.ventasNetas / dias) * diasMes : a.ventasNetas;
+    if (ventasMes < equilibrio) {
+      recs.push({ nivel: "alerta", titulo: "Por debajo del punto de equilibrio",
+        texto: `Al ritmo actual vendes unos ${pesos(ventasMes)} al mes y necesitas ${pesos(equilibrio)}. Te faltan unos ${pesos((equilibrio - ventasMes) / diasMes)} diarios: más venta por ticket (ofrecer las promos, complementos), más clientes o menos gasto.` });
+    } else {
+      recs.push({ nivel: "bien", titulo: "Arriba del punto de equilibrio",
+        texto: `Vendes unos ${pesos(ventasMes)} al mes contra ${pesos(equilibrio)} que necesitas para no perder.` });
+    }
+  }
+  if (a.ventasNetas > 0 && f.nomina / a.ventasNetas > 0.3) {
+    recs.push({ nivel: "atencion", titulo: "Los sueldos pesan mucho",
+      texto: `Los sueldos son ${pct0((f.nomina / a.ventasNetas) * 100)} de lo vendido. Lo sano es que no pasen de 15 %–20 %: la salida es vender más con el mismo equipo (horarios con más clientes, pedidos en línea).` });
+  }
+  const costoTotal = a.costo + a.extraCosto;
+  if (f.compras > costoTotal * 1.3 && f.compras - costoTotal > 3000) {
+    recs.push({ nivel: "atencion", titulo: "Estás comprando más de lo que vendes",
+      texto: `Entraron ${pesos(f.compras)} de mercancía y salió (a costo) ${pesos(costoTotal)}. Pide más seguido y en menor cantidad lo que rota poco, para no tener dinero detenido en el anaquel.` });
+  }
+  const pagosServ = n(x.pagos_servicio_monto);
+  if (pagosServ > 2000 && a.otrosIngresos / pagosServ < 0.03) {
+    recs.push({ nivel: "info", titulo: "Recargas y servicios dejan muy poco",
+      texto: `Movieron ${pesos(pagosServ)} y dejaron ${pesos(a.otrosIngresos)} (${(a.otrosIngresos / pagosServ * 100).toFixed(1)} %). Atraen gente, pero usan tu saldo de Mercado Pago y tiempo de caja. Aprovecha para ofrecer algo más en cada recarga.` });
+  }
+  if (n(x.costo_corregido_n) > 0) {
+    recs.push({ nivel: "info", titulo: "Costos de piezas sueltas",
+      texto: `${n(x.costo_corregido_n)} ventas de piezas sueltas tenían el costo de la caja completa (inflaban el costo en ${pesos(x.costo_corregido_dif)}). Ya se corrigieron en este reporte; al autorizar compras de productos que se venden por pieza, revisa que el costo sea por pieza.` });
+  }
+  if (n(x.sin_costo_n) > 0) {
+    recs.push({ nivel: "info", titulo: "Productos sin costo",
+      texto: `${n(x.sin_costo_n)} renglones vendidos no tienen costo y cuentan como ganancia completa. Ponles costo en Inventario.` });
+  }
+  if (!a.gastos.some((g) => g.categoria === "comisiones")) {
+    recs.push({ nivel: "info", titulo: "Comisiones de la terminal",
+      texto: "Lo que cobra la terminal por cada pago con tarjeta todavía no se registra como gasto, así que la utilidad real es un poco menor a la que se ve aquí." });
+  }
+
+  const orden = { alerta: 0, atencion: 1, info: 2, bien: 3 };
+  recs.sort((p, q) => orden[p.nivel] - orden[q.nivel]);
+  return { lectura, recomendaciones: recs };
 }

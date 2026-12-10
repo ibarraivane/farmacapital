@@ -65,8 +65,7 @@ test("lineasEstado sin extraordinarias no pinta la sección", () => {
 test("notasCalidad avisa costo corregido, sin costo, renta y fijos", () => {
   const notas = notasCalidad(NOV, { gastosFijosMes: 13799 });
   const t = notas.map((x) => x.texto).join(" | ");
-  assert.match(t, /175 renglones/);
-  assert.match(t, /3 renglones vendidos no tienen costo/);
+  assert.doesNotMatch(t, /175 renglones/, "lo de costos va en Recomendaciones");
   assert.match(t, /13,799\.00/);
   assert.equal(notasCalidad(OCT).some((x) => /renta/.test(x.texto)), false, "no se paga renta: no se pide");
 });
@@ -107,4 +106,32 @@ test("extraordinarias sin % y utilidad neta sobre todo lo vendido", () => {
   assert.equal(filas.find((f) => f.id === "extra_ventas").pctVentas, null);
   const neta = filas.find((f) => f.id === "utilidad_neta");
   assert.ok(Math.abs(neta.pctVentas - (37681.37 / (81842.5 + 141000)) * 100) < 0.001);
+});
+
+test("interpretarEstado: lectura en palabras y recomendaciones", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const out = interpretarEstado(NOV, OCT, { parcial: false, dias: 30, desde: "2026-11-01" }, { gastosFijosMes: 13799 });
+  const t = out.lectura.join(" ");
+  assert.match(t, /vendiste \$81,843 en 687 tickets/);
+  assert.match(t, /De cada \$100 que cobraste, unos \$70/);
+  assert.match(t, /operación normal de la farmacia ganó \$12,955/);
+  assert.match(t, /partidas extraordinarias dejaron \$24,726/);
+  assert.match(t, /Punto de equilibrio/);
+  const titulos = out.recomendaciones.map((r) => r.titulo);
+  assert.ok(titulos.includes("Margen bajo") || titulos.includes("Margen ajustado"));
+  assert.ok(titulos.includes("Costos de piezas sueltas"));
+  assert.ok(titulos.includes("Comisiones de la terminal"));
+  assert.equal(out.recomendaciones[out.recomendaciones.length - 1].nivel === "alerta", false);
+});
+
+test("interpretarEstado: mes en curso proyecta y vacío no truena", async () => {
+  const { interpretarEstado } = await import("./estadoResultados.js");
+  const dic = { tickets: 235, ventas_brutas: 15797.5, devoluciones: 361, costo_vendido: 10145, comisiones_servicio: 149,
+    gastos_operacion: [{ categoria: "nomina", monto: 3000 }, { categoria: "licencias", monto: 799 }],
+    flujo: { entro_ventas: 15436.5, entro_comisiones: 149, compras: 20853, nomina: 3000, otros_gastos: 799 }, pagos_servicio_monto: 6918 };
+  const out = interpretarEstado(dic, null, { parcial: true, dias: 10, desde: "2026-12-01" }, { gastosFijosMes: 13799 });
+  assert.match(out.lectura[0], /primeros 10 días/);
+  assert.match(out.lectura[0], /cerrarías el mes cerca de \$47,853/);
+  assert.ok(out.recomendaciones.some((r) => r.titulo === "Recargas y servicios dejan muy poco"));
+  assert.deepEqual(interpretarEstado({}, {}, {}).recomendaciones, []);
 });

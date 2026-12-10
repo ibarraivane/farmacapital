@@ -54,8 +54,10 @@ test("estado de resultados: renglones de contador, extraordinarias aparte y nota
   expect(screen.getByText("Utilidad de operación")).toBeInTheDocument();
   expect(screen.getByText("Ventas extraordinarias")).toBeInTheDocument();
   expect(screen.getAllByText("$37,681.37").length).toBeGreaterThan(0); // utilidad neta
-  expect(screen.getByText(/175 renglones/)).toBeInTheDocument();
+  expect(screen.getByText(/175 ventas de piezas sueltas/)).toBeInTheDocument();
   expect(screen.getByText("Es venta normal")).toBeInTheDocument();
+  expect(screen.getByText("¿Cómo leer este mes?")).toBeInTheDocument();
+  expect(screen.getByText("Recomendaciones")).toBeInTheDocument();
   const args = supabase.rpc.mock.calls.find((c) => c[0] === "admin_estado_resultados")[1];
   expect(args.p_session_token).toBe("tok");
 });
