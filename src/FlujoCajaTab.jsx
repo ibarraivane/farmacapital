@@ -585,7 +585,7 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
           Lo que entra sale de los cortes de caja. El punto de partida es la primera apertura con fondo
           {bundle.origen_piso === "config" ? " (o el ajuste que pusiste en Metas y Precios)" : ""}.
           {bundle.recortado_por_fondo ? " El período se recorta al día de esa apertura." : ""}
-          {" "}Nómina, renta y pago a proveedor los capturas tú.
+          {" "}Las compras de Recibir y los gastos fijos (sueldos, suscripciones) se registran solos.
         </Fold>
       </div>
 
@@ -627,7 +627,7 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
             <div className="fc-alert">
               <h6>Faltan gastos por capturar este mes</h6>
               <p>
-                Las ventas y los cortes entran solos. La nómina se paga los viernes: anótala cada semana en Gastos. La renta y el pago a proveedor los capturas tú — por eso Quedó se ve más alto de lo que realmente es.
+                Las ventas, los cortes, las compras de Recibir y los gastos fijos entran solos. Si falta algo, revisa que el sueldo esté en Gastos fijos y que el ticket de compra se haya subido a Recibir.
               </p>
               <div className="fc-alert-foot">
                 <Btn sm col={BRAND.primary} onClick={irGastos}>Capturar gastos</Btn>
@@ -739,7 +739,7 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
         >
           <p style={{ color: C.textMid, fontSize: 12.5, lineHeight: 1.5, margin: "0 0 16px", maxWidth: "78ch" }}>
             Las ventas, los cortes y las compras de Recibir entran solos. La liquidación de recargas se resta sola.
-            Sueldos y suscripciones van en Gastos fijos (se registran solos). Lo demás —luz, una reparación— lo escribes aquí.
+            Sueldos y suscripciones van en Gastos fijos (se registran solos). Lo demás —una reparación, insumos, algo extraordinario— lo escribes aquí.
           </p>
 
           {!esDemo ? <GastosFijosPanel onCambio={cargar} showConfirm={showConfirm} /> : null}

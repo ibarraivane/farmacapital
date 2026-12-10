@@ -67,9 +67,8 @@ test("notasCalidad avisa costo corregido, sin costo, renta y fijos", () => {
   const t = notas.map((x) => x.texto).join(" | ");
   assert.match(t, /175 renglones/);
   assert.match(t, /3 renglones vendidos no tienen costo/);
-  assert.match(t, /No hay renta/);
   assert.match(t, /13,799\.00/);
-  assert.equal(notasCalidad(OCT).some((x) => /renta/.test(x.texto)), false);
+  assert.equal(notasCalidad(OCT).some((x) => /renta/.test(x.texto)), false, "no se paga renta: no se pide");
 });
 
 test("variacion y pct", () => {

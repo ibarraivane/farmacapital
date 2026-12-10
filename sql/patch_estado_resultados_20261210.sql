@@ -315,4 +315,20 @@ select pg_temp.fc_parche('public.admin_flujo_caja_bundle(uuid,date,date)',
   $n$      g.plantilla_id,
       g.subcategoria,$n$);
 
+-- No se paga renta (ni luz ni agua): Flujo ya no la pide para dar la
+-- captura por completa. Nómina y compras ahora entran solas.
+select pg_temp.fc_parche('public.admin_flujo_caja_bundle(uuid,date,date)',
+  $o$  if not v_tiene_renta then
+    v_falt_captura := array_append(v_falt_captura, 'renta');
+  end if;
+$o$, '');
+select pg_temp.fc_parche('public.admin_flujo_caja_bundle(uuid,date,date)',
+  $o$          || ') — no es que hayas gastado $0. Cortes y ventas ya entran solos; '
+          || 'nómina, renta y pago a proveedor se teclean (RRHH no tiene filas).'$o$,
+  $n$          || ') — no es que hayas gastado $0. Ventas, cortes, compras de Recibir '
+          || 'y gastos fijos (sueldos, suscripciones) entran solos.'$n$);
+select pg_temp.fc_parche('public.admin_flujo_caja_bundle(uuid,date,date)',
+  $o$'Captura del período completa: hay nómina, renta y pago a proveedor (o marcaste “sin compra”).'$o$,
+  $n$'Captura del período completa: hay nómina y compras a proveedor (o marcaste “sin compra”).'$n$);
+
 notify pgrst, 'reload schema';

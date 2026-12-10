@@ -199,10 +199,6 @@ export function notasCalidad(actualRaw, { gastosFijosMes } = {}) {
         + "parece un teléfono tecleado como monto.",
     });
   }
-  const gastos = Array.isArray(x.gastos_operacion) ? x.gastos_operacion : [];
-  if (!gastos.some((g) => g.categoria === "renta")) {
-    notas.push({ nivel: "ambar", texto: "No hay renta capturada este mes. Si se paga renta, agrégala como gasto fijo." });
-  }
   if (n(gastosFijosMes) > 0) {
     notas.push({ nivel: "info", texto: `Gastos fijos activos: ${fmtMxn(gastosFijosMes)} al mes (se registran solos).` });
   }

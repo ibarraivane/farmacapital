@@ -26,7 +26,7 @@ test("Flujo muestra textos de mostrador y las mismas cifras", async () => {
   expect(screen.getByText("Faltan gastos por capturar")).toBeInTheDocument();
   expect(screen.getByText("Dinero contado hasta hoy")).toBeInTheDocument();
   expect(screen.getByText("Faltan gastos por capturar este mes")).toBeInTheDocument();
-  expect(screen.getByText(/La nómina se paga los viernes/)).toBeInTheDocument();
+  expect(screen.getByText(/gastos fijos entran solos/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Capturar gastos" })).toBeInTheDocument();
   expect(screen.getByText("Este mes no compré a proveedor")).toBeInTheDocument();
   expect(screen.getByText("Recargas: el cobro ya está contado")).toBeInTheDocument();
