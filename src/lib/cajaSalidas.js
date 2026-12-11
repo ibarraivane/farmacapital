@@ -88,6 +88,9 @@ export function validarSalida(f) {
   if (!(m > 0)) return "Escribe el monto.";
   if (m > 50000) return "Monto demasiado alto para una salida de caja.";
   if (f.tipo === "pago_proveedor" && !String(f.proveedor || "").trim()) return "¿A qué proveedor se le pagó?";
+  if (f.tipo === "pago_proveedor" && !String(f.concepto || "").trim()) {
+    return "Anota el número de factura (folio). Pueden ir dos pagos al mismo proveedor; no dos del mismo folio.";
+  }
   if (f.tipo !== "pago_proveedor" && !String(f.concepto || "").trim()) return "¿En qué se usó el dinero?";
   return null;
 }
@@ -153,19 +156,64 @@ export function salidasParaTicket(salidas, proveedor) {
 }
 
 /**
- * Si ya hubo una salida de caja (POS) del mismo proveedor y monto casi igual
- * (±$1), hay que ligarla — no crear otra. Caso 2026-12-11: Nadro $2090 +
- * $2090.07 → sobrante fantasma de $2090.07 en el corte.
- * Mismo proveedor con otro monto no bloquea (puede ser otro ticket).
+ * Folios / números de factura en un texto (concepto POS o folio de Recibir).
+ * Ej. "6093298897", "Pago ticket · 6093298897", "S344146", "OTRA-FACTURA-99".
  */
-export function salidaPreviaSugerida(salidas, proveedor, monto) {
+export function extraerFolios(texto) {
+  const t = String(texto || "").toUpperCase();
+  const out = new Set();
+  for (const m of t.match(/[A-Z0-9][A-Z0-9-]{4,}/g) || []) {
+    if (!/\d/.test(m)) continue;
+    const limpio = m.replace(/^-+|-+$/g, "");
+    if (limpio.length >= 5) out.add(limpio);
+  }
+  return [...out];
+}
+
+/** Misma factura si el folio aparece en el otro texto (no basta el proveedor). */
+export function mismoFolioFactura(a, b) {
+  const ta = String(a || "").toUpperCase().trim();
+  const tb = String(b || "").toUpperCase().trim();
+  if (!ta || !tb) return false;
+  if (ta === tb) return true;
+  // Folio completo contenido en el otro texto (ej. ticket vs «Pago ticket · FOLIO»).
+  if (tb.length >= 5 && ta.includes(tb)) return true;
+  if (ta.length >= 5 && tb.includes(ta)) return true;
+  const fa = extraerFolios(a);
+  const fb = extraerFolios(b);
+  if (!fa.length || !fb.length) return false;
+  return fa.some((x) => fb.includes(x));
+}
+
+/**
+ * Salida previa a ligar: misma factura (folio), no solo el mismo proveedor.
+ * Dos tickets Nadro distintos están bien; el mismo folio dos veces inventa
+ * sobrante (caso 2026-12-11: 6093298897 → $2090 + $2090.07).
+ *
+ * `opts` = { proveedor, folio, monto } o firma vieja (proveedor, monto).
+ */
+export function salidaPreviaSugerida(salidas, proveedorOrOpts, montoMaybe) {
+  const opts = proveedorOrOpts && typeof proveedorOrOpts === "object" && !Array.isArray(proveedorOrOpts)
+    ? proveedorOrOpts
+    : { proveedor: proveedorOrOpts, monto: montoMaybe };
   const lista = Array.isArray(salidas) ? salidas : [];
-  const m = Math.round(num(monto) * 100) / 100;
-  if (!(m > 0)) return null;
-  const cerca = lista
-    .filter((s) => mismoProveedor(s.proveedor, proveedor))
-    .map((s) => ({ s, d: Math.abs((Number(s.monto) || 0) - m) }))
-    .filter((x) => x.d <= 1)
-    .sort((a, b) => a.d - b.d || String(b.s.created_at).localeCompare(String(a.s.created_at)));
-  return cerca[0]?.s || null;
+  const folioTicket = String(opts.folio || "").trim();
+  if (!folioTicket) return null;
+
+  const porFolio = lista
+    .filter((s) => mismoFolioFactura(s.concepto, folioTicket) || mismoFolioFactura(s.concepto, `Pago ticket · ${folioTicket}`))
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  if (porFolio[0]) return porFolio[0];
+
+  // Sin folio en la salida: mismo proveedor + monto ±$1 y el folio del ticket
+  // no aporta match → no inventamos duplicado. Solo proveedor no basta.
+  return null;
+}
+
+/** ¿Esta nota/folio ya se usó en otra salida de pago a proveedor? */
+export function salidaConMismoFolio(salidas, concepto, exceptoId = null) {
+  const folio = String(concepto || "").trim();
+  if (!folio || !extraerFolios(folio).length) return null;
+  const lista = Array.isArray(salidas) ? salidas : [];
+  return lista.find((s) => s.id !== exceptoId && mismoFolioFactura(s.concepto, folio)) || null;
 }

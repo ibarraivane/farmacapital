@@ -1081,7 +1081,12 @@ export default function RecepcionModule({ ocultarMontos = false, puedeAutorizar 
     const siguenPendientes = (applied?.sin_confirmar || 0) > 0 && estado === "borrador";
     if (!siguenPendientes) {
       const totalTicket = Number(applied?.total_ticket ?? doc?.total_ticket ?? String(totalTicket).replace(",", ".")) || null;
-      setPagoTicket({ id: applied?.id || doc.id, proveedor: applied?.proveedor || doc?.proveedor || proveedor, total: totalTicket });
+      setPagoTicket({
+        id: applied?.id || doc.id,
+        proveedor: applied?.proveedor || doc?.proveedor || proveedor,
+        folio: applied?.folio || doc?.folio || null,
+        total: totalTicket,
+      });
     }
     if (siguenPendientes) {
       showToast(`Lo confirmado se mandó a autorizar. Quedan ${applied.sin_confirmar} pendiente${applied.sin_confirmar === 1 ? "" : "s"} en Recibir.`, "warning");

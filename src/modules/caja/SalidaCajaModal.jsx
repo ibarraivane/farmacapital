@@ -8,6 +8,7 @@ import {
   TIPOS_SALIDA,
   etiquetaTipoSalida,
   payloadSalida,
+  salidaConMismoFolio,
   validarSalida,
 } from "../../lib/cajaSalidas";
 
@@ -51,6 +52,16 @@ export default function SalidaCajaModal({ open, onClose, onGuardada }) {
   const guardar = async () => {
     const err = validarSalida(form);
     if (err) { showToast(err, "warning"); return; }
+    if (form.tipo === "pago_proveedor") {
+      const dup = salidaConMismoFolio(
+        [...(turno?.salidas || []), ...(turno?.sin_ticket || [])],
+        form.concepto,
+      );
+      if (dup) {
+        showToast(`Esa factura (${form.concepto.trim()}) ya tiene una salida de $${Number(dup.monto).toFixed(2)}. No la registres otra vez.`, "warning");
+        return;
+      }
+    }
     const tok = token();
     if (!tok) { showToast("Sesión no iniciada", "error"); return; }
     setGuardando(true);
@@ -119,14 +130,17 @@ export default function SalidaCajaModal({ open, onClose, onGuardada }) {
         ) : null}
 
         <label style={lbl}>
-          {form.tipo === "pago_proveedor" ? "NOTA (opcional)" : "¿EN QUÉ SE USÓ?"}
+          {form.tipo === "pago_proveedor" ? "NÚMERO DE FACTURA (FOLIO)" : "¿EN QUÉ SE USÓ?"}
           <input aria-label="Concepto" value={form.concepto} onChange={(e) => setForm((f) => ({ ...f, concepto: e.target.value }))}
-            placeholder={form.tipo === "pago_proveedor" ? "Folio o factura" : form.tipo === "retiro" ? "Lo retiró Iván / depósito" : "Garrafón, papel de ticket…"} style={inp} />
+            placeholder={form.tipo === "pago_proveedor" ? "Ej. 6093298897" : form.tipo === "retiro" ? "Lo retiró Iván / depósito" : "Garrafón, papel de ticket…"}
+            className="farmacapital-field-input"
+            style={{ ...inp, colorScheme: "light", WebkitTextFillColor: C.text, caretColor: C.text }} />
         </label>
 
         {form.tipo === "pago_proveedor" ? (
           <div style={{ fontSize: 11.5, color: C.textMid, background: C.blueDim, borderRadius: 8, padding: "8px 10px", lineHeight: 1.45 }}>
-            Cuando llegue la mercancía, al cerrar el ticket en Recibir elige «Ya se pagó con efectivo de la caja» para ligarlo.
+            Pueden ir dos facturas del mismo proveedor; no dos veces el mismo folio.
+            Cuando llegue la mercancía, en Recibir elige «Ya se pagó con efectivo de la caja» y lígala.
           </div>
         ) : null}
 

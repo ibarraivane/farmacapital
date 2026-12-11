@@ -15,7 +15,7 @@ function token() {
 /**
  * Al cerrar un ticket en Recibir: «¿Cómo se pagó?». Si fue con efectivo del
  * cajón queda la salida de caja y el corte cuadra.
- * `ticket` = { id, proveedor, total }
+ * `ticket` = { id, proveedor, folio, total }
  */
 export default function PagoTicketModal({ ticket, onClose }) {
   const [metodo, setMetodo] = useState(null);
@@ -37,7 +37,11 @@ export default function PagoTicketModal({ ticket, onClose }) {
       const out = parseRpcJsonObject(data);
       const sinTicket = Array.isArray(out?.sin_ticket) ? out.sin_ticket : [];
       setPrevias(sinTicket);
-      const sugerida = salidaPreviaSugerida(sinTicket, ticket.proveedor, ticket.total);
+      const sugerida = salidaPreviaSugerida(sinTicket, {
+        proveedor: ticket.proveedor,
+        folio: ticket.folio,
+        monto: ticket.total,
+      });
       if (sugerida) {
         setMetodo("salida_previa");
         setSalidaId(sugerida.id);
@@ -47,7 +51,11 @@ export default function PagoTicketModal({ ticket, onClose }) {
 
   const ordenadas = useMemo(() => salidasParaTicket(previas, ticket?.proveedor), [previas, ticket]);
   const sugerida = useMemo(
-    () => salidaPreviaSugerida(previas, ticket?.proveedor, ticket?.total ?? monto),
+    () => salidaPreviaSugerida(previas, {
+      proveedor: ticket?.proveedor,
+      folio: ticket?.folio,
+      monto: ticket?.total ?? monto,
+    }),
     [previas, ticket, monto],
   );
   const bloquearNueva = Boolean(sugerida) && !forzarNueva;
@@ -66,7 +74,7 @@ export default function PagoTicketModal({ ticket, onClose }) {
     if (!metodo) { showToast("Elige cómo se pagó.", "warning"); return; }
     if (metodo === "salida_previa" && !salidaId) { showToast("Elige la salida con la que se pagó.", "warning"); return; }
     if (metodo === "efectivo_caja" && bloquearNueva) {
-      showToast("Ya hay una salida de este proveedor. Líigala arriba; no registres otra o el corte verá sobrante.", "warning");
+      showToast("Esa factura ya tiene salida de caja. Líigala arriba; no registres otra o el corte verá sobrante.", "warning");
       return;
     }
     const tok = token();
@@ -96,7 +104,9 @@ export default function PagoTicketModal({ ticket, onClose }) {
       {ticket ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, minWidth: "min(420px, 86vw)" }}>
           <div style={{ fontSize: 13, color: C.text }}>
-            <strong>{ticket.proveedor || "Proveedor"}</strong>{ticket.total ? ` · ${fmt(ticket.total)}` : ""}
+            <strong>{ticket.proveedor || "Proveedor"}</strong>
+            {ticket.folio ? ` · folio ${ticket.folio}` : ""}
+            {ticket.total ? ` · ${fmt(ticket.total)}` : ""}
           </div>
 
           {sugerida ? (
@@ -104,10 +114,10 @@ export default function PagoTicketModal({ ticket, onClose }) {
               padding: "10px 12px", borderRadius: 9, background: "#fff7ed",
               border: "1px solid #fdba74", fontSize: 12.5, color: C.text, lineHeight: 1.45,
             }}>
-              Ya hay una salida de <strong>{sugerida.proveedor || "proveedor"}</strong> por{" "}
-              <strong>{fmt(sugerida.monto)}</strong> sin ticket.
+              Ya hay una salida por la factura <strong>{ticket.folio}</strong>
+              {" "}({sugerida.proveedor || "proveedor"} · <strong>{fmt(sugerida.monto)}</strong>).
               Elige «Ya se pagó con efectivo de la caja» y lígala.
-              Si registras otra, el corte restará el dinero dos veces y saldrá un sobrante fantasma.
+              Pueden ir dos facturas del mismo proveedor; no dos veces la misma.
             </div>
           ) : null}
 
@@ -130,7 +140,7 @@ export default function PagoTicketModal({ ticket, onClose }) {
                 <span style={{ display: "block", fontWeight: 800, fontSize: 13, color: C.text }}>{f.label}</span>
                 <span style={{ fontSize: 11.5, color: C.textMid }}>
                   {f.id === "efectivo_caja" && bloquearNueva
-                    ? "Bloqueado: ya hay una salida de este proveedor. Líigala arriba."
+                    ? "Bloqueado: esta factura ya tiene salida. Líigala arriba."
                     : f.ayuda}
                 </span>
               </span>
@@ -152,6 +162,7 @@ export default function PagoTicketModal({ ticket, onClose }) {
                 <label key={s.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12.5, cursor: "pointer" }}>
                   <input type="radio" name="salida-previa" checked={salidaId === s.id} onChange={() => setSalidaId(s.id)} />
                   <span>{s.proveedor || "Proveedor"} · <strong>{fmt(s.monto)}</strong>
+                    {s.concepto ? <span style={{ color: C.textDim }}> · {s.concepto}</span> : null}
                     <span style={{ color: C.textDim }}> · {new Date(s.created_at).toLocaleString("es-MX", { weekday: "short", hour: "2-digit", minute: "2-digit" })} · {s.registro || ""}</span>
                   </span>
                 </label>
@@ -165,7 +176,7 @@ export default function PagoTicketModal({ ticket, onClose }) {
               onClick={() => { setForzarNueva(true); setMetodo("efectivo_caja"); }}
               style={{ alignSelf: "flex-start", border: 0, background: "transparent", color: C.textDim, fontSize: 11.5, textDecoration: "underline", cursor: "pointer", padding: 0 }}
             >
-              Sí fue otro pago distinto (desbloquear «efectivo ahora»)
+              Sí es otra factura distinta (desbloquear «efectivo ahora»)
             </button>
           ) : null}
 

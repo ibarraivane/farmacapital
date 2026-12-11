@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   efectoAjuste, validarSalida, payloadSalida, validarAjuste, resumenDiferencia, salidasParaTicket,
-  salidaPreviaSugerida, etiquetaAjuste,
+  salidaPreviaSugerida, mismoFolioFactura, extraerFolios, etiquetaAjuste,
 } from "./cajaSalidas.js";
 
 test("efecto del ajuste igual que el servidor", () => {
@@ -17,9 +17,10 @@ test("efecto del ajuste igual que el servidor", () => {
 
 test("validar y armar salida", () => {
   assert.match(validarSalida({ tipo: "pago_proveedor", monto: "500" }), /proveedor/);
+  assert.match(validarSalida({ tipo: "pago_proveedor", monto: "500", proveedor: "Nadro" }), /factura|folio/i);
   assert.match(validarSalida({ tipo: "gasto", monto: "100" }), /En qué/);
   assert.match(validarSalida({ tipo: "retiro", monto: "" }), /monto/);
-  assert.equal(validarSalida({ tipo: "pago_proveedor", monto: "500", proveedor: "Nadro" }), null);
+  assert.equal(validarSalida({ tipo: "pago_proveedor", monto: "500", proveedor: "Nadro", concepto: "6093298897" }), null);
   assert.deepEqual(payloadSalida({ tipo: "gasto", monto: "99.999", concepto: " Garrafón ", categoria: "insumos", proveedor: "x" }),
     { tipo: "gasto", monto: 100, proveedor: null, concepto: "Garrafón", categoria: "insumos" });
 });
@@ -49,12 +50,16 @@ test("salidas previas del mismo proveedor primero", () => {
     "Cobro con método equivocado: se registró en efectivo pero pagaron con tarjeta");
 });
 
-test("sugerir salida previa del mismo proveedor y monto (evita doble Nadro)", () => {
+test("sugerir salida previa por mismo folio (no solo proveedor)", () => {
   const previas = [
-    { id: 1, proveedor: "NADRO", monto: 2090, created_at: "2026-12-11T15:51:00Z" },
-    { id: 2, proveedor: "Fanasa", monto: 500, created_at: "2026-12-11T16:00:00Z" },
+    { id: 1, proveedor: "NADRO", monto: 2090, concepto: "6093298897", created_at: "2026-12-11T15:51:00Z" },
+    { id: 2, proveedor: "Nadro", monto: 500, concepto: "OTRA-FACTURA-99", created_at: "2026-12-11T16:00:00Z" },
   ];
-  assert.equal(salidaPreviaSugerida(previas, "Nadro", 2090.07).id, 1);
-  assert.equal(salidaPreviaSugerida(previas, "Tenorio", 100), null);
-  assert.equal(salidaPreviaSugerida(previas, "Nadro", 50), null);
+  assert.deepEqual(extraerFolios("Pago ticket · 6093298897"), ["6093298897"]);
+  assert.equal(mismoFolioFactura("6093298897", "Pago ticket · 6093298897"), true);
+  assert.equal(salidaPreviaSugerida(previas, { proveedor: "Nadro", folio: "6093298897", monto: 2090.07 }).id, 1);
+  // Otra factura del mismo proveedor: no bloquea
+  assert.equal(salidaPreviaSugerida(previas, { proveedor: "Nadro", folio: "8888888888", monto: 2090 }), null);
+  assert.equal(salidaPreviaSugerida(previas, { proveedor: "Nadro", folio: "OTRA-FACTURA-99" }).id, 2);
+  assert.equal(salidaPreviaSugerida(previas, { proveedor: "Nadro", monto: 2090 }), null);
 });

@@ -1,10 +1,10 @@
--- Evitar sobrante fantasma: mismo pago a proveedor registrado dos veces
+-- Evitar sobrante fantasma: misma FACTURA registrada dos veces
 -- (POS «Salida de efectivo» + Recibir «Efectivo de la caja, ahora»).
--- Caso 2026-12-11 corte #226: Nadro $2090 + $2090.07 + papel $12 →
--- el sistema restó $4192.07 y inventó sobrante $2090.07.
+-- Caso 2026-12-11 corte #226: folio 6093298897 → $2090 + $2090.07.
 --
--- 1) recepcion_registrar_pago: si ya hay salida sin ticket del mismo
---    proveedor ±$1, obliga a ligarla (salida_previa).
+-- Regla: pueden ir dos facturas del mismo proveedor; no dos del mismo folio.
+-- 1) recepcion_registrar_pago: si el folio del ticket ya está en una salida
+--    sin ticket, obliga a ligarla (salida_previa).
 -- 2) admin_anular_salida_caja: admin puede anular aunque ya haya corte;
 --    luego admin_recalcular_corte actualiza el efectivo_sistema.
 
@@ -24,7 +24,7 @@ declare
   v_s     public.caja_salidas;
   v_met   text;
   v_dup   public.caja_salidas;
-  v_prov  text;
+  v_folio text;
 begin
   v_actor := public.fn_require_empleado(p_session_token);
   select * into r from public.recepciones where id = p_recepcion_id;
@@ -39,34 +39,33 @@ begin
   end if;
 
   v_met := case when p_metodo = 'salida_previa' then 'efectivo_caja' else p_metodo end;
+  v_folio := upper(trim(both from coalesce(r.folio, '')));
 
   if p_metodo = 'efectivo_caja' then
     v_monto := round(coalesce(nullif(p_monto, 0), nullif(r.total_ticket, 0), r.subtotal_estimado, 0), 2);
     if v_monto <= 0 then
       return jsonb_build_object('success', false, 'error', 'Escribe cuánto se pagó');
     end if;
-    v_prov := lower(trim(both from translate(coalesce(r.proveedor, ''),
-      'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')));
-    select s.* into v_dup
-      from public.caja_salidas s
-     where s.tipo = 'pago_proveedor'
-       and s.recepcion_id is null
-       and s.anulada_at is null
-       and s.created_at > now() - interval '15 days'
-       and abs(s.monto - v_monto) <= 1
-       and lower(trim(both from translate(coalesce(s.proveedor, ''),
-             'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')))
-           like '%' || split_part(v_prov, ' ', 1) || '%'
-     order by abs(s.monto - v_monto), s.created_at desc
-     limit 1;
-    if v_dup.id is not null then
-      return jsonb_build_object(
-        'success', false,
-        'error', format(
-          'Ya hay una salida de %s por $%s sin ticket. Elige «Ya se pagó con efectivo de la caja» y lígala (no registres otra o el corte verá sobrante).',
-          coalesce(nullif(trim(v_dup.proveedor), ''), 'ese proveedor'),
-          to_char(v_dup.monto, 'FM999999990.00')),
-        'salida_sugerida_id', v_dup.id);
+    -- Misma factura (folio), no solo el mismo proveedor.
+    if length(v_folio) >= 5 then
+      select s.* into v_dup
+        from public.caja_salidas s
+       where s.tipo = 'pago_proveedor'
+         and s.recepcion_id is null
+         and s.anulada_at is null
+         and s.created_at > now() - interval '15 days'
+         and upper(coalesce(s.concepto, '')) like '%' || v_folio || '%'
+       order by s.created_at desc
+       limit 1;
+      if v_dup.id is not null then
+        return jsonb_build_object(
+          'success', false,
+          'error', format(
+            'La factura %s ya tiene una salida de caja ($%s). Elige «Ya se pagó con efectivo de la caja» y lígala. Pueden ir dos facturas del mismo proveedor; no dos veces la misma.',
+            v_folio,
+            to_char(v_dup.monto, 'FM999999990.00')),
+          'salida_sugerida_id', v_dup.id);
+      end if;
     end if;
     v_s := public.fn_caja_registrar_salida(v_actor, 'pago_proveedor', v_monto, r.proveedor,
       concat_ws(' · ', 'Pago ticket', nullif(trim(r.folio), '')), null, r.id);
