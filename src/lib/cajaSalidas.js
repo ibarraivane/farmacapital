@@ -126,17 +126,46 @@ export function resumenDiferencia(corte) {
   };
 }
 
+function normProveedor(s) {
+  return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function mismoProveedor(a, b) {
+  const pa = normProveedor(a);
+  const pb = normProveedor(b);
+  if (!pa || !pb) return false;
+  const ta = pa.split(/\s+/)[0];
+  const tb = pb.split(/\s+/)[0];
+  return pa.includes(tb) || pb.includes(ta);
+}
+
 /**
  * Salidas previas que pueden corresponder a un ticket: mismo proveedor
  * (sin acentos / mayúsculas) primero, luego el resto.
  */
 export function salidasParaTicket(salidas, proveedor) {
-  const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-  const p = norm(proveedor);
   const lista = Array.isArray(salidas) ? [...salidas] : [];
   return lista.sort((a, b) => {
-    const ma = p && norm(a.proveedor).includes(p.split(" ")[0]) ? 0 : 1;
-    const mb = p && norm(b.proveedor).includes(p.split(" ")[0]) ? 0 : 1;
+    const ma = mismoProveedor(a.proveedor, proveedor) ? 0 : 1;
+    const mb = mismoProveedor(b.proveedor, proveedor) ? 0 : 1;
     return ma - mb || String(b.created_at).localeCompare(String(a.created_at));
   });
+}
+
+/**
+ * Si ya hubo una salida de caja (POS) del mismo proveedor y monto casi igual
+ * (±$1), hay que ligarla — no crear otra. Caso 2026-12-11: Nadro $2090 +
+ * $2090.07 → sobrante fantasma de $2090.07 en el corte.
+ * Mismo proveedor con otro monto no bloquea (puede ser otro ticket).
+ */
+export function salidaPreviaSugerida(salidas, proveedor, monto) {
+  const lista = Array.isArray(salidas) ? salidas : [];
+  const m = Math.round(num(monto) * 100) / 100;
+  if (!(m > 0)) return null;
+  const cerca = lista
+    .filter((s) => mismoProveedor(s.proveedor, proveedor))
+    .map((s) => ({ s, d: Math.abs((Number(s.monto) || 0) - m) }))
+    .filter((x) => x.d <= 1)
+    .sort((a, b) => a.d - b.d || String(b.s.created_at).localeCompare(String(a.s.created_at)));
+  return cerca[0]?.s || null;
 }
