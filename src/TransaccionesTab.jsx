@@ -103,7 +103,7 @@ async function fetchPagosServicioRango(tok, rango) {
 }
 
 /** Listado de pedidos con filtros — antes dentro de Admin/Reportes; requiere showConfirm del padre. */
-export default function TransaccionesTab({ usuario, showConfirm }) {
+export default function TransaccionesTab({ usuario, showConfirm, rangoFijo = null, onCambio = null }) {
   const C = C_LIGHT;
   const [pedidos, setPedidos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -157,6 +157,7 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
   );
 
   const getRango = () => {
+    if (rangoFijo?.desde) return { desde: rangoFijo.desde, hasta: rangoFijo.hasta || new Date().toISOString() };
     const h = new Date(), y = h.getFullYear(), m = h.getMonth(), d = h.getDate();
     if (filtroFecha === "todo") return null;
     if (filtroFecha === "hoy") return { desde: new Date(y, m, d, 0, 0, 0).toISOString(), hasta: new Date(y, m, d, 23, 59, 59).toISOString() };
@@ -204,9 +205,15 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
       setDevolucionesPeriodo({ total_devuelto: 0, n: 0 });
     }
     setLoading(false);
-  }, [filtroFecha, fechaDesde, fechaHasta]);
+  }, [filtroFecha, fechaDesde, fechaHasta, rangoFijo?.desde, rangoFijo?.hasta]);
 
   useEffect(() => { fetchPedidos(); }, [fetchPedidos]);
+
+  /** Tras editar/cancelar/eliminar: recarga y avisa (el corte se recalcula). */
+  const trasCambio = useCallback(() => {
+    fetchPedidos();
+    if (typeof onCambio === "function") onCambio();
+  }, [fetchPedidos, onCambio]);
 
   const eliminarPedidoCompleto = async (p) => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -455,7 +462,7 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
         if (error) throw error;
       }
       setModalEdit(null);
-      fetchPedidos();
+      trasCambio();
     } catch (e) {
       showToast("Error: " + (e.message || e), "error");
     }
@@ -514,7 +521,7 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
         p_session_token: tok, p_pedido_id: p.id,
       });
       if (error) showToast("Error: "+error.message, "error");
-      fetchPedidos();
+      trasCambio();
       showToast(`Pedido #${p.id} cancelado.`, "info");
     });
   };
@@ -528,7 +535,7 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
       showConfirm("Eliminar recarga", `¿Eliminar ${p.folio || "esta recarga"}? No se puede deshacer.`, async () => {
         try {
           await guardarPagoServicioAdmin("eliminar", { id: p.servicioId });
-          fetchPedidos();
+          trasCambio();
           showToast(`${p.folio} eliminada.`, "info");
         } catch (e) {
           showToast("Error: " + (e.message || e), "error");
@@ -538,7 +545,7 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
     }
     showConfirm("Eliminar pedido", `¿Eliminar el pedido #${p.id}? Se restaurará el stock y esta acción NO se puede deshacer.`, async () => {
       await eliminarPedidoCompleto(p);
-      fetchPedidos();
+      trasCambio();
       showToast(`Pedido #${p.id} eliminado.`, "info");
     }, true);
   };
@@ -587,19 +594,21 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
 
   return (
     <div style={{ colorScheme: "light" }}>
-      <div style={{ marginBottom: 12 }}>
-        <BotonesReporte rol={usuario?.rol} />
-      </div>
+      {!rangoFijo ? (
+        <div style={{ marginBottom: 12 }}>
+          <BotonesReporte rol={usuario?.rol} />
+        </div>
+      ) : null}
       <div className="fc-toolbar-filters" style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
         <input placeholder="🔍 ID o cliente…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} style={{ ...inpS, maxWidth: 180 }} />
-        <select value={filtroFecha} onChange={(e) => setFiltroF(e.target.value)} style={inpS}>
+        {!rangoFijo && <select value={filtroFecha} onChange={(e) => setFiltroF(e.target.value)} style={inpS}>
           <option value="hoy">Hoy</option>
           <option value="semana">Esta semana</option>
           <option value="mes">Este mes</option>
           <option value="todo">Todo</option>
           <option value="custom">Rango custom</option>
-        </select>
-        {filtroFecha === "custom" && <>
+        </select>}
+        {!rangoFijo && filtroFecha === "custom" && <>
           <input type="date" value={fechaDesde} onChange={(e) => setFDesde(e.target.value)} style={inpS} />
           <input type="date" value={fechaHasta} onChange={(e) => setFHasta(e.target.value)} style={inpS} />
         </>}
@@ -620,16 +629,16 @@ export default function TransaccionesTab({ usuario, showConfirm }) {
         <button type="button" className="fc-toolbar-refresh" onClick={fetchPedidos} style={{ padding: "7px 12px", borderRadius: 7, border: `1px solid ${C.border}`, background: "transparent", color: C.textMid, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>🔄 Actualizar</button>
       </div>
 
-      {filtroFecha === "todo" && (
+      {!rangoFijo && filtroFecha === "todo" && (
         <div style={{ fontSize: 11, color: C.textMid, marginBottom: 10, lineHeight: 1.45 }}>
           La tabla muestra los últimos 300 tickets. El Excel del mes baja todo el periodo.
         </div>
       )}
-      <div className="fc-wa-note" style={{ fontSize: 11, color: C.textMid, marginBottom: 12, padding: "8px 12px", background: "#f8fafc", borderRadius: 8, border: `1px solid ${C.border}`, lineHeight: 1.45 }}>
+      {!rangoFijo && <div className="fc-wa-note" style={{ fontSize: 11, color: C.textMid, marginBottom: 12, padding: "8px 12px", background: "#f8fafc", borderRadius: 8, border: `1px solid ${C.border}`, lineHeight: 1.45 }}>
         📱 <strong>WhatsApp (Meta — modo prueba):</strong> usa el 📱 en Acciones.
         El mensaje llega al celular del cliente desde el <strong>número de prueba Meta (+1 555…)</strong>, no desde +52 FarmaCapital.
         El teléfono del cliente debe estar en Meta → API Setup → «Números de prueba».
-      </div>
+      </div>}
 
       {loading ? <SkeletonTable rows={5} cols={9} /> : (
         <div style={{ overflowX: "auto", borderRadius: 12, border: `1px solid ${C.border}`, marginBottom: 16 }}>
