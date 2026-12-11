@@ -3,7 +3,7 @@ import { C_LIGHT, BRAND } from "../../constants";
 import { supabase } from "../../supabase";
 import { Modal, showToast } from "../../ui";
 import { parseRpcJsonObject } from "../../utils/rpcJson";
-import { FORMAS_PAGO_TICKET, salidasParaTicket } from "../../lib/cajaSalidas";
+import { FORMAS_PAGO_TICKET, salidasParaTicket, salidaPreviaSugerida } from "../../lib/cajaSalidas";
 
 const C = C_LIGHT;
 const fmt = (n) => `$${Number(n || 0).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -23,25 +23,52 @@ export default function PagoTicketModal({ ticket, onClose }) {
   const [salidaId, setSalidaId] = useState(null);
   const [previas, setPrevias] = useState([]);
   const [guardando, setGuardando] = useState(false);
+  const [forzarNueva, setForzarNueva] = useState(false);
 
   useEffect(() => {
     if (!ticket) return;
     setMetodo(null);
     setSalidaId(null);
+    setForzarNueva(false);
     setMonto(ticket.total ? String(ticket.total) : "");
     const tok = token();
     if (!tok) return;
     supabase.rpc("empleado_salidas_caja", { p_session_token: tok }).then(({ data }) => {
       const out = parseRpcJsonObject(data);
-      setPrevias(Array.isArray(out?.sin_ticket) ? out.sin_ticket : []);
+      const sinTicket = Array.isArray(out?.sin_ticket) ? out.sin_ticket : [];
+      setPrevias(sinTicket);
+      const sugerida = salidaPreviaSugerida(sinTicket, ticket.proveedor, ticket.total);
+      if (sugerida) {
+        setMetodo("salida_previa");
+        setSalidaId(sugerida.id);
+      }
     });
   }, [ticket]);
 
   const ordenadas = useMemo(() => salidasParaTicket(previas, ticket?.proveedor), [previas, ticket]);
+  const sugerida = useMemo(
+    () => salidaPreviaSugerida(previas, ticket?.proveedor, ticket?.total ?? monto),
+    [previas, ticket, monto],
+  );
+  const bloquearNueva = Boolean(sugerida) && !forzarNueva;
+
+  const formas = useMemo(() => {
+    const base = FORMAS_PAGO_TICKET.filter((f) => f.id !== "salida_previa" || ordenadas.length);
+    if (!ordenadas.length) return base;
+    return [...base].sort((a, b) => {
+      if (a.id === "salida_previa") return -1;
+      if (b.id === "salida_previa") return 1;
+      return 0;
+    });
+  }, [ordenadas.length]);
 
   const guardar = async () => {
     if (!metodo) { showToast("Elige cómo se pagó.", "warning"); return; }
     if (metodo === "salida_previa" && !salidaId) { showToast("Elige la salida con la que se pagó.", "warning"); return; }
+    if (metodo === "efectivo_caja" && bloquearNueva) {
+      showToast("Ya hay una salida de este proveedor. Líigala arriba; no registres otra o el corte verá sobrante.", "warning");
+      return;
+    }
     const tok = token();
     if (!tok) return;
     setGuardando(true);
@@ -71,16 +98,41 @@ export default function PagoTicketModal({ ticket, onClose }) {
           <div style={{ fontSize: 13, color: C.text }}>
             <strong>{ticket.proveedor || "Proveedor"}</strong>{ticket.total ? ` · ${fmt(ticket.total)}` : ""}
           </div>
-          {FORMAS_PAGO_TICKET.filter((f) => f.id !== "salida_previa" || ordenadas.length).map((f) => (
+
+          {sugerida ? (
+            <div style={{
+              padding: "10px 12px", borderRadius: 9, background: "#fff7ed",
+              border: "1px solid #fdba74", fontSize: 12.5, color: C.text, lineHeight: 1.45,
+            }}>
+              Ya hay una salida de <strong>{sugerida.proveedor || "proveedor"}</strong> por{" "}
+              <strong>{fmt(sugerida.monto)}</strong> sin ticket.
+              Elige «Ya se pagó con efectivo de la caja» y lígala.
+              Si registras otra, el corte restará el dinero dos veces y saldrá un sobrante fantasma.
+            </div>
+          ) : null}
+
+          {formas.map((f) => (
             <label key={f.id} style={{
               display: "flex", gap: 10, alignItems: "flex-start", padding: "9px 11px", borderRadius: 9, cursor: "pointer",
               border: `1.5px solid ${metodo === f.id ? BRAND.primary : C.border}`,
               background: metodo === f.id ? `${BRAND.primary}0d` : "#fff",
+              opacity: f.id === "efectivo_caja" && bloquearNueva ? 0.55 : 1,
             }}>
-              <input type="radio" name="pago-ticket" checked={metodo === f.id} onChange={() => setMetodo(f.id)} style={{ marginTop: 3 }} />
+              <input
+                type="radio"
+                name="pago-ticket"
+                checked={metodo === f.id}
+                disabled={f.id === "efectivo_caja" && bloquearNueva}
+                onChange={() => setMetodo(f.id)}
+                style={{ marginTop: 3 }}
+              />
               <span>
                 <span style={{ display: "block", fontWeight: 800, fontSize: 13, color: C.text }}>{f.label}</span>
-                <span style={{ fontSize: 11.5, color: C.textMid }}>{f.ayuda}</span>
+                <span style={{ fontSize: 11.5, color: C.textMid }}>
+                  {f.id === "efectivo_caja" && bloquearNueva
+                    ? "Bloqueado: ya hay una salida de este proveedor. Líigala arriba."
+                    : f.ayuda}
+                </span>
               </span>
             </label>
           ))}
@@ -89,7 +141,8 @@ export default function PagoTicketModal({ ticket, onClose }) {
             <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, fontWeight: 700, color: C.textMid }}>
               ¿CUÁNTO SALIÓ DEL CAJÓN?
               <input aria-label="Monto pagado" type="number" min={0} step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)}
-                style={{ padding: "9px 11px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 15, fontWeight: 700 }} />
+                className="farmacapital-field-input"
+                style={{ padding: "9px 11px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 15, fontWeight: 700, background: "#ffffff", color: "#0f172a", colorScheme: "light" }} />
             </label>
           ) : null}
 
@@ -104,6 +157,16 @@ export default function PagoTicketModal({ ticket, onClose }) {
                 </label>
               ))}
             </div>
+          ) : null}
+
+          {sugerida && bloquearNueva ? (
+            <button
+              type="button"
+              onClick={() => { setForzarNueva(true); setMetodo("efectivo_caja"); }}
+              style={{ alignSelf: "flex-start", border: 0, background: "transparent", color: C.textDim, fontSize: 11.5, textDecoration: "underline", cursor: "pointer", padding: 0 }}
+            >
+              Sí fue otro pago distinto (desbloquear «efectivo ahora»)
+            </button>
           ) : null}
 
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>

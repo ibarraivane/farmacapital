@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   efectoAjuste, validarSalida, payloadSalida, validarAjuste, resumenDiferencia, salidasParaTicket,
-  etiquetaAjuste,
+  salidaPreviaSugerida, etiquetaAjuste,
 } from "./cajaSalidas.js";
 
 test("efecto del ajuste igual que el servidor", () => {
@@ -47,4 +47,14 @@ test("salidas previas del mismo proveedor primero", () => {
   assert.equal(out[0].id, 2);
   assert.equal(etiquetaAjuste({ tipo: "metodo_equivocado", sentido: "era_tarjeta" }),
     "Cobro con método equivocado: se registró en efectivo pero pagaron con tarjeta");
+});
+
+test("sugerir salida previa del mismo proveedor y monto (evita doble Nadro)", () => {
+  const previas = [
+    { id: 1, proveedor: "NADRO", monto: 2090, created_at: "2026-12-11T15:51:00Z" },
+    { id: 2, proveedor: "Fanasa", monto: 500, created_at: "2026-12-11T16:00:00Z" },
+  ];
+  assert.equal(salidaPreviaSugerida(previas, "Nadro", 2090.07).id, 1);
+  assert.equal(salidaPreviaSugerida(previas, "Tenorio", 100), null);
+  assert.equal(salidaPreviaSugerida(previas, "Nadro", 50), null);
 });

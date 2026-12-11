@@ -84,7 +84,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
   const anularSalida = (s) => {
     showConfirm(
       "Anular salida",
-      `¿Anular «${s.proveedor || s.concepto || etiquetaTipoSalida(s.tipo)}» por ${money(s.monto)}? El dinero vuelve a contar como que estaba en el cajón.`,
+      `¿Anular «${s.proveedor || s.concepto || etiquetaTipoSalida(s.tipo)}» por ${money(s.monto)}? El corte se recalcula: si era un duplicado, el sobrante fantasma desaparece.`,
       async () => {
         const motivo = window.prompt("Motivo (opcional):", "") ?? "";
         const { data, error: err } = await supabase.rpc("admin_anular_salida_caja", { p_session_token: token(), p_id: s.id, p_motivo: motivo || null });
