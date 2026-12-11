@@ -24,6 +24,7 @@ import {
 import { corteBloqueaGuardado, parseCorteTurnoRpc } from "./lib/corteSesion";
 import { resumenDiferencia } from "./lib/cajaSalidas";
 import AjustesCorteModal from "./modules/caja/AjustesCorteModal";
+import CorteDetalleVista from "./modules/caja/CorteDetalleVista";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
@@ -322,6 +323,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 
   const [revisandoDif, setRevisandoDif] = useState(null);
   const [ajustandoCorte, setAjustandoCorte] = useState(null);
+  const [detalleCorteId, setDetalleCorteId] = useState(null);
   const [salidasTurno, setSalidasTurno] = useState(null);
   useEffect(() => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -561,6 +563,18 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   const sumTar = cortes.reduce((a,c)=>a+parseFloat(c.tarjeta||0),0);
   const sumMp  = cortes.reduce((a,c)=>a+parseFloat(c.mercadopago||0),0);
   const sumTot = cortes.reduce((a,c)=>a+parseFloat(c.total_general||0),0);
+
+  if (detalleCorteId && puedeAjustar) {
+    return (
+      <div style={{padding:isMobile?0:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)",maxWidth:"100%",colorScheme:"light"}}>
+        <CorteDetalleVista
+          corteId={detalleCorteId}
+          usuario={usuario}
+          onVolver={() => { setDetalleCorteId(null); fetchCortes(); }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div style={{padding:isMobile?0:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)",maxWidth:"100%",colorScheme:"light"}}>
@@ -1012,6 +1026,16 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                           ) : null}
                         </td>
                         <td data-label="Revisión" style={{padding:"9px 12px",borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
+                          {puedeAjustar ? (
+                            <button
+                              type="button"
+                              onClick={() => setDetalleCorteId(Number(c.id))}
+                              title="Ver y corregir todas las ventas de este corte"
+                              style={{ ...btnSecondary, padding: "4px 8px", fontSize: 10, marginRight: 6, borderColor: C.blue, background: C.blue, color: "#fff" }}
+                            >
+                              Ver ventas
+                            </button>
+                          ) : null}
                           {puedeAjustar ? (
                             <button
                               type="button"
