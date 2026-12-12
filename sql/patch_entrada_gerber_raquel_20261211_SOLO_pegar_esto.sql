@@ -15,7 +15,7 @@
 --   7506475102476 durazno              · 4 · Cad Sep/2028
 --   7506475102469 mango                · 4 · Cad Ago/2028
 --
--- SIN do $$. Pegar TODO en Supabase → SQL Editor → Run.
+-- SIN bloques dollar-quote. Pegar TODO en Supabase → SQL Editor → Run.
 -- Idempotente: mismo numero_lote / referencia no duplica.
 -- ============================================================================
 
