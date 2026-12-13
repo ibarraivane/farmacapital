@@ -208,6 +208,30 @@ test("caja real no cambia el PVP al cobrar", () => {
   expect(productoConPvpMostrador(alka)).toBe(alka);
 });
 
+test("Venda 7.5 cm colores: carrito $20 (pieza), no $22 de caja — evita Total mismatch", () => {
+  const venda = {
+    id: 19654,
+    venta_unidad: true,
+    unidades_por_caja: 24,
+    precio: 22,
+    precio_unidad: 20,
+    stock: 23,
+    stock_unidades: 0,
+    nombre: "Venda elástica 7.5 cm colores C/24",
+    presentacion: "C/24",
+    tipo: "marca",
+  };
+  expect(productoCajaEsFalsa(venda)).toBe(true);
+  expect(precioMostradorPos(venda)).toBe(20);
+  const paraCobro = productoConPvpMostrador(venda);
+  expect(paraCobro.precio).toBe(20);
+  const linea = precioLineaCajaPos(paraCobro, 1, {}, "2026-12-13");
+  expect(linea.precio).toBe(20);
+  // Ticket del bug: Reumatolum 30 + venda 20 + outra venda 20 = 70.
+  // Sin el SQL patch, el servidor seguía esperando 22 por la venda → 72.
+  expect(30 + linea.precio + 20).toBe(70);
+});
+
 describe("blister: caja → blisters → piezas se abre sola", () => {
   const { blistersDisponibles, piezasSueltasDisponibles, puedeAbrirCajaParaPiezas, cajasAAbrirParaPiezas } = require("./productoCajaFalsa");
   const amox = { venta_unidad: true, unidades_por_caja: 10, piezas_por_blister: 5, stock_unidades: 1, stock_blisters: 0, precio: 120, precio_unidad: 14 };
