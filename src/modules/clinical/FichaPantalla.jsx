@@ -405,14 +405,26 @@ function ColumnaReceta({ ctx }) {
         )}
         {puedeEditar ? (
           <>
-            <button
-              type="button"
-              onClick={imprimirReceta}
-              disabled={enviandoReceta}
-              style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
-            >
-              {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
-            </button>
+            {ctx.avisosDocumento}
+            <div style={{ display: "flex", gap: 8 }}>
+              {ctx.onDocumentos && (
+                <button
+                  type="button"
+                  onClick={ctx.onDocumentos}
+                  style={{ flex: 1, minHeight: 48, borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff", color: INK, fontWeight: 800, fontSize: 14, cursor: "pointer" }}
+                >
+                  Documentos
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={imprimirReceta}
+                disabled={enviandoReceta}
+                style={{ flex: 2, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
+              >
+                {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
+              </button>
+            </div>
             <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
               Notifica a vendedores. Imprimen en Brother, surten y cobran procedimientos pendientes junto con los medicamentos.
             </p>

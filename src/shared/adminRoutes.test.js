@@ -20,6 +20,13 @@ describe("ruta de expediente en página completa", () => {
   });
 });
 
+describe("ruta de documentos médicos", () => {
+  it("arma y lee /admin/documentos", () => {
+    expect(pageIdToAdminPath("doc_dr")).toBe("/admin/documentos");
+    expect(adminPathnameToPageId("/admin/documentos")).toBe("doc_dr");
+  });
+});
+
 describe("ruta de recetas (módulo doctora)", () => {
   it("arma y lee /admin/recetas", () => {
     expect(pageIdToAdminPath("rec_dr")).toBe("/admin/recetas");

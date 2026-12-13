@@ -1,4 +1,5 @@
 import { canAccessRoute } from "./routeGuard";
+import { procedimientoPideConsentimiento } from "../../modules/clinical/AvisosDocumento";
 import { puedeVerModulo } from "../../utils/permissions";
 import { adminPathnameToPageId, pageIdToAdminPath } from "../../shared/adminRoutes";
 
@@ -29,6 +30,23 @@ describe("routeGuard · /recetas", () => {
     expect(puedeVerModulo({ rol: "vendedor", permisos: {} }, "rec_dr")).toBe(false);
     expect(puedeVerModulo({ rol: "doctora" }, "rec_dr")).toBe(true);
     expect(puedeVerModulo({ rol: "admin" }, "rec_dr")).toBe(true);
+  });
+});
+
+describe("documentos médicos", () => {
+  it("lo ve el médico y el admin, no la vendedora", () => {
+    expect(canAccessRoute("doctora", "/documentos")).toBe(true);
+    expect(canAccessRoute("gerente", "/documentos")).toBe(true);
+    expect(canAccessRoute("vendedor", "/documentos")).toBe(false);
+    expect(puedeVerModulo({ rol: "vendedor" }, "doc_dr")).toBe(false);
+    expect(puedeVerModulo({ rol: "doctora", modulos_custom: { activos: ["cons_dr"] } }, "doc_dr")).toBe(true);
+    expect(puedeVerModulo({ rol: "admin" }, "doc_dr")).toBe(true);
+    expect(pageIdToAdminPath("doc_dr")).toBe("/admin/documentos");
+    expect(adminPathnameToPageId("/admin/documentos")).toBe("doc_dr");
+    expect(procedimientoPideConsentimiento("Sutura simple (1-3 pts)")).toBe(true);
+    expect(procedimientoPideConsentimiento("Inyección IV")).toBe(true);
+    expect(procedimientoPideConsentimiento("Curación compleja")).toBe(true);
+    expect(procedimientoPideConsentimiento("Toma de presión")).toBe(false);
   });
 });
 

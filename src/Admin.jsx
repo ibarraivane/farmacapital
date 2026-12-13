@@ -15,6 +15,7 @@ import FichaConsultaPage from "./modules/clinical/FichaConsultaPage";
 import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
 import ExpedientePagina from "./modules/clinical/patients/ExpedientePagina";
 import RecetasDoctoraModule from "./modules/clinical/RecetasDoctoraModule";
+import DocumentosMedicosModule from "./modules/clinical/DocumentosMedicosModule";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
@@ -418,7 +419,12 @@ function AdminNavSidebar({active,setActive,negocio,setNegocio,usuario,onLogout,a
   // Defensa en profundidad: aunque alguien haya guardado un módulo prohibido
   // en modulos_custom, filtramos aquí contra la whitelist del rol.
   const navIdsFiltered = isAdmin ? navIdsRaw : navIdsRaw.filter((id) => puedeVerModulo(usuario, id));
-  const navIds = inyectarNavOperacionPiso(navIdsFiltered);
+  let navIds = inyectarNavOperacionPiso(navIdsFiltered);
+  if (usuario.rol !== "vendedor" && !navIds.includes("doc_dr") && (isAdmin || usuario.rol === "doctora")) {
+    const en = navIds.indexOf("rec_dr");
+    const at = en >= 0 ? en + 1 : navIds.length;
+    navIds = [...navIds.slice(0, at), "doc_dr", ...navIds.slice(at)];
+  }
   const navItems = navIds.map((id) => NAV_ITEMS.find((n) => n.id === id)).filter(Boolean);
   const rolColor = usuario.rol==="admin"?C.purple:usuario.rol==="vendedor"?C.blue:C.green;
 
@@ -2481,6 +2487,11 @@ export default function FarmaCapitalAdmin(){
           return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;
         }
         return <RecetasDoctoraModule usuario={usuario} />;
+      case "doc_dr":
+        if (!puedeVerModulo(usuario, "doc_dr")) {
+          return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;
+        }
+        return <DocumentosMedicosModule usuario={usuario} />;
       case "expediente":
         if (!canAccessRoute(usuario.rol, "/expediente")) return null;
         return (

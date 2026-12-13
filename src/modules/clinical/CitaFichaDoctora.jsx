@@ -14,6 +14,8 @@ import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import FichaPantalla from "./FichaPantalla";
+import AvisosDocumento from "./AvisosDocumento";
+import { abrirDocumentos } from "./documentosNavegacion";
 import FirmaPad from "./FirmaPad";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
@@ -182,6 +184,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           sexo: f.sexo ?? x.sexo,
           edad: f.edad != null ? String(f.edad) : x.edad,
           fecha_nacimiento: f.fecha_nacimiento ?? x.fecha_nacimiento,
+          aviso_privacidad_firmado_at: f.aviso_privacidad_firmado_at || null,
         }));
       }
     }
@@ -749,6 +752,14 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           guardando,
           onClose,
           buscadorPanel,
+          onDocumentos: () => abrirDocumentos({ citaId: (citaLocal || cita)?.id, clienteId: (citaLocal || cita)?.cliente_id }),
+          avisosDocumento: (
+            <AvisosDocumento
+              cita={citaLocal || cita}
+              cargos={cargos}
+              avisoFirmado={Boolean(exp.aviso_privacidad_firmado_at)}
+            />
+          ),
         }}
       />
     );
@@ -959,7 +970,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                   En cola de mostrador · folio {recetaEmitida.folio}
                 </div>
               )}
+              <AvisosDocumento cita={citaLocal || cita} cargos={cargos} avisoFirmado={Boolean(exp.aviso_privacidad_firmado_at)} />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+                <Btn ol col={BRAND.primary} onClick={() => abrirDocumentos({ citaId: (citaLocal || cita)?.id, clienteId: (citaLocal || cita)?.cliente_id })}>
+                  Documentos
+                </Btn>
                 <Btn col={BRAND.primary} onClick={imprimirReceta} dis={enviandoReceta}>
                   {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
                 </Btn>
