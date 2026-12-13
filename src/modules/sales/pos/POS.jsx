@@ -1021,6 +1021,33 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [consxCobrar,setConsCobrar] = useState([]);
   /** Recetas del consultorio en cola para imprimir / surtir (planta baja). */
   const [recetasPorSurtir, setRecetasPorSurtir] = useState([]);
+  const [buscaConsulta, setBuscaConsulta] = useState("");
+  const consultaMatch = useCallback((...parts) => {
+    const q = buscaConsulta.trim().toLowerCase();
+    if (!q) return true;
+    const blob = parts.filter(Boolean).join(" ").toLowerCase();
+    if (blob.includes(q)) return true;
+    const digits = q.replace(/\D/g, "");
+    return digits.length >= 3 && blob.replace(/\D/g, "").includes(digits);
+  }, [buscaConsulta]);
+  const recetasConsultaVis = useMemo(
+    () => recetasPorSurtir.filter((r) => consultaMatch(r.paciente_nombre, r.paciente_telefono, r.folio, r.medico_nombre)),
+    [recetasPorSurtir, consultaMatch]
+  );
+  const citasAdeudoSinReceta = useMemo(() => {
+    const cubiertas = new Set();
+    for (const rx of recetasConsultaVis) {
+      const fila = encontrarCitaCargosParaReceta(citasCargos, rx);
+      if (fila?.cita_id != null) cubiertas.add(String(fila.cita_id));
+    }
+    return citasCargos.filter(
+      (c) => !cubiertas.has(String(c.cita_id)) && consultaMatch(c.nombre, c.telefono, c.motivo)
+    );
+  }, [citasCargos, recetasConsultaVis, consultaMatch]);
+  const consxCobrarVis = useMemo(
+    () => consxCobrar.filter((c) => consultaMatch(c.nombre, c.telefono, c.motivo)),
+    [consxCobrar, consultaMatch]
+  );
   const [imprimiendoRecetaId, setImprimiendoRecetaId] = useState(null);
   const [consultaTelById, setConsultaTelById] = useState({});
   const [consultaCliById, setConsultaCliById] = useState({});
@@ -4814,21 +4841,34 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             ))}
           </div>
 
+          <div style={{marginBottom:14}}>
+            <div style={{color:C.textMid,fontSize:12,fontWeight:700,marginBottom:6}}>
+              El paciente pregunta por su receta
+            </div>
+            <Inp
+              value={buscaConsulta}
+              onChange={(e) => setBuscaConsulta(e.target.value)}
+              placeholder="Nombre o teléfono"
+              style={{ width: "100%", boxSizing: "border-box" }}
+            />
+          </div>
+
           <RecetaColaMostrador
-            recetas={recetasPorSurtir}
+            recetas={recetasConsultaVis}
             citasCargos={citasCargos}
+            busqueda={buscaConsulta}
             imprimiendoId={imprimiendoRecetaId}
             onImprimir={imprimirRecetaBrother}
             onSurtir={surtirRecetaEnMostrador}
           />
 
-          {citasCargos.length > 0 && (
+          {citasAdeudoSinReceta.length > 0 && (
             <div style={{marginBottom:20}}>
-              <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:6}}>🩺 Citas por cobrar (procedimientos del consultorio)</div>
+              <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:6}}>Adeudo de procedimiento, sin receta en cola</div>
               <div style={{color:C.textMid,fontSize:12,marginBottom:10}}>
-                Procedimientos agregados en la consulta que aún no se cobran. El botón elige al paciente y los pasa al ticket.
+                El paciente no tiene receta por imprimir, pero sí un procedimiento pendiente. El botón lo pasa al ticket.
               </div>
-              {citasCargos.map((c) => (
+              {citasAdeudoSinReceta.map((c) => (
                 <Box key={c.cita_id} style={{padding: isNarrow ? 12 : 16,marginBottom:10,minWidth:0}}>
                   <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}>
                     <div style={{minWidth:0,flex:"1 1 220px"}}>
@@ -4853,7 +4893,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:10}}>💳 Cobrar en caja</div>
 
           {!consxCobrar.length?<div style={{color:C.textMid,padding:24,textAlign:"center",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:20}}>✓ Nada pendiente de cobro en caja</div>:
-           consxCobrar.map(cita=>{
+           !consxCobrarVis.length?<div style={{color:C.textMid,padding:24,textAlign:"center",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`,marginBottom:20}}>Nadie con ese nombre en caja</div>:
+           consxCobrarVis.map(cita=>{
             const citaKey = String(cita.id);
             const precioBase = parseFloat(config?.precio_consulta) || CONSULTA_PRECIO_DEFAULT;
             const yaPagoConsulta =

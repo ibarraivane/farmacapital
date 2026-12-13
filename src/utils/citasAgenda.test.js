@@ -45,7 +45,9 @@ import {
   horariosDisponiblesCita,
   motivoSinHorariosCita,
   normalizarHoraCita,
+  rejillaHorariosCita,
   HORARIOS_CITA_SABADO,
+  HORARIOS_CITA_SEMANA,
 } from "./citasAgenda";
 
 describe("horarios disponibles consultorio", () => {
@@ -55,15 +57,31 @@ describe("horarios disponibles consultorio", () => {
   });
 
   test("domingo cerrado", () => {
-    // 2026-09-06 es domingo
-    expect(horariosDisponiblesCita("2026-09-06")).toEqual([]);
-    expect(motivoSinHorariosCita("2026-09-06")).toMatch(/Domingo/i);
+    // 2026-12-20 es domingo
+    expect(rejillaHorariosCita("2026-12-20")).toEqual([]);
+    expect(horariosDisponiblesCita("2026-12-20")).toEqual([]);
+    expect(motivoSinHorariosCita("2026-12-20")).toMatch(/Domingo/i);
   });
 
-  test("sábado solo matutino", () => {
-    // 2026-09-05 es sábado
-    expect(horariosDisponiblesCita("2026-09-05")).toEqual(HORARIOS_CITA_SABADO);
-    expect(horariosDisponiblesCita("2026-09-05").some((h) => h > "14:00")).toBe(false);
+  test("sábado sigue el turno del médico (08:00 a 15:00)", () => {
+    // 2026-12-19 es sábado
+    expect(rejillaHorariosCita("2026-12-19")).toEqual(HORARIOS_CITA_SABADO);
+    expect(horariosDisponiblesCita("2026-12-19")).toEqual(HORARIOS_CITA_SABADO);
+    expect(HORARIOS_CITA_SABADO[0]).toBe("08:00");
+    expect(HORARIOS_CITA_SABADO.at(-1)).toBe("14:30");
+    expect(HORARIOS_CITA_SABADO).not.toContain("15:00");
+    expect(HORARIOS_CITA_SABADO.some((h) => h >= "15:00")).toBe(false);
+  });
+
+  test("entre semana el médico atiende de 15:00 a 22:30", () => {
+    // 2026-12-14 es lunes
+    expect(rejillaHorariosCita("2026-12-14")).toEqual(HORARIOS_CITA_SEMANA);
+    expect(horariosDisponiblesCita("2026-12-14")).toEqual(HORARIOS_CITA_SEMANA);
+    expect(rejillaHorariosCita("2026-12-14")[0]).toBe("15:00");
+    expect(rejillaHorariosCita("2026-12-14").at(-1)).toBe("22:00");
+    expect(rejillaHorariosCita("2026-12-14")).not.toContain("09:00");
+    expect(rejillaHorariosCita("2026-12-14")).not.toContain("14:00");
+    expect(rejillaHorariosCita("2026-12-14")).not.toContain("22:30");
   });
 
   test("normaliza hora con segundos", () => {

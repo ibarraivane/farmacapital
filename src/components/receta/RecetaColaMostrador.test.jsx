@@ -54,6 +54,27 @@ describe("RecetaColaMostrador", () => {
     expect(screen.getByText(/Por cobrar del consultorio/i)).toBeInTheDocument();
   });
 
+  test("sin recetas, el compacto avisa el adeudo de procedimiento", () => {
+    const onVerTodas = jest.fn();
+    render(
+      <RecetaColaMostrador
+        compact
+        recetas={[]}
+        citasCargos={[{ cita_id: 10, nombre: "Ana Pérez", cargos: [{ id: 1, nombre: "Sutura", precio: 300 }] }]}
+        onVerTodas={onVerTodas}
+      />
+    );
+    expect(screen.getByText(/debe un procedimiento/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Ver pacientes/i }));
+    expect(onVerTodas).toHaveBeenCalled();
+  });
+
+  test("en Consultas, sin recetas, explica dónde imprimir y cobrar", () => {
+    render(<RecetaColaMostrador recetas={[]} />);
+    expect(screen.getByTestId("cola-vacia")).toHaveTextContent(/imprimir en Brother/i);
+    expect(screen.getByTestId("cola-vacia")).toHaveTextContent(/procedimiento/i);
+  });
+
   test("compacto menciona si hay procedimiento por cobrar", () => {
     const conCita = { ...receta, cita_id: 10 };
     render(

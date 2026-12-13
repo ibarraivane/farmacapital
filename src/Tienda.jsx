@@ -427,8 +427,8 @@ const FAQ_ITEMS = [
 ];
 
 const HORARIOS_DOCTORA = [
-  { dia:"Lunes a Viernes", horario:"09:00 – 14:00 y 16:00 – 20:00" },
-  { dia:"Sábado",          horario:"09:00 – 14:00" },
+  { dia:"Lunes a viernes", horario:"15:00 – 22:30" },
+  { dia:"Sábado",          horario:"08:00 – 15:00" },
   { dia:"Domingo",         horario:"Cerrado" },
 ];
 function localISODate(d = new Date()) {
@@ -5499,6 +5499,9 @@ function AgendarCita({setPage,user}){
                 <div style={{color:h.dia==="Domingo"?C.dim:C.dark,fontSize:12}}>{h.horario}</div>
               </div>
             ))}
+          </div>
+          <div style={{color:C.mid,fontSize:12,lineHeight:1.45,marginBottom:16}}>
+            Citas cada 30 minutos. La última empieza a las 22:00 entre semana y a las 14:30 el sábado, para terminar dentro del turno.
           </div>
           <div style={{background:"#fef3c7",border:"1px solid #f59e0b30",borderRadius:8,padding:"10px 12px"}}>
             <div style={{color:"#92400e",fontSize:12,display:"flex",alignItems:"flex-start",gap:8}}>

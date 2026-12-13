@@ -10,8 +10,8 @@ import { citaPagoPendiente, citaPagoOk, labelCanal, labelEstadoPagoCita, franjaA
 import { fetchProductosConsumiblesConsultorio } from "../../utils/consumiblesConsultorio";
 import { CitaFichaModal } from "./CitaFichaDoctora";
 import {
-  TODOS_HORARIOS_CITA,
   horariosDisponiblesCita,
+  rejillaHorariosCita,
   formatFechaAgendaLargaEs,
   addDaysSv,
   puedeCancelarCitaCaja,
@@ -190,6 +190,14 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     }
     return map;
   }, [citasDelDia]);
+
+  const horasDia = useMemo(() => {
+    const base = rejillaHorariosCita(diaSel);
+    const extra = Object.keys(citaPorHora)
+      .filter((h) => h && !base.includes(h))
+      .sort();
+    return [...base, ...extra];
+  }, [diaSel, citaPorHora]);
 
   const cargarMes = useCallback(async () => {
     setLoadMes(true);
@@ -1149,7 +1157,12 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
           ) : (
           <>
           <div style={{ display: "grid", gap: 8 }}>
-            {TODOS_HORARIOS_CITA.map((hora) => {
+            {horasDia.length === 0 && (
+              <div style={{ color: C.textMid, fontSize: 13, padding: "12px 4px" }}>
+                Domingo el consultorio está cerrado.
+              </div>
+            )}
+            {horasDia.map((hora) => {
               const ocupada = citaPorHora[hora];
               const disponibles = horariosDisponiblesCita(diaSel);
               const libre = !ocupada && disponibles.includes(hora);
