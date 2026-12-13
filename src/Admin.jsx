@@ -726,7 +726,7 @@ function Dashboard({negocio,alertas,setPage}){
 
         {/* Agenda del día */}
         <Box style={{padding:20}}>
-          <div style={{color:C.text,fontWeight:700,fontSize:13,marginBottom:14}}>📅 Consultorio hoy — Dra. Lourdes</div>
+          <div style={{color:C.text,fontWeight:700,fontSize:13,marginBottom:14}}>Consultorio hoy — Andrik Rodrigo Pérez Chávez</div>
           {loading?<div style={{color:C.textMid,fontSize:12}}>Cargando...</div>:
            !citasHoy.length?<div style={{color:C.textMid,fontSize:12}}>Sin citas agendadas hoy</div>:
            citasHoy.map(c=>(

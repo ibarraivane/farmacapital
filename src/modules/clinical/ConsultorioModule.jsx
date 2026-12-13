@@ -181,7 +181,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
           <div style={{marginBottom:12}}><label style={labelStyle}>ESPECIALIDAD</label><input value={form.especialidad} onChange={e=>set("especialidad",e.target.value)} style={inputStyle}/></div>
           <div style={{marginBottom:12}}><label style={labelStyle}>CÉDULA PROFESIONAL *</label><input value={form.cedula} onChange={e=>set("cedula",e.target.value)} style={inputStyle} placeholder="Obligatoria para emitir receta"/></div>
           <div style={{marginBottom:12}}><label style={labelStyle}>INSTITUCIÓN (título)</label><input value={form.institucion||""} onChange={e=>set("institucion",e.target.value)} placeholder="Universidad que expidió el título" style={inputStyle}/></div>
-          <div style={{marginBottom:12}}><label style={labelStyle}>TURNO</label><input value={form.turno} onChange={e=>set("turno",e.target.value)} placeholder="Ej: Lun-Vie 9-14h" style={inputStyle}/></div>
+          <div style={{marginBottom:12}}><label style={labelStyle}>TURNO</label><input value={form.turno} onChange={e=>set("turno",e.target.value)} placeholder="Lun–vie 15:00–22:30 · Sáb 08:00–15:00" style={inputStyle}/></div>
           <div style={{marginBottom:12}}>
             <label style={labelStyle}>MODELO DE PAGO</label>
             <select value={form.modelo_pago} onChange={e=>set("modelo_pago",e.target.value)} style={inputStyle}>

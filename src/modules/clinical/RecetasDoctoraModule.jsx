@@ -514,11 +514,16 @@ export default function RecetasDoctoraModule({ usuario }) {
         >
           <option value="">Selecciona médico</option>
           {medicos.map((m) => (
-            <option key={m.id} value={m.id}>
+            <option key={m.id} value={String(m.id)}>
               {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : ""}
             </option>
           ))}
         </select>
+        {medicos.length === 0 && (
+          <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700 }}>
+            No hay médicos activos. En Consultorio → Médicos tiene que estar Andrik Rodrigo Pérez Chávez, cédula 12902081.
+          </div>
+        )}
         {medicoSel && !String(medicoSel.cedula || "").trim() && (
           <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700 }}>
             Falta la cédula profesional de este médico en Consultorio → médicos.

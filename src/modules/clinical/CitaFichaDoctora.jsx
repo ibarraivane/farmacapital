@@ -930,17 +930,23 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
             <>
               <div style={{ fontSize: 10, color: C.textMid, marginBottom: 4 }}>Médico en turno</div>
               <select
+                className="farmacapital-field-input farmacapital-field-select"
                 value={medicoId}
                 onChange={(e) => setMedicoId(e.target.value)}
-                style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 12, marginBottom: 8 }}
+                style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 16, marginBottom: 8, background: "#ffffff", color: C.text, WebkitTextFillColor: C.text, caretColor: C.text, colorScheme: "light" }}
               >
-                <option value="">Selecciona médico…</option>
+                <option value="">Selecciona médico</option>
                 {medicos.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <option key={m.id} value={String(m.id)}>
                     {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : "· SIN CÉDULA"}
                   </option>
                 ))}
               </select>
+              {medicos.length === 0 && (
+                <div style={{ fontSize: 11, color: C.amber, fontWeight: 700, marginBottom: 8 }}>
+                  No hay médicos activos. En Consultorio → Médicos tiene que estar Andrik Rodrigo Pérez Chávez, cédula 12902081.
+                </div>
+              )}
               {medicoSel && !String(medicoSel.cedula || "").trim() && (
                 <div style={{ fontSize: 11, color: C.red, fontWeight: 700, marginBottom: 8 }}>
                   Este médico no tiene cédula. Captúrala en Consultorio → Médicos (admin).

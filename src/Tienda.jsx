@@ -5490,7 +5490,7 @@ function AgendarCita({setPage,user}){
             <div style={{width:56,height:56,borderRadius:"50%",background:BRAND.gradient,display:"flex",alignItems:"center",justifyContent:"center"}}>
               <Stethoscope size={26} strokeWidth={1.75} color="#fff" aria-hidden />
             </div>
-            <div><div style={{color:C.dark,fontWeight:800,fontSize:16}}>Médico general en turno</div><div style={{color:C.mid,fontSize:13,marginTop:2}}>Consultorio adyacente a FarmaCapital</div></div>
+            <div><div style={{color:C.dark,fontWeight:800,fontSize:16}}>Andrik Rodrigo Pérez Chávez</div><div style={{color:C.mid,fontSize:13,marginTop:2}}>Medicina general · Cédula 12902081 · FES Iztacala, UNAM</div></div>
           </div>
           <div style={{display:"grid",gap:10,marginBottom:16}}>
             {HORARIOS_DOCTORA.map(h=>(

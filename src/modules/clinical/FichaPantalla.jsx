@@ -376,16 +376,16 @@ function ColumnaReceta({ ctx }) {
 
         {puedeEditar && (
           <section>
-            <div style={etiquetaCampo}>Médica que prescribe</div>
+            <div style={etiquetaCampo}>Médico que prescribe</div>
             <select
               className="farmacapital-field-input farmacapital-field-select"
               value={medicoId}
               onChange={(e) => setMedicoId(e.target.value)}
               style={{ width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 14, background: "#ffffff", color: C.text, WebkitTextFillColor: C.text, colorScheme: "light" }}
             >
-              <option value="">Selecciona médica…</option>
+              <option value="">Selecciona médico</option>
               {medicos.map((m) => (
-                <option key={m.id} value={m.id}>
+                <option key={m.id} value={String(m.id)}>
                   {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : "· SIN CÉDULA"}
                 </option>
               ))}
