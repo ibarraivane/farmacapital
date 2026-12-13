@@ -6,6 +6,7 @@ import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { MAX_MEDS_HOJA, paginarMedicamentos } from "../../utils/recetaPrint";
 import { parseMedsPrescritos, serializeMeds } from "../../utils/recetaFilas";
 import FirmaPad from "./FirmaPad";
+import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import RecetaFilaCard from "./RecetaFilaCard";
 import { resumenVitales } from "./PacienteResumen";
@@ -394,7 +395,12 @@ function ColumnaReceta({ ctx }) {
               <div style={{ fontSize: 12, color: ROJO, fontWeight: 700, marginTop: 4 }}>Esta médica no tiene cédula. Captúrala en Consultorio → Médicos.</div>
             )}
             <div style={{ fontSize: 12, color: C.textMid, margin: "8px 0 6px" }}>Firma digital (obligatoria)</div>
-            <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />
+            <FirmaPad
+              value={firmaDataUrl}
+              onChange={setFirmaDataUrl}
+              disabled={!puedeEditar}
+              registrada={medicoTieneFirmaRegistrada(medicoSel)}
+            />
           </section>
         )}
       </div>

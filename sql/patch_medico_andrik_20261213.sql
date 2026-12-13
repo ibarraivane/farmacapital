@@ -36,10 +36,12 @@ update public.configuracion
 set valor = 'Andrik Rodrigo Pérez Chávez'
 where clave = 'nombre_doctor';
 
+-- La cuenta simi@farmacapital.mx no es la ficha del médico.
+-- Si una corrida anterior le puso el nombre de Andrik, se restaura.
 update public.usuarios
-set nombre = 'Andrik Rodrigo Pérez Chávez'
-where id = 12
-  and nombre = 'Doctor Simi';
+set nombre = 'Doctor Simi'
+where lower(email) = 'simi@farmacapital.mx'
+  and nombre = 'Andrik Rodrigo Pérez Chávez';
 
 commit;
 

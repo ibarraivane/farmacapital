@@ -1,8 +1,9 @@
 import { useRef } from "react";
 
-export default function FirmaPad({ value, onChange, disabled }) {
+export default function FirmaPad({ value, onChange, disabled, registrada = false }) {
   const canvasRef = useRef(null);
   const drawing = useRef(false);
+  const mostrarImagen = Boolean(value);
 
   const pos = (e) => {
     const canvas = canvasRef.current;
@@ -44,6 +45,23 @@ export default function FirmaPad({ value, onChange, disabled }) {
 
   return (
     <div>
+      {mostrarImagen ? (
+        <img
+          src={value}
+          alt={registrada ? "Firma registrada del médico" : "Firma capturada"}
+          data-testid="firma-vista"
+          style={{
+            display: "block",
+            width: "100%",
+            maxWidth: 320,
+            height: 90,
+            objectFit: "contain",
+            background: "#fff",
+            border: "1px solid #e2e8f0",
+            borderRadius: 8,
+          }}
+        />
+      ) : (
       <canvas
         ref={canvasRef}
         width={320}
@@ -66,6 +84,7 @@ export default function FirmaPad({ value, onChange, disabled }) {
           cursor: disabled ? "not-allowed" : "crosshair",
         }}
       />
+      )}
       <button
         type="button"
         disabled={disabled}
@@ -78,7 +97,11 @@ export default function FirmaPad({ value, onChange, disabled }) {
       >
         Borrar firma
       </button>
-      {value ? <span style={{ fontSize: 10, color: "#16a34a", marginLeft: 8 }}>Firma capturada</span> : null}
+      {registrada && mostrarImagen ? (
+        <span style={{ fontSize: 11, color: "#16a34a", marginLeft: 8 }}>Firma registrada. Sale en la receta.</span>
+      ) : value ? (
+        <span style={{ fontSize: 10, color: "#16a34a", marginLeft: 8 }}>Firma capturada</span>
+      ) : null}
     </div>
   );
 }

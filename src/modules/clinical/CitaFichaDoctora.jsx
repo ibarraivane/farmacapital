@@ -15,6 +15,8 @@ import RecetaFilaCard from "./RecetaFilaCard";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import FichaPantalla from "./FichaPantalla";
 import FirmaPad from "./FirmaPad";
+import { useFirmaRegistrada } from "./firmaAndrik";
+import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
 import { CLAVE_REPETIR_RECETA } from "./patients/expedienteNavegacion";
@@ -343,6 +345,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   };
 
   const medicoSel = medicos.find((m) => String(m.id) === String(medicoId)) || null;
+  useFirmaRegistrada(medicoSel, setFirmaDataUrl);
 
   const registrarExistencias = useCallback((arr) => {
     setCatalogLive((prev) => {
@@ -953,7 +956,12 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                 </div>
               )}
               <div style={{ fontSize: 11, color: C.textMid, marginBottom: 6 }}>Firma digital (obligatoria)</div>
-              <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />
+              <FirmaPad
+                value={firmaDataUrl}
+                onChange={setFirmaDataUrl}
+                disabled={!puedeEditar}
+                registrada={medicoTieneFirmaRegistrada(medicoSel)}
+              />
               {recetaEmitida?.folio && (
                 <div style={{ margin: "8px 0", fontSize: 12, fontWeight: 700, color: C.green }}>
                   En cola de mostrador · folio {recetaEmitida.folio}
