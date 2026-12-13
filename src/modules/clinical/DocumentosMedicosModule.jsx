@@ -5,6 +5,8 @@ import { C_LIGHT } from "../../constants";
 import { htmlDocumento, imprimirDocumento } from "../../utils/documentoPrint";
 import { sumarDiasInclusive, validarEmision, variableDesconocida } from "../../utils/documentoVariables";
 import { leerContextoDocumentos, limpiarContextoDocumentos } from "./documentosNavegacion";
+import { idMedicoParaCuenta, perfilDoctora } from "../../utils/firmaMedico";
+import SelectorMedico from "./SelectorMedico";
 
 const SQL = "sql/patch_documentos_medicos_2026-12-13.sql";
 const SIGNOS = [
@@ -245,6 +247,13 @@ export default function DocumentosMedicosModule({ usuario }) {
   }, [cargar, abrirDesdeConsulta]);
 
   useEffect(() => {
+    if (!perfilDoctora(usuario)) return;
+    const id = idMedicoParaCuenta(medicos, usuario, "");
+    if (!id) return;
+    setForm((f) => (f && String(f.medicoId || "") !== id ? { ...f, medicoId: id } : f));
+  }, [usuario, medicos, form?.medicoId]);
+
+  useEffect(() => {
     if (form?.plantilla?.clave !== "justificante") return;
     const hasta = sumarDiasInclusive(form.valores.desde, form.valores.dias);
     if (hasta && hasta !== form.valores.hasta) {
@@ -472,10 +481,13 @@ export default function DocumentosMedicosModule({ usuario }) {
             <p style={{ color: "#b45309" }}>Esta constancia requiere una consulta. Ábrela con el botón Documentos, dentro de la visita.</p>
           )}
           <label style={{ display: "block", fontSize: 12, marginBottom: 4 }}>Médico que firma</label>
-          <select className="farmacapital-field-input farmacapital-field-select" style={{ ...campo, marginBottom: 12 }} value={form.medicoId} onChange={(e) => setForm((f) => ({ ...f, medicoId: e.target.value }))}>
-            <option value="">Selecciona médico</option>
-            {medicos.map((m) => <option key={m.id} value={String(m.id)}>{m.nombre}{m.cedula ? ` · Céd. ${m.cedula}` : ""}</option>)}
-          </select>
+          <SelectorMedico
+            fijo={perfilDoctora(usuario)}
+            medicos={medicos}
+            value={form.medicoId}
+            onChange={(id) => setForm((f) => ({ ...f, medicoId: id }))}
+            style={{ ...campo, marginBottom: 12 }}
+          />
           {bloquesDe(form.plantilla).map((b, i) => (
             <div key={i} style={{ marginBottom: 10 }}>
               {b.titulo && <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>{b.titulo}</div>}

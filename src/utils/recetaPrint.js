@@ -83,7 +83,7 @@ export function validarRecetaMx({ medico, medicamentos, diagnostico, firmaModo, 
   const cedula = String(medico?.cedula || medico?.cedula_profesional || "").trim();
   if (!nombre) errores.push("Falta el nombre del médico que prescribe.");
   if (!cedula) {
-    errores.push("Falta la cédula profesional del médico (obligatoria en México). Captúrala en Consultorio → Médicos.");
+    errores.push("Falta la cédula profesional del médico (obligatoria en México). El administrador la captura en Consultorio → Médicos.");
   }
   const conNombre = lineasMed(medicamentos);
   if (!conNombre.length) errores.push("Agrega al menos un medicamento.");

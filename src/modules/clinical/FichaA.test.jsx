@@ -138,6 +138,20 @@ describe("Ficha A en pantalla", () => {
     expect(ctx.onClose).toHaveBeenCalled();
   });
 
+  it("en el perfil del médico no hay lista: solo Andrik", () => {
+    const ctx = ctxBase();
+    ctx.perfilDoctor = true;
+    ctx.medicos = [
+      { id: 2, nombre: "Otra persona", cedula: "111" },
+      { id: 6, nombre: "Andrik Rodrigo Pérez Chávez", cedula: "12902081" },
+    ];
+    render(<FichaPantalla ctx={ctx} />);
+    expect(screen.getByTestId("medico-fijo")).toHaveTextContent("Andrik Rodrigo Pérez Chávez");
+    expect(screen.getByTestId("medico-fijo")).toHaveTextContent("12902081");
+    expect(screen.queryByRole("option", { name: /Otra persona/ })).toBeNull();
+    expect(screen.queryByText("Selecciona médico")).toBeNull();
+  });
+
   it("«Ver expediente completo» abre /admin/expediente/:clienteId en una pestaña nueva", async () => {
     window.innerWidth = 1440;
     mockRpc.mockResolvedValue({ data: { success: true, cliente_id: 61 }, error: null });

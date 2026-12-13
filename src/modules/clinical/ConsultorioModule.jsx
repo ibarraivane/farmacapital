@@ -371,7 +371,7 @@ function ListaEspera({ onLlamoPaciente }) {
   );
 }
 
-function EnConsulta() {
+function EnConsulta({ usuario }) {
   const C = C_LIGHT;
   const btnPrimary = mkBtnPrimary(C);
   const [citaActual, setCitaActual] = useState(null);
@@ -429,6 +429,7 @@ function EnConsulta() {
         cita={citaActual}
         open={abierta}
         onClose={() => { setAbierta(false); fetchActual(); }}
+        usuario={usuario}
         prodList={botiquin}
         procsList={procedimientos}
         onSaved={fetchActual}
@@ -792,9 +793,9 @@ export default function ConsultorioModule({ usuario }) {
     { id: "medicos", label: "Médicos", Icon: UserRound },
     { id: "liquidacion", label: "Liquidación semanal", labelMobile: "Liquidación", Icon: Wallet },
   ];
-  const TABS = isDoctora ? TABS_ALL.filter((t) => t.id !== "medicos" && t.id !== "liquidacion") : TABS_ALL;
+  const TABS = isDoctora ? TABS_ALL.filter((t) => t.id !== "medicos" && t.id !== "liquidacion" && t.id !== "procedimientos") : TABS_ALL;
   useEffect(() => {
-    if (isDoctora && (tab === "medicos" || tab === "liquidacion")) setTab("espera");
+    if (isDoctora && (tab === "medicos" || tab === "liquidacion" || tab === "procedimientos")) setTab("espera");
   }, [isDoctora, tab]);
   return (
     <div style={{padding:isMobile?0:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)"}}>
@@ -814,9 +815,8 @@ export default function ConsultorioModule({ usuario }) {
             }}
           >
             <strong>Atender un paciente:</strong> en <em>Lista de espera</em> elige a quien ya pagó caja y pulsa{" "}
-            <strong>Llamar</strong> (pasa a <em>en consulta</em> y se abre la pestaña <strong>En consulta</strong>). Ahí ves la
-            ficha, diagnóstico, receta y procedimientos (se cobran en mostrador). Tus ingresos: menú{" "}
-            <strong>Consultas e ingresos</strong>.
+            <strong>Llamar</strong>. En la ficha documentas el diagnóstico, la receta y eliges el procedimiento que se hizo.
+            El precio ya está definido y se cobra en caja. Médicos, liquidación y el catálogo de procedimientos los ve el administrador.
           </div>
         )}
       </div>
@@ -832,7 +832,7 @@ export default function ConsultorioModule({ usuario }) {
         />
       </div>
       {tab === "espera" && <ListaEspera onLlamoPaciente={() => setTab("consulta")} />}
-      {tab === "consulta" && <EnConsulta />}
+      {tab === "consulta" && <EnConsulta usuario={usuario} />}
       {tab === "procedimientos" && <Procedimientos readOnly={isDoctora} />}
       {tab === "medicos" && !isDoctora && <Medicos />}
       {tab === "liquidacion" && !isDoctora && <Liquidacion />}

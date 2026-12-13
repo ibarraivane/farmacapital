@@ -2473,14 +2473,16 @@ export default function FarmaCapitalAdmin(){
           return <div>No autorizado</div>;
         }
         return <POS negocio={neg} usuario={usuario} initialTab="venta" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout}/>;
-      case "cons":      return <ConsultorioModule usuario={usuario}/>;
+      case "cons":
+        if (usuario?.rol === "doctora") return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
+        return <ConsultorioModule usuario={usuario}/>;
       case "config_cons": return <ConfigConsultorioModule />;
       case "cons_cobro":return <POS negocio={neg} usuario={usuario} initialTab="consultas" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout}/>;
       case "agenda":
       case "cons_dr":
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
       case "consulta":
-        return <FichaConsultaPage citaId={consultaCitaId} onVolver={() => setPageAndSave("agenda")} />;
+        return <FichaConsultaPage citaId={consultaCitaId} usuario={usuario} onVolver={() => setPageAndSave("agenda")} />;
       case "exp_dr":    return <ExpedientesDoctora usuario={usuario} onNavigate={setPageAndSave} />;
       case "rec_dr":
         if (!puedeVerModulo(usuario, "rec_dr")) {

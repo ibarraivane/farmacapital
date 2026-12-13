@@ -19,20 +19,25 @@ export default function ProcedimientosBlock({
   onQuitarProc,
   onAjustarInsumo,
   onAgregarInsumo,
+  soloSeleccionar = false,
 }) {
   const [abiertos, setAbiertos] = useState({});
   const procs = cargos.filter((g) => g.tipo === "procedimiento");
+  const yaEnConsulta = new Set(procs.map((g) => Number(g.procedimiento_id)).filter((id) => Number.isFinite(id) && id > 0));
+  const paraAgregar = (procsList || []).filter((p) => p.activo !== false && !yaEnConsulta.has(Number(p.id)));
 
   return (
     <div>
       {puedeEditar && (
         <div style={{ color: C.textMid, fontSize: 12, lineHeight: 1.45, marginBottom: 10 }}>
-          Al agregar un procedimiento queda <strong>por cobrar en mostrador</strong>. Los insumos van <strong>incluidos en el precio</strong> y se descuentan del inventario al terminar la consulta.
+          {soloSeleccionar
+            ? "Elige el que se hizo en esta consulta. El precio ya está definido: se suma al cobro y en caja lo cobran junto con la receta. No se edita el catálogo desde aquí."
+            : <>Al agregar un procedimiento queda <strong>por cobrar en mostrador</strong>. Los insumos van <strong>incluidos en el precio</strong> y se descuentan del inventario al terminar la consulta.</>}
         </div>
       )}
-      {puedeEditar && procsList?.length > 0 && (
+      {puedeEditar && paraAgregar.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-          {procsList.map((p) => (
+          {paraAgregar.map((p) => (
             <button
               key={p.id}
               type="button"
@@ -53,6 +58,11 @@ export default function ProcedimientosBlock({
               + {p.nombre} · {$(p.precio)}
             </button>
           ))}
+        </div>
+      )}
+      {puedeEditar && paraAgregar.length === 0 && procs.length === 0 && (
+        <div style={{ color: C.textMid, fontSize: 12, marginBottom: 10 }}>
+          No hay procedimientos activos. El administrador los da de alta en Consultorio.
         </div>
       )}
       <div style={{ display: "grid", gap: 8 }}>
@@ -81,7 +91,7 @@ export default function ProcedimientosBlock({
                   )}
                 </div>
               </div>
-              {insumos.length > 0 && (
+              {insumos.length > 0 && !soloSeleccionar && (
                 <div style={{ marginTop: 4, fontSize: 12, color: C.textMid, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                   <span>
                     {insumos.length} {insumos.length === 1 ? "insumo incluido" : "insumos incluidos"}:{" "}
@@ -102,13 +112,13 @@ export default function ProcedimientosBlock({
                   )}
                 </div>
               )}
-              {g.costo_insumos != null && Number(g.costo_insumos) > 0 && (
+              {!soloSeleccionar && g.costo_insumos != null && Number(g.costo_insumos) > 0 && (
                 <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>
                   Costo real de insumos {$(g.costo_insumos)}
                   {g.parte_medico != null && !pendiente ? ` · tu parte ${$(g.parte_medico)}` : ""}
                 </div>
               )}
-              {abierto && (
+              {!soloSeleccionar && abierto && (
                 <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
                   {insumos.map((i) => (
                     <div key={i.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: C.text }}>

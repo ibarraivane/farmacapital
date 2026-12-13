@@ -19,7 +19,8 @@ import AvisosDocumento from "./AvisosDocumento";
 import { abrirDocumentos } from "./documentosNavegacion";
 import FirmaPad from "./FirmaPad";
 import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
-import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
+import { idMedicoParaCuenta, medicoTieneFirmaRegistrada, perfilDoctora } from "../../utils/firmaMedico";
+import SelectorMedico from "./SelectorMedico";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
 import { CLAVE_REPETIR_RECETA } from "./patients/expedienteNavegacion";
@@ -100,7 +101,7 @@ function edadDesdeNacimiento(iso) {
 /**
  * Ficha clínica por cita: signos vitales, expediente, diagnóstico, medicamentos, receta surtida, procedimientos, consumibles.
  */
-export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSaved, readOnly = false, closeLabel, pantalla = false }) {
+export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSaved, readOnly = false, closeLabel, pantalla = false, usuario = null }) {
   const [vit, setVit] = useState(emptyVitals);
   const [exp, setExp] = useState(emptyExp);
   const [diagnostico, setDx] = useState("");
@@ -234,7 +235,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       const list = Array.isArray(data) ? data.filter((m) => m.activo !== false) : [];
       setMedicos(list);
       setMedicoId((prev) => {
-        if (prev) return prev;
+        if (perfilDoctora(usuario)) return idMedicoParaCuenta(list, usuario, prev);
+        if (prev && list.some((m) => String(m.id) === String(prev))) return prev;
         const conCedula = list.find((m) => String(m.cedula || "").trim());
         return String((conCedula || list[0])?.id || "");
       });
@@ -242,7 +244,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, [open, usuario]);
 
   const procSel = useMemo(
     () =>
@@ -772,6 +774,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
 
   const pagoOk = citaPagoOk(citaLocal || cita);
   const puedeEditar = !readOnly && pagoOk;
+  const perfilDoctor = perfilDoctora(usuario);
 
   const procProps = {
     cargos,
@@ -785,6 +788,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     onQuitarProc: quitarProcedimiento,
     onAjustarInsumo: ajustarInsumo,
     onAgregarInsumo: agregarInsumo,
+    soloSeleccionar: perfilDoctor,
   };
 
   const buscadorPanel = (
@@ -837,6 +841,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           medicoId,
           setMedicoId,
           medicoSel,
+          perfilDoctor,
           firmaModo,
           setFirmaModo,
           firmaDataUrl,
@@ -1044,27 +1049,26 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           {puedeEditar && (
             <>
               <div style={{ fontSize: 10, color: C.textMid, marginBottom: 4 }}>Médico en turno</div>
-              <select
-                className="farmacapital-field-input farmacapital-field-select"
+              <SelectorMedico
+                fijo={perfilDoctor}
+                medicos={medicos}
                 value={medicoId}
-                onChange={(e) => setMedicoId(e.target.value)}
-                style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 16, marginBottom: 8, background: "#ffffff", color: C.text, WebkitTextFillColor: C.text, caretColor: C.text, colorScheme: "light" }}
-              >
-                <option value="">Selecciona médico</option>
-                {medicos.map((m) => (
-                  <option key={m.id} value={String(m.id)}>
-                    {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : "· SIN CÉDULA"}
-                  </option>
-                ))}
-              </select>
-              {medicos.length === 0 && (
+                onChange={setMedicoId}
+                style={{ border: `1px solid ${C.border}`, color: C.text, WebkitTextFillColor: C.text, marginBottom: 8 }}
+              />
+              {medicos.length === 0 && !perfilDoctor && (
                 <div style={{ fontSize: 11, color: C.amber, fontWeight: 700, marginBottom: 8 }}>
-                  No hay médicos activos. En Consultorio → Médicos tiene que estar Andrik Rodrigo Pérez Chávez, cédula 12902081.
+                  No hay médicos activos. El administrador los da de alta en Consultorio → Médicos.
                 </div>
               )}
-              {medicoSel && !String(medicoSel.cedula || "").trim() && (
+              {perfilDoctor && !medicoSel && (
+                <div style={{ fontSize: 11, color: C.amber, fontWeight: 700, marginBottom: 8 }}>
+                  Falta el registro de Andrik Rodrigo Pérez Chávez, cédula 12902081. Lo captura el administrador.
+                </div>
+              )}
+              {medicoSel && !String(medicoSel.cedula || "").trim() && !perfilDoctor && (
                 <div style={{ fontSize: 11, color: C.red, fontWeight: 700, marginBottom: 8 }}>
-                  Este médico no tiene cédula. Captúrala en Consultorio → Médicos (admin).
+                  Este médico no tiene cédula. El administrador la captura en Consultorio → Médicos.
                 </div>
               )}
               <div style={{ fontSize: 11, color: C.textMid, marginBottom: 6 }}>Firma digital (obligatoria)</div>

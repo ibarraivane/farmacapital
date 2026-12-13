@@ -6,6 +6,7 @@ import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { MAX_MEDS_HOJA, paginarMedicamentos } from "../../utils/recetaPrint";
 import { parseMedsPrescritos, serializeMeds } from "../../utils/recetaFilas";
 import FirmaPad from "./FirmaPad";
+import SelectorMedico from "./SelectorMedico";
 import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import RecetaFilaCard from "./RecetaFilaCard";
@@ -310,7 +311,7 @@ function ColumnaNota({ ctx }) {
 function ColumnaReceta({ ctx }) {
   const {
     puedeEditar, readOnly, medsRows, exp, catalogById, setMedRow, quitarMed, limpiarReceta, abrirBuscador, repetirReceta, recetasPrevias,
-    indicGen, setIndicGen, medicos, medicoId, setMedicoId, medicoSel, firmaModo, setFirmaModo, firmaDataUrl, setFirmaDataUrl,
+    indicGen, setIndicGen, medicos, medicoId, setMedicoId, medicoSel, perfilDoctor, firmaModo, setFirmaModo, firmaDataUrl, setFirmaDataUrl,
     recetaEmitida, enviandoReceta, revisarReceta, imprimirReceta,
   } = ctx;
   const hojas = paginarMedicamentos(medsRows).length || 1;
@@ -387,21 +388,15 @@ function ColumnaReceta({ ctx }) {
         {puedeEditar && (
           <section>
             <div style={etiquetaCampo}>Médico que prescribe</div>
-            <select
-              className="farmacapital-field-input farmacapital-field-select"
+            <SelectorMedico
+              fijo={perfilDoctor}
+              medicos={medicos}
               value={medicoId}
-              onChange={(e) => setMedicoId(e.target.value)}
-              style={{ width: "100%", minHeight: 44, padding: "0 10px", borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 14, background: "#ffffff", color: C.text, WebkitTextFillColor: C.text, colorScheme: "light" }}
-            >
-              <option value="">Selecciona médico</option>
-              {medicos.map((m) => (
-                <option key={m.id} value={String(m.id)}>
-                  {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : "· SIN CÉDULA"}
-                </option>
-              ))}
-            </select>
-            {medicoSel && !String(medicoSel.cedula || "").trim() && (
-              <div style={{ fontSize: 12, color: ROJO, fontWeight: 700, marginTop: 4 }}>Esta médica no tiene cédula. Captúrala en Consultorio → Médicos.</div>
+              onChange={setMedicoId}
+              style={{ border: `1px solid ${C.border}`, color: C.text, WebkitTextFillColor: C.text }}
+            />
+            {medicoSel && !String(medicoSel.cedula || "").trim() && !perfilDoctor && (
+              <div style={{ fontSize: 12, color: ROJO, fontWeight: 700, marginTop: 4 }}>Este médico no tiene cédula. El administrador la captura en Consultorio → Médicos.</div>
             )}
             <div style={{ fontSize: 12, color: C.textMid, margin: "8px 0 6px" }}>Firma digital (obligatoria)</div>
             <FirmaPad

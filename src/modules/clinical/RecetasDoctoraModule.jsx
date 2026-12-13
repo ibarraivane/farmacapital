@@ -12,7 +12,8 @@ import RecetaFilaCard from "./RecetaFilaCard";
 import FirmaPad from "./FirmaPad";
 import RecetaPreviewDialog from "./RecetaPreviewDialog";
 import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
-import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
+import { idMedicoParaCuenta, medicoTieneFirmaRegistrada, perfilDoctora } from "../../utils/firmaMedico";
+import SelectorMedico from "./SelectorMedico";
 import {
   borradorVacio,
   leerBorradorRecetaLibre,
@@ -164,6 +165,7 @@ export default function RecetasDoctoraModule({ usuario }) {
       const lista = Array.isArray(meds) ? meds.filter((m) => m.activo !== false) : [];
       setMedicos(lista);
       setMedicoId((prev) => {
+        if (perfilDoctora(usuario)) return idMedicoParaCuenta(lista, usuario, prev);
         if (prev && lista.some((m) => String(m.id) === String(prev))) return prev;
         const propio =
           lista.find((m) => String(m.usuario_id || "") === String(usuario?.id || "")) ||
@@ -176,7 +178,7 @@ export default function RecetasDoctoraModule({ usuario }) {
     return () => {
       vivo = false;
     };
-  }, [usuario?.id]);
+  }, [usuario?.id, usuario?.rol]);
 
   const medicoSel = medicos.find((m) => String(m.id) === String(medicoId)) || null;
   useFirmaRegistrada(medicoSel, setFirmaDataUrl);
@@ -571,27 +573,26 @@ export default function RecetasDoctoraModule({ usuario }) {
 
       <section style={{ background: "#fff", border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
         <div style={{ fontSize: 13, fontWeight: 800, color: INK, marginBottom: 12 }}>Médico y firma digital</div>
-        <select
-          className="farmacapital-field-input farmacapital-field-select"
+        <SelectorMedico
+          fijo={perfilDoctora(usuario)}
+          medicos={medicos}
           value={medicoId}
-          onChange={(e) => setMedicoId(e.target.value)}
+          onChange={setMedicoId}
           style={{ ...fieldStyle, maxWidth: 420 }}
-        >
-          <option value="">Selecciona médico</option>
-          {medicos.map((m) => (
-            <option key={m.id} value={String(m.id)}>
-              {m.nombre} {m.cedula ? `· Céd. ${m.cedula}` : ""}
-            </option>
-          ))}
-        </select>
-        {medicos.length === 0 && (
+        />
+        {medicos.length === 0 && !perfilDoctora(usuario) && (
           <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700 }}>
-            No hay médicos activos. En Consultorio → Médicos tiene que estar Andrik Rodrigo Pérez Chávez, cédula 12902081.
+            No hay médicos activos. El administrador los da de alta en Consultorio → Médicos.
           </div>
         )}
-        {medicoSel && !String(medicoSel.cedula || "").trim() && (
+        {perfilDoctora(usuario) && !medicoSel && (
           <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700 }}>
-            Falta la cédula profesional de este médico en Consultorio → médicos.
+            Falta el registro de Andrik Rodrigo Pérez Chávez, cédula 12902081. Lo captura el administrador.
+          </div>
+        )}
+        {medicoSel && !String(medicoSel.cedula || "").trim() && !perfilDoctora(usuario) && (
+          <div style={{ marginTop: 8, padding: "8px 10px", borderRadius: 8, background: AMBAR_BG, color: AMBAR, fontSize: 12, fontWeight: 700 }}>
+            Falta la cédula profesional de este médico. La captura el administrador.
           </div>
         )}
         <div style={{ marginTop: 12, fontSize: 12, color: C.textMid, marginBottom: 8 }}>Firma en el recuadro (obligatoria)</div>

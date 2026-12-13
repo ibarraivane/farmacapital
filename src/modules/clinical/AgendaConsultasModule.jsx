@@ -779,6 +779,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         cita={fichaCita}
         open={!!fichaCita}
         onClose={cerrarFicha}
+        usuario={usuario}
         prodList={prodList}
         procsList={procsList}
         onSaved={() => {

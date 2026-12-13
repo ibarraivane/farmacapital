@@ -5,7 +5,7 @@ import { CitaFichaModal } from "./CitaFichaDoctora";
 import { C, INK } from "./fichaTema";
 
 /** Ruta /admin/consulta/:citaId — carga la cita y abre la Ficha A en pantalla completa. */
-export default function FichaConsultaPage({ citaId, onVolver }) {
+export default function FichaConsultaPage({ citaId, onVolver, usuario = null }) {
   const [cita, setCita] = useState(null);
   const [error, setError] = useState("");
   const [prodList, setProdList] = useState([]);
@@ -69,6 +69,7 @@ export default function FichaConsultaPage({ citaId, onVolver }) {
       cita={cita}
       open
       onClose={volver}
+      usuario={usuario}
       prodList={prodList}
       procsList={procsList}
     />
