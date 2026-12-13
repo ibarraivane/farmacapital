@@ -52,7 +52,7 @@ export const NEG = {
 export const NAV_ADMIN = [
   "dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal",
   "recibir", "inv", "sinonimos",
-  "agenda", "cons", "exp_dr", "rec_dr",
+  "agenda", "cons", "exp_dr", "rec_dr", "doc_dr",
   "cof", "dev", "fact",
   "promo", "banners", "fichas", "resenas", "bot", "config_cons",
   "usuarios", "rrhh",
@@ -63,7 +63,7 @@ export const NAV_ADMIN = [
 export const ADMIN_NAV_SECTIONS = [
   { title: "Operación diaria", ids: ["dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal"] },
   { title: "Inventario", ids: ["recibir", "inv", "sinonimos"] },
-  { title: "Consultorio", ids: ["agenda", "cons", "exp_dr", "rec_dr"] },
+  { title: "Consultorio", ids: ["agenda", "cons", "exp_dr", "rec_dr", "doc_dr"] },
   { title: "Control y cumplimiento", ids: ["cof", "dev", "fact"] },
   { title: "Comercial y crecimiento", ids: ["promo", "banners", "fichas", "resenas", "bot", "config_cons"] },
   { title: "Administración interna", ids: ["usuarios", "rrhh"] },
@@ -73,7 +73,7 @@ export const ADMIN_NAV_SECTIONS = [
 export const NAV_VENDEDOR = [
   "midia", "pos", "dev", "ped_mostrador", "compra_personal", "agenda", "recibir", "inv", "caja", "ayuda", "pwa",
 ];
-export const NAV_DOCTORA = ["cons_dr", "exp_dr", "rec_dr", "ayuda"];
+export const NAV_DOCTORA = ["cons_dr", "exp_dr", "rec_dr", "doc_dr", "ayuda"];
 
 // Iconos: lucide-react (el Sidebar acepta componente o string).
 export const NAV_ITEMS = [
@@ -115,5 +115,6 @@ export const NAV_ITEMS = [
   {id:"cons_dr",    icon: HeartPulse,      label:"Agenda médica"},
   {id:"exp_dr",     icon: FolderOpen,      label:"Expedientes"},
   {id:"rec_dr",     icon: Pill,            label:"Recetas"},
+  {id:"doc_dr",     icon: FileText,        label:"Documentos médicos"},
   {id:"ped_online", icon: Globe,           label:"Pedidos online"},
 ];

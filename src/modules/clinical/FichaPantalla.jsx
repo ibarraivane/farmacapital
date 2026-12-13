@@ -6,6 +6,7 @@ import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { MAX_MEDS_HOJA, paginarMedicamentos } from "../../utils/recetaPrint";
 import { parseMedsPrescritos, serializeMeds } from "../../utils/recetaFilas";
 import FirmaPad from "./FirmaPad";
+import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import RecetaFilaCard from "./RecetaFilaCard";
 import { resumenVitales } from "./PacienteResumen";
@@ -394,7 +395,12 @@ function ColumnaReceta({ ctx }) {
               <div style={{ fontSize: 12, color: ROJO, fontWeight: 700, marginTop: 4 }}>Esta médica no tiene cédula. Captúrala en Consultorio → Médicos.</div>
             )}
             <div style={{ fontSize: 12, color: C.textMid, margin: "8px 0 6px" }}>Firma digital (obligatoria)</div>
-            <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} disabled={!puedeEditar} />
+            <FirmaPad
+              value={firmaDataUrl}
+              onChange={setFirmaDataUrl}
+              disabled={!puedeEditar}
+              registrada={medicoTieneFirmaRegistrada(medicoSel)}
+            />
           </section>
         )}
       </div>
@@ -405,14 +411,26 @@ function ColumnaReceta({ ctx }) {
         )}
         {puedeEditar ? (
           <>
-            <button
-              type="button"
-              onClick={imprimirReceta}
-              disabled={enviandoReceta}
-              style={{ width: "100%", minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
-            >
-              {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
-            </button>
+            {ctx.avisosDocumento}
+            <div style={{ display: "flex", gap: 8 }}>
+              {ctx.onDocumentos && (
+                <button
+                  type="button"
+                  onClick={ctx.onDocumentos}
+                  style={{ flex: 1, minHeight: 48, borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff", color: INK, fontWeight: 800, fontSize: 14, cursor: "pointer" }}
+                >
+                  Documentos
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={imprimirReceta}
+                disabled={enviandoReceta}
+                style={{ flex: 2, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
+              >
+                {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
+              </button>
+            </div>
             <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
               Notifica a vendedores. Imprimen en Brother, surten y cobran procedimientos pendientes junto con los medicamentos.
             </p>
