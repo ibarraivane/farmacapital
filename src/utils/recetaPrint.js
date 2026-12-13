@@ -230,8 +230,8 @@ const CSS_RECETA = `
     .pie-cb .folio { font-size:10.5px; font-weight:700; letter-spacing:0.04em; margin-top:2px; }
     .pie-hoja { font-size:11px; font-weight:700; white-space:nowrap; padding-bottom:2px; }
     .firma { width:62mm; text-align:center; font-size:11px; }
-    .firma .espacio { height:46px; display:flex; align-items:flex-end; justify-content:center; }
-    .firma .espacio img { max-height:44px; max-width:100%; display:block; }
+    .firma .espacio { height:28mm; display:flex; align-items:flex-end; justify-content:center; }
+    .firma .espacio img { max-height:26mm; max-width:58mm; object-fit:contain; display:block; }
     .firma .raya { border-top:1px solid #000; padding-top:3px; }
     .firma .raya strong { font-size:12px; }
     .aviso { font-size:9.5px; color:#444; margin-top:5px; line-height:1.35; }

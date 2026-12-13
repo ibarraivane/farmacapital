@@ -10,6 +10,8 @@ import { formatTelefonoMx } from "../../utils/telefonoMx";
 import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import FirmaPad from "./FirmaPad";
+import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
+import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import {
   borradorVacio,
   leerBorradorRecetaLibre,
@@ -174,6 +176,7 @@ export default function RecetasDoctoraModule({ usuario }) {
   }, [usuario?.id]);
 
   const medicoSel = medicos.find((m) => String(m.id) === String(medicoId)) || null;
+  useFirmaRegistrada(medicoSel, setFirmaDataUrl);
   const catalogById = useMemo(() => {
     const m = new Map();
     for (const p of prodList) m.set(Number(p.id), p);
@@ -300,6 +303,9 @@ export default function RecetasDoctoraModule({ usuario }) {
     setMedsRows([]);
     setEditUid(null);
     setFirmaDataUrl("");
+    firmaRegistradaDeMedico(medicoSel).then((url) => {
+      if (url) setFirmaDataUrl(url);
+    });
   };
 
   /** «Bajar a farmacia» = notifica a mostrador; la vendedora imprime en la Brother desde el POS. */
@@ -334,6 +340,9 @@ export default function RecetasDoctoraModule({ usuario }) {
     setMedsRows([]);
     setEditUid(null);
     setFirmaDataUrl("");
+    firmaRegistradaDeMedico(medicoSel).then((url) => {
+      if (url) setFirmaDataUrl(url);
+    });
     setUltima(null);
   };
 
@@ -530,7 +539,11 @@ export default function RecetasDoctoraModule({ usuario }) {
           </div>
         )}
         <div style={{ marginTop: 12, fontSize: 12, color: C.textMid, marginBottom: 8 }}>Firma en el recuadro (obligatoria)</div>
-        <FirmaPad value={firmaDataUrl} onChange={setFirmaDataUrl} />
+        <FirmaPad
+          value={firmaDataUrl}
+          onChange={setFirmaDataUrl}
+          registrada={medicoTieneFirmaRegistrada(medicoSel)}
+        />
       </section>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", bottom: 8, background: "rgba(247,249,252,0.96)", padding: "10px 0", zIndex: 5 }}>
