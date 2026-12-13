@@ -1,11 +1,12 @@
 import { $ } from "../../utils";
 import { Inp, Tag } from "../../ui";
 import { evaluarAlergiaMedicamento } from "../../utils/alergiaAlerta";
-import { INDICACIONES_RAPIDAS, aplicarChip, chipActivo } from "../../utils/indicacionesRapidas";
 import { disponibilidadLineaReceta } from "../../utils/recetaDisponibilidad";
 import { avisoCaducidadVsDuracion, textoContenido } from "../../utils/recetaBuscador";
 import { parcheCantidadAuto, fraseFila } from "../../utils/recetaFilas";
 import { duracionEnDias } from "../../utils/recetaPosologia";
+import { OPCIONES_DOSIS, OPCIONES_DURACION, OPCIONES_FRECUENCIA, OPCIONES_INDICACION, OPCIONES_VIA } from "../../utils/recetaOpciones";
+import CampoLista from "./CampoLista";
 import { AMBAR, AMBAR_BG, C, INK, ROJO, ROJO_BG } from "./fichaTema";
 
 const etiqueta = { fontSize: 11, color: C.textMid, marginBottom: 3, fontWeight: 600 };
@@ -50,7 +51,7 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
               value={row.medicamento}
               onChange={(e) => onChange({ medicamento: e.target.value })}
               disabled={!puedeEditar}
-              placeholder="Medicamento (no disponible en FarmaCapital)"
+              placeholder="Nombre del medicamento"
             />
           )}
           {subtitulo && (
@@ -60,16 +61,6 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
             <Tag col={disp.col} sm>
               {disp.label}
             </Tag>
-            {!readOnly && row.surtido === "farmacapital" && (
-              <Tag col={C.green} sm>
-                Surtido FarmaCapital
-              </Tag>
-            )}
-            {!readOnly && row.surtido === "externa" && (
-              <Tag col={C.amber} sm>
-                Otra farmacia
-              </Tag>
-            )}
           </div>
         </div>
         {puedeEditar && (
@@ -114,19 +105,19 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
       )}
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
-        <Campo titulo="Dosis" min={90}>
-          <Inp value={row.dosis} onChange={(e) => cambiar({ dosis: e.target.value })} disabled={!puedeEditar} placeholder="1 tableta" />
+        <Campo titulo="Dosis" min={140}>
+          <CampoLista ariaLabel="Dosis" value={row.dosis} onChange={(v) => cambiar({ dosis: v })} opciones={OPCIONES_DOSIS} disabled={!puedeEditar} placeholder="Elige dosis" />
         </Campo>
-        <Campo titulo="Vía" min={80}>
-          <Inp value={row.via} onChange={(e) => cambiar({ via: e.target.value })} disabled={!puedeEditar} placeholder="oral" />
+        <Campo titulo="Vía" min={140}>
+          <CampoLista ariaLabel="Vía" value={row.via} onChange={(v) => cambiar({ via: v })} opciones={OPCIONES_VIA} disabled={!puedeEditar} placeholder="Elige vía" />
         </Campo>
-        <Campo titulo="Cada cuánto" min={90}>
-          <Inp value={row.frecuencia} onChange={(e) => cambiar({ frecuencia: e.target.value })} disabled={!puedeEditar} placeholder="c/8 h" />
+        <Campo titulo="Cada cuánto" min={150}>
+          <CampoLista ariaLabel="Cada cuánto" value={row.frecuencia} onChange={(v) => cambiar({ frecuencia: v })} opciones={OPCIONES_FRECUENCIA} disabled={!puedeEditar} placeholder="Elige" />
         </Campo>
-        <Campo titulo="Duración" min={90}>
-          <Inp value={row.duracion} onChange={(e) => cambiar({ duracion: e.target.value })} disabled={!puedeEditar} placeholder="7 días" />
+        <Campo titulo="Duración" min={150}>
+          <CampoLista ariaLabel="Duración" value={row.duracion} onChange={(v) => cambiar({ duracion: v })} opciones={OPCIONES_DURACION} disabled={!puedeEditar} placeholder="Elige" />
         </Campo>
-        <Campo titulo="Surtir (cajas)" flex={0} min={96}>
+        <Campo titulo="Cajas" flex={0} min={96}>
           <Inp
             type="number"
             inputMode="numeric"
@@ -138,73 +129,10 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
         </Campo>
       </div>
 
-      {puedeEditar && (
-        <div style={{ display: "grid", gap: 4, marginTop: 8 }}>
-          {[
-            ["frecuencia", "Cada cuánto"],
-            ["duracion", "Cuántos días"],
-            ["indicaciones", "Indicaciones"],
-          ].map(([campo, titulo]) => (
-            <div key={campo} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-              <span style={{ fontSize: 11, color: C.textMid, width: 84 }}>{titulo}</span>
-              {INDICACIONES_RAPIDAS[campo].map((v) => {
-                const on = chipActivo(row, campo, v);
-                return (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => cambiar(aplicarChip(row, campo, v))}
-                    style={{
-                      minHeight: 32,
-                      padding: "0 11px",
-                      borderRadius: 16,
-                      border: `1px solid ${on ? INK : C.border}`,
-                      background: on ? INK : "#ffffff",
-                      color: on ? "#fff" : C.textMid,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {v}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
-
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-        <Campo titulo="Indicaciones" flex={2} min={160}>
-          <Inp value={row.indicaciones} onChange={(e) => cambiar({ indicaciones: e.target.value })} disabled={!puedeEditar} placeholder="con alimentos" />
+        <Campo titulo="Indicaciones" flex={2} min={180}>
+          <CampoLista ariaLabel="Indicaciones" value={row.indicaciones} onChange={(v) => cambiar({ indicaciones: v })} opciones={OPCIONES_INDICACION} disabled={!puedeEditar} placeholder="Elige" />
         </Campo>
-        {!readOnly && (
-          <Campo titulo="Surtido" flex={1} min={130}>
-            <select
-              className="farmacapital-field-input farmacapital-field-select"
-              value={row.surtido || "pendiente"}
-              onChange={(e) => onChange({ surtido: e.target.value })}
-              disabled={!puedeEditar}
-              style={{
-                width: "100%",
-                minHeight: 44,
-                padding: "0 10px",
-                borderRadius: 8,
-                border: `1px solid ${C.border}`,
-                fontSize: 14,
-                background: "#ffffff",
-                color: C.text,
-                WebkitTextFillColor: C.text,
-                colorScheme: "light",
-              }}
-            >
-              <option value="pendiente">Pendiente</option>
-              <option value="farmacapital">FarmaCapital</option>
-              <option value="externa">Otra farmacia</option>
-            </select>
-          </Campo>
-        )}
       </div>
 
       <div style={{ marginTop: 8 }}>

@@ -12,6 +12,8 @@ import ProcedimientosBlock from "./ProcedimientosBlock";
 import RecetaFilaCard from "./RecetaFilaCard";
 import { resumenVitales } from "./PacienteResumen";
 import { AMBAR, C, INK, JADE, ROJO } from "./fichaTema";
+import CampoLista from "./CampoLista";
+import { OPCIONES_EDAD, OPCIONES_PESO, OPCIONES_SEXO, edadParaLista, pesoParaLista, sexoParaLista } from "../../utils/recetaOpciones";
 
 const ANCHO_3_COLUMNAS = 1280;
 const ANCHO_APILADO = 900;
@@ -136,11 +138,11 @@ function ColumnaExpediente({ ctx, previa }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
           <div>
             <div style={etiquetaCampo}>Edad</div>
-            <Inp value={exp.edad} inputMode="numeric" onChange={(e) => setExp((x) => ({ ...x, edad: e.target.value }))} disabled={!puedeEditar} />
+            <CampoLista ariaLabel="Edad" value={edadParaLista(exp.edad)} onChange={(v) => setExp((x) => ({ ...x, edad: v }))} opciones={OPCIONES_EDAD} disabled={!puedeEditar} placeholder="Elige edad" />
           </div>
           <div>
             <div style={etiquetaCampo}>Sexo</div>
-            <Inp value={exp.sexo} onChange={(e) => setExp((x) => ({ ...x, sexo: e.target.value }))} disabled={!puedeEditar} placeholder="F / M" />
+            <CampoLista ariaLabel="Sexo" value={sexoParaLista(exp.sexo)} onChange={(v) => setExp((x) => ({ ...x, sexo: v }))} opciones={OPCIONES_SEXO} disabled={!puedeEditar} placeholder="Elige" />
           </div>
         </div>
         <div style={{ ...etiquetaCampo, color: ROJO, fontWeight: 800 }}>Alergias</div>
@@ -233,11 +235,15 @@ function ColumnaNota({ ctx }) {
     <div style={{ padding: 16, display: "grid", gap: 20, alignContent: "start" }}>
       <section>
         <div style={tituloSeccion}>Signos vitales de hoy</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 8 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))", gap: 8 }}>
           {VITALES.map(([k, lab, ph]) => (
             <div key={k} style={{ minWidth: 0 }}>
               <div style={etiquetaCampo}>{lab}</div>
-              <Inp value={vit[k]} onChange={(e) => setVit((v) => ({ ...v, [k]: e.target.value }))} disabled={!puedeEditar} placeholder={ph} style={{ padding: "8px 8px" }} />
+              {k === "peso" ? (
+                <CampoLista ariaLabel="Peso" value={pesoParaLista(vit.peso)} onChange={(v) => setVit((x) => ({ ...x, peso: v }))} opciones={OPCIONES_PESO} disabled={!puedeEditar} placeholder="Elige" />
+              ) : (
+                <Inp value={vit[k]} onChange={(e) => setVit((v) => ({ ...v, [k]: e.target.value }))} disabled={!puedeEditar} placeholder={ph} style={{ padding: "8px 8px" }} />
+              )}
             </div>
           ))}
         </div>
@@ -351,6 +357,7 @@ function ColumnaReceta({ ctx }) {
             )}
           </div>
         )}
+        <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.4 }}>Se puede sugerir que lo compren en la farmacia. No es obligatorio.</div>
         {medsRows.length === 0 && (
           <div style={{ color: C.textMid, fontSize: 13, fontStyle: "italic", padding: "8px 0" }}>Aún no hay medicamentos en la receta.</div>
         )}

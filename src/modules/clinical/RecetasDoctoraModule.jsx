@@ -23,6 +23,8 @@ import {
   filaListaParaConfirmar,
 } from "./recetaLibreBorrador";
 import { AMBAR, AMBAR_BG, C, INK, JADE } from "./fichaTema";
+import CampoLista from "./CampoLista";
+import { OPCIONES_EDAD, OPCIONES_PESO, OPCIONES_SEXO, edadParaLista, pesoParaLista, sexoParaLista } from "../../utils/recetaOpciones";
 
 const fieldStyle = {
   width: "100%",
@@ -449,15 +451,15 @@ export default function RecetasDoctoraModule({ usuario }) {
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Edad</span>
-            <Inp className="farmacapital-field-input" value={paciente.edad} onChange={(e) => setPac({ edad: e.target.value })} style={fieldStyle} placeholder="años" />
+            <CampoLista ariaLabel="Edad" value={edadParaLista(paciente.edad)} onChange={(v) => setPac({ edad: v })} opciones={OPCIONES_EDAD} placeholder="Elige edad" />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Sexo</span>
-            <Inp className="farmacapital-field-input" value={paciente.sexo} onChange={(e) => setPac({ sexo: e.target.value })} style={fieldStyle} placeholder="F / M" />
+            <CampoLista ariaLabel="Sexo" value={sexoParaLista(paciente.sexo)} onChange={(v) => setPac({ sexo: v })} opciones={OPCIONES_SEXO} placeholder="Elige" />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Peso (kg)</span>
-            <Inp className="farmacapital-field-input" value={paciente.peso} onChange={(e) => setPac({ peso: e.target.value })} style={fieldStyle} placeholder="70" />
+            <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Peso</span>
+            <CampoLista ariaLabel="Peso" value={pesoParaLista(paciente.peso)} onChange={(v) => setPac({ peso: v })} opciones={OPCIONES_PESO} placeholder="Elige" />
           </label>
           <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: C.textMid }}>Alergias</span>
@@ -485,6 +487,7 @@ export default function RecetasDoctoraModule({ usuario }) {
             Limpiar
           </button>
         </div>
+        <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.4, marginBottom: 10 }}>Se puede sugerir que lo compren en la farmacia. No es obligatorio.</div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {confirmados.map((row, i) => (

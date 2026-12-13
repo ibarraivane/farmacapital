@@ -21,6 +21,8 @@ import FirmaPad from "./FirmaPad";
 import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
 import { idMedicoParaCuenta, medicoTieneFirmaRegistrada, perfilDoctora } from "../../utils/firmaMedico";
 import SelectorMedico from "./SelectorMedico";
+import CampoLista from "./CampoLista";
+import { OPCIONES_EDAD, OPCIONES_PESO, OPCIONES_SEXO, edadParaLista, pesoParaLista, sexoParaLista } from "../../utils/recetaOpciones";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
 import { CLAVE_REPETIR_RECETA } from "./patients/expedienteNavegacion";
@@ -925,7 +927,11 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
             ].map(([k, ph]) => (
               <div key={k}>
                 <div style={{ color: C.textMid, fontSize: 10, marginBottom: 3 }}>{ph}</div>
-                <Inp value={vit[k]} onChange={(e) => setVit((v) => ({ ...v, [k]: e.target.value }))} disabled={!puedeEditar} style={{ width: "100%" }} />
+                {k === "peso" ? (
+                  <CampoLista ariaLabel="Peso" value={pesoParaLista(vit.peso)} onChange={(v) => setVit((x) => ({ ...x, peso: v }))} opciones={OPCIONES_PESO} disabled={!puedeEditar} placeholder="Elige" />
+                ) : (
+                  <Inp value={vit[k]} onChange={(e) => setVit((v) => ({ ...v, [k]: e.target.value }))} disabled={!puedeEditar} style={{ width: "100%" }} />
+                )}
               </div>
             ))}
           </div>
@@ -936,8 +942,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           <div style={{ marginBottom: 8 }}>
             <div style={{ color: C.textMid, fontSize: 10, marginBottom: 3 }}>Edad / sexo</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <Inp value={exp.edad} onChange={(e) => setExp((x) => ({ ...x, edad: e.target.value }))} placeholder="Edad" disabled={!puedeEditar} style={{ flex: 1 }} />
-              <Inp value={exp.sexo} onChange={(e) => setExp((x) => ({ ...x, sexo: e.target.value }))} placeholder="F / M / NB" disabled={!puedeEditar} style={{ flex: 1 }} />
+              <CampoLista ariaLabel="Edad" value={edadParaLista(exp.edad)} onChange={(v) => setExp((x) => ({ ...x, edad: v }))} opciones={OPCIONES_EDAD} disabled={!puedeEditar} placeholder="Edad" style={{ flex: 1 }} />
+              <CampoLista ariaLabel="Sexo" value={sexoParaLista(exp.sexo)} onChange={(v) => setExp((x) => ({ ...x, sexo: v }))} opciones={OPCIONES_SEXO} disabled={!puedeEditar} placeholder="Sexo" style={{ flex: 1 }} />
               <Inp
                 type="date"
                 value={exp.fecha_nacimiento || ""}
@@ -990,7 +996,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         </Box>
 
         <Box style={{ padding: 14, marginBottom: 12 }}>
-          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>RECETA · ¿LO VENDEMOS?</div>
+          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 6 }}>RECETA</div>
+          <div style={{ color: C.textMid, fontSize: 12, marginBottom: 8, lineHeight: 1.4 }}>Se puede sugerir que lo compren en la farmacia. No es obligatorio.</div>
           {!readOnly && (
             <div style={{ color: C.textMid, fontSize: 11, marginBottom: 10, lineHeight: 1.45 }}>
               Busca en el <strong>inventario de FarmaCapital</strong>: el panel agrupa por principio cuando lo hay (vendas y material van aparte; el principio no es obligatorio) y muestra contenido, caducidad y existencia. Si no aparece, usa «No está aquí · escribir a mano». Los controlados no se recetan aquí.
