@@ -1,5 +1,5 @@
 /**
- * Receta médica — Consultorio FarmaCapital (México).
+ * Receta médica — consultorio (México).
  *
  * Reglamento de Insumos para la Salud, art. 29: nombre del médico, domicilio
  * del consultorio, cédula profesional, fecha y firma. Formato carta (letter).
@@ -11,7 +11,6 @@
  * Estupefacientes (grupo I) requieren recetario oficial COFEPRIS — fuera de alcance.
  */
 
-import { FARMACIA_FISCAL } from "../constants/farmaciaFiscal";
 import { code128SvgString } from "./code128";
 import { fraseFila } from "./recetaFilas";
 import { formatTelefonoMx } from "./telefonoMx";
@@ -133,11 +132,9 @@ function recetaCampos(opts = {}) {
     extra: opts.pacienteExtra || {},
     edad: String((opts.pacienteExtra || {}).edad || cita.edad || "").trim(),
     sexo: String((opts.pacienteExtra || {}).sexo || cita.sexo || "").trim(),
-    domicilio:
-      FARMACIA_FISCAL.direccion_comercial ||
-      "Radiodifusora 100, Col. Chinampac de Juárez, Iztapalapa, CDMX, C.P. 09208",
-    tel: FARMACIA_FISCAL.telefono_display || FARMACIA_FISCAL.telefono || "",
-    web: FARMACIA_FISCAL.sitio_web || "farmacapital.mx",
+    domicilio: String(opts.domicilio || "").trim(),
+    tel: String(opts.telefono || "").trim(),
+    web: "",
     firmaDataUrl: opts.firmaDataUrl || "",
     seguimiento: String(opts.seguimiento || "").trim(),
     indicacionesGenerales: String(opts.indicacionesGenerales || "").trim(),
@@ -262,7 +259,8 @@ function encabezadoCompleto(c) {
         ${c.institucion ? `<div class="dato">Título: ${esc(c.institucion)}</div>` : ""}
       </div>
       <div class="consultorio">
-        <div>${esc(c.domicilio)}</div>
+        <div>Consultorio médico</div>
+        ${c.domicilio ? `<div>${esc(c.domicilio)}</div>` : ""}
         ${c.tel ? `<div>Tel. ${esc(formatTelefonoMx(c.tel))}</div>` : ""}
       </div>
     </div>`;

@@ -179,8 +179,15 @@ describe("recetaPrint", () => {
       expect(html).not.toMatch(/border[^;]*0\.\d+px/);
     });
 
-    test("el teléfono del consultorio sale con formato", () => {
-      expect(buildRecetaHtml(base(1))).toContain("Tel. 55 6253 0631");
+    test("sin domicilio propio no imprime la dirección ni el teléfono de la farmacia", () => {
+      const html = buildRecetaHtml(base(1));
+      expect(html).toContain("Consultorio médico");
+      expect(html).not.toContain("Radiodifusora");
+      expect(html).not.toContain("55 6253 0631");
+    });
+
+    test("el teléfono del consultorio sale con formato cuando se captura", () => {
+      expect(buildRecetaHtml({ ...base(1), telefono: "5562530631" })).toContain("Tel. 55 6253 0631");
     });
 
     test("recetaOptsDesdeFila conserva indicaciones generales (reimpresión con el mismo folio)", () => {

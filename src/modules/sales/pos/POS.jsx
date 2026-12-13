@@ -1122,7 +1122,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [loadErr,setLoadErr] = useState("");
   const [config,setConfig]   = useState(mergeFarmaciaConfig({}, {
     precio_consulta: CONSULTA_PRECIO_DEFAULT,
-    nombre_doctor: "Dra. Lourdes Lucio Falcón",
+    nombre_doctor: "Andrik Rodrigo Pérez Chávez",
   }));
 
   useEffect(() => {
