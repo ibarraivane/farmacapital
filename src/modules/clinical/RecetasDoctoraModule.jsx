@@ -5,11 +5,12 @@ import { Inp, showToast } from "../../ui";
 import { renglonesConAlergiaSinConfirmar } from "../../utils/alergiaAlerta";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { serializeMeds, filaDesdeProducto, filaLibre, fraseFila } from "../../utils/recetaFilas";
-import { validarRecetaMx } from "../../utils/recetaPrint";
+import { buildRecetaHtml, imprimirRecetaDirecto, validarRecetaMx } from "../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
 import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import FirmaPad from "./FirmaPad";
+import RecetaPreviewDialog from "./RecetaPreviewDialog";
 import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
 import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import {
@@ -123,7 +124,9 @@ export default function RecetasDoctoraModule({ usuario }) {
   const [buscadorOpen, setBuscadorOpen] = useState(false);
   const [firmaDataUrl, setFirmaDataUrl] = useState(inicial.current.firmaDataUrl || "");
   const [enviando, setEnviando] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState("");
   const [ultima, setUltima] = useState(null);
+  const impresaRef = useRef(null);
   const [prodList, setProdList] = useState([]);
   const [listoBorrador, setListoBorrador] = useState(false);
 
@@ -308,17 +311,56 @@ export default function RecetasDoctoraModule({ usuario }) {
     });
   };
 
-  /** «Bajar a farmacia» = notifica a mostrador; la vendedora imprime en la Brother desde el POS. */
-  const bajarAFarmacia = async () => {
+  const optsReceta = (folio) => ({
+    folio: folio || "VISTA PREVIA",
+    cita: {
+      nombre: paciente.nombre.trim(),
+      telefono: paciente.telefono.trim(),
+      fecha: new Date().toISOString().slice(0, 10),
+    },
+    medico: medicoSel,
+    medicamentos: serializeMeds(medsRows),
+    diagnostico,
+    alergias: paciente.alergias,
+    pacienteExtra: {
+      edad: paciente.edad,
+      sexo: paciente.sexo,
+      peso: String(paciente.peso || "").replace(/\s*kg\s*$/i, "").trim(),
+    },
+    firmaModo: "digital",
+    firmaDataUrl,
+    indicacionesGenerales: indicGen.trim(),
+  });
+
+  /** Abre la hoja para revisarla. Todavía no la manda a farmacia. */
+  const revisarReceta = () => {
     if (enviando || !recetaValida()) return;
+    impresaRef.current = null;
+    setPreviewHtml(buildRecetaHtml(optsReceta("VISTA PREVIA")));
+  };
+
+  /** Imprime la hoja y deja la receta en la cola de farmacia. */
+  const imprimirReceta = async () => {
+    if (enviando) return;
+    if (impresaRef.current?.html) {
+      imprimirRecetaDirecto(impresaRef.current.html);
+      return;
+    }
+    if (!recetaValida()) return;
     setEnviando(true);
     try {
       const { folio } = await emitir();
-      showToast(
-        `Receta ${folio} bajó a farmacia. La vendedora la imprime en la Brother y surte.`,
-        "success"
-      );
+      const html = buildRecetaHtml(optsReceta(folio));
+      impresaRef.current = { folio, html };
+      setPreviewHtml(html);
+      const ok = imprimirRecetaDirecto(html);
       despuesDeEmitir();
+      showToast(
+        ok
+          ? `Receta ${folio} lista para imprimir. También está en farmacia para surtir.`
+          : `Receta ${folio} quedó en farmacia, pero no se abrió la impresión. Pulsa Imprimir otra vez.`,
+        ok ? "success" : "warning"
+      );
     } catch (e) {
       const msg = String(e.message || e);
       if (/empleado_emitir_receta_libre|does not exist|404|PGRST/i.test(msg)) {
@@ -549,19 +591,28 @@ export default function RecetasDoctoraModule({ usuario }) {
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", position: "sticky", bottom: 8, background: "rgba(247,249,252,0.96)", padding: "10px 0", zIndex: 5 }}>
         <button
           type="button"
-          onClick={bajarAFarmacia}
+          onClick={revisarReceta}
           disabled={enviando}
           style={{ flex: 1, minWidth: 180, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, cursor: enviando ? "wait" : "pointer" }}
         >
-          {enviando ? "Enviando…" : "Bajar a farmacia"}
+          Revisar
         </button>
         <button type="button" onClick={limpia} disabled={enviando} style={{ ...btnLinea, minHeight: 48, color: C.textMid }}>
           Nueva
         </button>
       </div>
       <p style={{ margin: "0 0 12px", fontSize: 12, color: C.textMid, lineHeight: 1.4 }}>
-        Manda la receta a POS → Consultas. La vendedora la imprime en la Brother y surte; no se imprime desde el consultorio.
+        Abre la receta para revisarla. Al imprimir también queda en farmacia para surtir.
       </p>
+      <RecetaPreviewDialog
+        html={previewHtml}
+        folio={impresaRef.current?.folio || ""}
+        imprimiendo={enviando}
+        onClose={() => {
+          if (!enviando) setPreviewHtml("");
+        }}
+        onImprimir={imprimirReceta}
+      />
 
       <BuscadorMedicamentoPanel
         open={buscadorOpen}

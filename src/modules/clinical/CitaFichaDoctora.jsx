@@ -6,7 +6,7 @@ import { Btn, Modal, Box, Tag, Inp, showToast } from "../../ui";
 import { citaPagoOk } from "../../utils/consultaConstants";
 import { renglonesConAlergiaSinConfirmar, evaluarAlergiaMedicamento } from "../../utils/alergiaAlerta";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
-import { validarRecetaMx } from "../../utils/recetaPrint";
+import { buildRecetaHtml, imprimirRecetaDirecto, validarRecetaMx } from "../../utils/recetaPrint";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { parseMedsPrescritos, serializeMeds, uidFila as uid, filaDesdeProducto, filaLibre } from "../../utils/recetaFilas";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
@@ -14,6 +14,7 @@ import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import ProcedimientosBlock from "./ProcedimientosBlock";
 import FichaPantalla from "./FichaPantalla";
+import RecetaPreviewDialog from "./RecetaPreviewDialog";
 import AvisosDocumento from "./AvisosDocumento";
 import { abrirDocumentos } from "./documentosNavegacion";
 import FirmaPad from "./FirmaPad";
@@ -126,6 +127,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   const [seguimientoNota, setSeguimientoNota] = useState("");
   const [recetaEmitida, setRecetaEmitida] = useState(null);
   const [enviandoReceta, setEnviandoReceta] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState("");
+  const impresaRef = useRef(null);
 
   const reload = useCallback(async () => {
     if (!cita?.id) return;
@@ -488,15 +491,61 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     return emitida;
   };
 
-  /** «Bajar a farmacia» = cola de mostrador; la vendedora imprime en Brother desde el POS. */
-  const imprimirReceta = async () => {
+  const optsReceta = (folio) => {
+    const visita = citaLocal || cita;
+    const seg = seguimientoDias
+      ? etiquetaSeguimiento(seguimientoDias, fechaSeguimiento(seguimientoDias, visita?.fecha))
+      : "";
+    const notaSeg = String(seguimientoNota || "").trim();
+    return {
+      folio: folio || "VISTA PREVIA",
+      cita: {
+        id: visita?.id,
+        nombre: visita?.nombre,
+        telefono: visita?.telefono,
+        fecha: visita?.fecha,
+        hora: visita?.hora,
+      },
+      medico: medicoSel,
+      medicamentos: serializeMeds(medsRows),
+      diagnostico,
+      notas,
+      alergias: exp.alergias,
+      pacienteExtra: { edad: exp.edad, sexo: exp.sexo, peso: vit.peso || "" },
+      firmaModo: "digital",
+      firmaDataUrl,
+      seguimiento: [seg, notaSeg].filter(Boolean).join(" · "),
+      indicacionesGenerales: indicGen.trim(),
+    };
+  };
+
+  /** Abre la hoja para revisarla. Todavía no la manda a farmacia. */
+  const revisarReceta = () => {
     if (enviandoReceta || !recetaValida()) return;
+    impresaRef.current = null;
+    setPreviewHtml(buildRecetaHtml(optsReceta(recetaEmitida?.folio || "VISTA PREVIA")));
+  };
+
+  /** Imprime la hoja y deja la receta en la cola de farmacia (mismo folio si ya se emitió). */
+  const imprimirReceta = async () => {
+    if (enviandoReceta) return;
+    if (impresaRef.current?.html) {
+      imprimirRecetaDirecto(impresaRef.current.html);
+      return;
+    }
+    if (!recetaValida()) return;
     setEnviandoReceta(true);
     try {
       const { folio } = await emitirReceta();
+      const html = buildRecetaHtml(optsReceta(folio));
+      impresaRef.current = { folio, html };
+      setPreviewHtml(html);
+      const ok = imprimirRecetaDirecto(html);
       showToast(
-        `Receta ${folio} bajó a farmacia. La vendedora imprime en la Brother, surte y cobra procedimientos pendientes con los medicamentos.`,
-        "success"
+        ok
+          ? `Receta ${folio} lista para imprimir. También está en farmacia para surtir.`
+          : `Receta ${folio} quedó en farmacia, pero no se abrió la impresión. Pulsa Imprimir otra vez.`,
+        ok ? "success" : "warning"
       );
     } catch (e) {
       const msg = String(e.message || e);
@@ -510,8 +559,20 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     }
   };
 
-  /** Alias legacy: mismo flujo que «Bajar a farmacia». */
+  /** Alias legacy: imprime y deja la receta en farmacia. */
   const emitirRecetaACaja = imprimirReceta;
+
+  const previewReceta = (
+    <RecetaPreviewDialog
+      html={previewHtml}
+      folio={impresaRef.current?.folio || ""}
+      imprimiendo={enviandoReceta}
+      onClose={() => {
+        if (!enviandoReceta) setPreviewHtml("");
+      }}
+      onImprimir={imprimirReceta}
+    />
+  );
 
   const quitarMed = (_uid) => setMedsRows((rows) => rows.filter((r) => r._uid !== _uid));
 
@@ -708,6 +769,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
 
   if (pantalla) {
     return (
+      <>
       <FichaPantalla
         ctx={{
           cita: citaLocal || cita,
@@ -748,6 +810,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           setFirmaDataUrl,
           recetaEmitida,
           enviandoReceta,
+          revisarReceta,
           imprimirReceta,
           emitirRecetaACaja,
           guardar,
@@ -765,6 +828,8 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           ),
         }}
       />
+      {previewReceta}
+    </>
     );
   }
 
@@ -936,9 +1001,9 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         </Box>
 
         <Box style={{ padding: 14, marginBottom: 12 }}>
-          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>BAJAR A FARMACIA</div>
+          <div style={{ color: C.textDim, fontSize: 10, fontWeight: 700, marginBottom: 8 }}>RECETA</div>
           <p style={{ color: C.textMid, fontSize: 11, lineHeight: 1.45, margin: "0 0 10px" }}>
-            Receta carta (consultorio, no ticket de caja). Cédula obligatoria. Al enviar, le llega a la vendedora en POS → Consultas: ella imprime en la Brother y surte lo que sí tenemos.
+            Revisa cómo va a salir la hoja y luego imprímela. Al imprimir también queda en farmacia para surtir.
           </p>
           {puedeEditar && (
             <>
@@ -983,12 +1048,12 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
                 <Btn ol col={BRAND.primary} onClick={() => abrirDocumentos({ citaId: (citaLocal || cita)?.id, clienteId: (citaLocal || cita)?.cliente_id })}>
                   Documentos
                 </Btn>
-                <Btn col={BRAND.primary} onClick={imprimirReceta} dis={enviandoReceta}>
-                  {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
+                <Btn col={BRAND.primary} onClick={revisarReceta} dis={enviandoReceta}>
+                  Revisar
                 </Btn>
               </div>
               <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
-                Notifica a vendedores: imprimen en Brother, surten y cobran procedimientos pendientes con los medicamentos.
+                Primero la vista previa. Imprimir la manda a la hoja y a farmacia.
               </p>
             </>
           )}
@@ -1093,6 +1158,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
       </div>
     </Modal>
     {buscadorPanel}
+    {previewReceta}
     </>
   );
 }

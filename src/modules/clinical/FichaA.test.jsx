@@ -105,6 +105,7 @@ describe("Ficha A en pantalla", () => {
     setFirmaDataUrl: jest.fn(),
     recetaEmitida: null,
     enviandoReceta: false,
+    revisarReceta: jest.fn(),
     imprimirReceta: jest.fn(),
     emitirRecetaACaja: jest.fn(),
     guardar: jest.fn(),
@@ -124,9 +125,9 @@ describe("Ficha A en pantalla", () => {
     expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Recetar de todos modos"));
     expect(ctx.setMedRow).toHaveBeenCalledWith(ctx.medsRows[0]._uid, { alergia_confirmada: true });
-    fireEvent.click(screen.getByText("Bajar a farmacia"));
-    expect(ctx.imprimirReceta).toHaveBeenCalled();
-    expect(screen.queryByText("Enviar a mostrador")).toBeNull();
+    fireEvent.click(screen.getByText("Revisar"));
+    expect(ctx.revisarReceta).toHaveBeenCalled();
+    expect(screen.queryByText("Bajar a farmacia")).toBeNull();
     expect(screen.queryByText("Imprimir")).toBeNull();
     fireEvent.click(screen.getByText("Terminar consulta"));
     expect(ctx.terminarConsulta).toHaveBeenCalled();

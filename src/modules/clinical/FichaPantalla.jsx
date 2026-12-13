@@ -311,7 +311,7 @@ function ColumnaReceta({ ctx }) {
   const {
     puedeEditar, readOnly, medsRows, exp, catalogById, setMedRow, quitarMed, abrirBuscador, repetirReceta, recetasPrevias,
     indicGen, setIndicGen, medicos, medicoId, setMedicoId, medicoSel, firmaModo, setFirmaModo, firmaDataUrl, setFirmaDataUrl,
-    recetaEmitida, enviandoReceta, imprimirReceta,
+    recetaEmitida, enviandoReceta, revisarReceta, imprimirReceta,
   } = ctx;
   const hojas = paginarMedicamentos(medsRows).length || 1;
 
@@ -424,15 +424,15 @@ function ColumnaReceta({ ctx }) {
               )}
               <button
                 type="button"
-                onClick={imprimirReceta}
+                onClick={revisarReceta || imprimirReceta}
                 disabled={enviandoReceta}
                 style={{ flex: 2, minHeight: 48, borderRadius: 10, border: "none", background: INK, color: "#fff", fontWeight: 800, fontSize: 14, cursor: enviandoReceta ? "wait" : "pointer" }}
               >
-                {enviandoReceta ? "Enviando…" : "Bajar a farmacia"}
+                Revisar
               </button>
             </div>
             <p style={{ margin: "8px 0 0", fontSize: 11, color: C.textMid, lineHeight: 1.4 }}>
-              Notifica a vendedores. Imprimen en Brother, surten y cobran procedimientos pendientes junto con los medicamentos.
+              Abre la receta para revisarla. Al imprimir también queda en farmacia para surtir.
             </p>
           </>
         ) : (
