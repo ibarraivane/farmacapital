@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { C_LIGHT, BRAND } from "./constants";
 import { supabase } from "./supabase";
+import { agregarCostos } from "./lib/costosProductos";
 import { AyudaDesplegable, Btn, HorizontalScrollSync, SkeletonTable, showToast } from "./ui";
 import {
   FUENTE_META,
@@ -231,7 +232,7 @@ export default function RappiPreciosPanel() {
     const [prodRes, filasCatalogo] = await Promise.all([
       supabase
         .from("productos")
-        .select("id,sku,nombre,categoria,tipo,costo,precio,principio_activo,concentracion,presentacion,forma_farmaceutica,requiere_receta,codigo_barras")
+        .select("id,sku,nombre,categoria,tipo,precio,principio_activo,concentracion,presentacion,forma_farmaceutica,requiere_receta,codigo_barras")
         .eq("activo", true)
         .order("nombre"),
       cargarFilasCatalogoRappi(),
@@ -241,7 +242,8 @@ export default function RappiPreciosPanel() {
       setLoading(false);
       return false;
     }
-    const list = enriquecerListaConPartner(prodRes.data || []);
+    // El costo viene con la sesión de empleado, no con la llave pública.
+    const list = enriquecerListaConPartner(await agregarCostos(prodRes.data || [], ["costo"]));
     setProductos(list);
     setEnRappi(idsEnCatalogoRappi(list, [...filasCatalogo, ...filasPartnerComoCatalogo()]));
 

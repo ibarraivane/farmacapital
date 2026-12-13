@@ -4,6 +4,7 @@ import { C_LIGHT } from "./constants";
 import { SegmentedNav } from "./components/SegmentedNav";
 import { PageHero } from "./components/AdminChrome";
 import { supabase } from "./supabase";
+import { agregarCostos } from "./lib/costosProductos";
 import { showToast } from "./ui";
 import { hoyISOMexico } from "./lib/fecha";
 import PromosPosMostrador from "./modules/promos/PromosPosMostrador";
@@ -302,14 +303,15 @@ export default function PromocionesModule({ onNavigate }) {
   const fetchProds = useCallback(async () => {
     const { data, error } = await supabase
       .from("productos")
-      .select("id,nombre,precio,costo")
+      .select("id,nombre,precio")
       .eq("activo", true)
       .order("nombre");
     if (error) {
       showToast("Error cargando productos: " + error.message, "error");
       return;
     }
-    setProductos(data || []);
+    // El costo viene con la sesión de empleado, no con la llave pública.
+    setProductos(await agregarCostos(data || [], ["costo"]));
   }, []);
 
   useEffect(() => { fetchProds(); }, [fetchProds]);
