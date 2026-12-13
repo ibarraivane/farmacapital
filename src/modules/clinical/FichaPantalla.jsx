@@ -309,7 +309,7 @@ function ColumnaNota({ ctx }) {
 
 function ColumnaReceta({ ctx }) {
   const {
-    puedeEditar, readOnly, medsRows, exp, catalogById, setMedRow, quitarMed, abrirBuscador, repetirReceta, recetasPrevias,
+    puedeEditar, readOnly, medsRows, exp, catalogById, setMedRow, quitarMed, limpiarReceta, abrirBuscador, repetirReceta, recetasPrevias,
     indicGen, setIndicGen, medicos, medicoId, setMedicoId, medicoSel, firmaModo, setFirmaModo, firmaDataUrl, setFirmaDataUrl,
     recetaEmitida, enviandoReceta, revisarReceta, imprimirReceta,
   } = ctx;
@@ -337,6 +337,15 @@ function ColumnaReceta({ ctx }) {
                 style={{ minHeight: 52, padding: "0 14px", borderRadius: 10, border: `1px solid ${INK}`, background: "#fff", color: INK, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
               >
                 Repetir última receta
+              </button>
+            )}
+            {limpiarReceta && (
+              <button
+                type="button"
+                onClick={limpiarReceta}
+                style={{ minHeight: 52, padding: "0 14px", borderRadius: 10, border: `1px solid ${C.border}`, background: "#fff", color: C.textMid, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
+              >
+                Limpiar
               </button>
             )}
           </div>

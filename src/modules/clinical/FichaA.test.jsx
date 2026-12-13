@@ -83,6 +83,7 @@ describe("Ficha A en pantalla", () => {
     medsRows: [filaDesdeProducto({ id: 9, nombre: "Amoxicilina 500 mg", principio_activo: "Amoxicilina", marca: "Amoxal", existencia: 5, precio: 80 })],
     setMedRow: jest.fn(),
     quitarMed: jest.fn(),
+    limpiarReceta: jest.fn(),
     agregarLineaLibre: jest.fn(),
     abrirBuscador: jest.fn(),
     repetirReceta: jest.fn(),
@@ -125,6 +126,8 @@ describe("Ficha A en pantalla", () => {
     expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Recetar de todos modos"));
     expect(ctx.setMedRow).toHaveBeenCalledWith(ctx.medsRows[0]._uid, { alergia_confirmada: true });
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar" }));
+    expect(ctx.limpiarReceta).toHaveBeenCalled();
     fireEvent.click(screen.getByText("Revisar"));
     expect(ctx.revisarReceta).toHaveBeenCalled();
     expect(screen.queryByText("Bajar a farmacia")).toBeNull();

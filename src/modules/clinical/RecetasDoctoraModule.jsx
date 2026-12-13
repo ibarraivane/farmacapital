@@ -374,6 +374,17 @@ export default function RecetasDoctoraModule({ usuario }) {
   };
 
   const limpia = () => {
+    const hay = Boolean(
+      paciente.nombre || paciente.telefono || diagnostico || indicGen || medsRows.length
+    );
+    if (
+      hay &&
+      !window.confirm(
+        "¿Limpiar la receta?\n\nSe quitan el paciente, los medicamentos, el diagnóstico y las indicaciones."
+      )
+    ) {
+      return;
+    }
     borrarBorradorRecetaLibre();
     const vacio = borradorVacio();
     setPaciente(vacio.paciente);
@@ -468,6 +479,9 @@ export default function RecetasDoctoraModule({ usuario }) {
           <div style={{ fontSize: 13, fontWeight: 800, color: INK }}>
             Medicamentos{confirmados.length ? ` · ${confirmados.length}` : ""}
           </div>
+          <button type="button" onClick={limpia} disabled={enviando} style={{ ...btnLinea, color: C.textMid }}>
+            Limpiar
+          </button>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -598,7 +612,7 @@ export default function RecetasDoctoraModule({ usuario }) {
           Revisar
         </button>
         <button type="button" onClick={limpia} disabled={enviando} style={{ ...btnLinea, minHeight: 48, color: C.textMid }}>
-          Nueva
+          Limpiar
         </button>
       </div>
       <p style={{ margin: "0 0 12px", fontSize: 12, color: C.textMid, lineHeight: 1.4 }}>

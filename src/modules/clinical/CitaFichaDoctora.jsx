@@ -18,7 +18,7 @@ import RecetaPreviewDialog from "./RecetaPreviewDialog";
 import AvisosDocumento from "./AvisosDocumento";
 import { abrirDocumentos } from "./documentosNavegacion";
 import FirmaPad from "./FirmaPad";
-import { useFirmaRegistrada } from "./firmaAndrik";
+import { firmaRegistradaDeMedico, useFirmaRegistrada } from "./firmaAndrik";
 import { medicoTieneFirmaRegistrada } from "../../utils/firmaMedico";
 import { filasDesdeReceta } from "../../utils/indicacionesRapidas";
 import PacienteResumen from "./PacienteResumen";
@@ -574,6 +574,38 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
     />
   );
 
+  /** Vacía la receta de un jalón. El paciente, el expediente y los procedimientos se quedan. */
+  const limpiarReceta = () => {
+    const hay =
+      medsRows.length > 0 ||
+      String(diagnostico || "").trim() ||
+      String(notas || "").trim() ||
+      String(indicGen || "").trim() ||
+      seguimientoDias ||
+      String(seguimientoNota || "").trim();
+    if (!hay) {
+      showToast("La receta ya está vacía.", "warning");
+      return;
+    }
+    if (
+      !window.confirm(
+        "¿Limpiar la receta?\n\nSe quitan los medicamentos, el diagnóstico, las notas y las indicaciones.\nEl paciente y su expediente se quedan."
+      )
+    ) {
+      return;
+    }
+    setMedsRows([]);
+    setDx("");
+    setNotas("");
+    setIndicGen("");
+    setSeguimientoDias(null);
+    setSeguimientoNota("");
+    impresaRef.current = null;
+    setPreviewHtml("");
+    firmaRegistradaDeMedico(medicoSel).then((url) => setFirmaDataUrl(url || ""));
+    showToast("Receta limpia.", "success");
+  };
+
   const quitarMed = (_uid) => setMedsRows((rows) => rows.filter((r) => r._uid !== _uid));
 
   const setMedRow = (_uid, patch) => setMedsRows((rows) => rows.map((r) => (r._uid === _uid ? { ...r, ...patch } : r)));
@@ -789,6 +821,7 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
           medsRows,
           setMedRow,
           quitarMed,
+          limpiarReceta,
           agregarLineaLibre,
           abrirBuscador: () => setBuscadorOpen(true),
           repetirReceta,
@@ -962,6 +995,9 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
               <Btn col={BRAND.primary} onClick={() => setBuscadorOpen(true)}>
                 + Agregar medicamento
+              </Btn>
+              <Btn ol col={C.textMid} onClick={limpiarReceta}>
+                Limpiar
               </Btn>
               {recetasPrevias.length > 0 && (
                 <Btn ol col={C.blue} onClick={() => repetirReceta(recetasPrevias[0])}>
