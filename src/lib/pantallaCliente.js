@@ -409,10 +409,11 @@ export function bannerVigenteParaPantalla(b, hoyISO) {
  * Después, una diapositiva por promo de mostrador del día.
  * (El médico tiene su franja fija abajo; no entra en la rotación.)
  */
-export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true }) {
+export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true, soloPropios = false }) {
   const vigentes = (banners || []).filter((b) => bannerVigenteParaPantalla(b, hoyISO));
   const propios = vigentes.filter((b) => b.slot === "pantalla");
-  const base = propios.length ? propios : vigentes.filter((b) => b.slot === "hero");
+  // En vertical ya hay piezas propias: los banners horizontales de la tienda no se usan de relleno.
+  const base = propios.length || soloPropios ? propios : vigentes.filter((b) => b.slot === "hero");
   const out = base
     .slice()
     .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))

@@ -422,7 +422,7 @@ const ANIM_CSS = `
 
 .fcpv-stage { container-type: inline-size; }
 .fcpv-pieza { position: absolute; inset: 0; overflow: hidden; animation: fcpFade .75s ease both; }
-.fcpv-safe { position: absolute; inset: 8.7% 7.2% 7.4%; display: flex; flex-direction: column; justify-content: flex-start; }
+.fcpv-safe { position: absolute; inset: 9% 7.2% 6%; display: flex; flex-direction: column; justify-content: center; }
 .fcpv-kicker { font-size: 2.9cqw; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 .fcpv-display { font-size: 10.2cqw; line-height: .9; font-weight: 900; letter-spacing: -.065em; }
 .fcpv-display.med { font-size: 8.4cqw; } .fcpv-display.small { font-size: 7.1cqw; }
@@ -436,46 +436,47 @@ const ANIM_CSS = `
 .fcpv-pieza .pop { animation: fcpScaleIn .65s .42s both; }
 
 .fcpv-promo { background: linear-gradient(145deg, #001534 0%, #032a66 55%, #054abc 100%); color: #fff; }
-.fcpv-promo .fcpv-safe { padding-top: 5.2%; } .fcpv-promo .fcpv-kicker { color: #b9d2ff; }
+.fcpv-promo .fcpv-kicker { color: #b9d2ff; }
 .fcpv-promo .titulo { max-width: 88%; margin-top: 5.3%; }
 .fcpv-promo .raya { height: .8cqw; width: 36%; background: #12c578; border-radius: 99px; transform-origin: left; margin: 3.5% 0 6%; animation: fcpWipe .8s .55s both; }
 .fcpv-deals { display: grid; grid-template-columns: 1fr 1fr; gap: 2.8cqw; }
-.fcpv-deal { border-radius: 3.6cqw; background: #fff; color: #001534; padding: 3.6cqw 3.4cqw; min-height: 26cqw; position: relative; overflow: hidden; box-shadow: 0 2.2cqw 6cqw #00153425; }
-.fcpv-deal .nom { font-size: 3.7cqw; font-weight: 900; letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fcpv-deal .sal { font-size: 2.05cqw; color: #64738a; margin-top: .5cqw; }
-.fcpv-deal .pre { font-size: 7.7cqw; font-weight: 900; letter-spacing: -.07em; color: #054ABC; line-height: .94; margin-top: 2.7cqw; white-space: nowrap; }
-.fcpv-deal .aho { display: inline-block; margin-top: 2cqw; padding: .7cqw 1.3cqw; border-radius: 99px; background: #e9fbf3; color: #008347; font-size: 2.15cqw; font-weight: 900; }
-.fcpv-deal .nor { font-size: 1.85cqw; color: #718095; margin-top: 1.2cqw; }
+.fcpv-deal { border-radius: 3.6cqw; background: #fff; color: #001534; padding: 4.4cqw 4cqw; min-height: 34cqw; position: relative; overflow: hidden; box-shadow: 0 2.2cqw 6cqw #00153425; }
+.fcpv-deal .nom { font-size: 4.4cqw; font-weight: 900; letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcpv-deal .sal { font-size: 2.5cqw; color: #64738a; margin-top: .5cqw; }
+.fcpv-deal .pre { font-size: 9cqw; font-weight: 900; letter-spacing: -.07em; color: #054ABC; line-height: .94; margin-top: 2.7cqw; white-space: nowrap; }
+.fcpv-deal .aho { display: inline-block; margin-top: 2cqw; padding: .7cqw 1.3cqw; border-radius: 99px; background: #e9fbf3; color: #008347; font-size: 2.6cqw; font-weight: 900; }
+.fcpv-deal .nor { font-size: 2.3cqw; color: #718095; margin-top: 1.2cqw; }
 .fcpv-deal::after { content: ""; position: absolute; width: 14cqw; height: 14cqw; border-radius: 50%; right: -5cqw; bottom: -6cqw; background: linear-gradient(135deg, #0d5ee8, #02a158); opacity: .12; }
-.fcpv-promo .legal { margin-top: 3.3cqw; display: flex; justify-content: space-between; gap: 2cqw; color: #d8e5fb; font-size: 2.05cqw; font-weight: 750; }
+.fcpv-promo .legal { margin-top: 4.5cqw; display: flex; justify-content: space-between; gap: 2cqw; color: #d8e5fb; font-size: 2.5cqw; font-weight: 750; }
 .fcpv-promo .legal b { color: #fff; }
-.fcpv-promo .cond { margin-top: 1.2cqw; color: #9fb4d6; font-size: 1.75cqw; }
+.fcpv-promo .cond { margin-top: 1.6cqw; color: #9fb4d6; font-size: 2.1cqw; }
 
 .fcpv-doctor { background: linear-gradient(160deg, #f7fbff 0%, #e8f1ff 56%, #dfeaff 100%); color: #001534; }
 .fcpv-doctor .forma { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; right: -29%; top: 10%; background: linear-gradient(145deg, #0d65eb, #054abc); box-shadow: 0 0 0 5cqw #0d65eb12; }
 .fcpv-doctor .forma::after { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 29cqw; font-weight: 300; opacity: .13; }
-.fcpv-doctor .fcpv-safe { padding-top: 8%; } .fcpv-doctor .fcpv-kicker { color: #054ABC; }
+.fcpv-doctor .fcpv-kicker { color: #054ABC; }
 .fcpv-doctor .etq { font-size: 3.4cqw; font-weight: 900; margin-top: 3%; }
 .fcpv-doctor .precio { font-size: 18cqw; font-weight: 900; letter-spacing: -.085em; line-height: .85; color: #001534; margin-top: 2%; }
 .fcpv-doctor .tarjetas { display: grid; grid-template-columns: 1.05fr .95fr; gap: 3cqw; margin-top: 6.5%; position: relative; }
-.fcpv-doctor .tarjeta { background: #fff; border-radius: 3.2cqw; padding: 3.3cqw; box-shadow: 0 1.7cqw 5cqw #0015340f; }
+.fcpv-doctor .tarjeta { background: #fff; border-radius: 3.2cqw; padding: 3.8cqw; box-shadow: 0 1.7cqw 5cqw #0015340f; }
 .fcpv-doctor .lab { font-size: 1.9cqw; text-transform: uppercase; letter-spacing: .11em; color: #728198; font-weight: 900; }
-.fcpv-doctor .val { font-size: 3.1cqw; font-weight: 900; margin-top: .75cqw; line-height: 1.2; }
-.fcpv-doctor .nomdr { font-size: 3.2cqw; font-weight: 900; letter-spacing: -.03em; margin-top: .75cqw; }
-.fcpv-doctor .cta { margin-top: 3.2cqw; font-size: 2.35cqw; color: #054ABC; font-weight: 900; }
+.fcpv-doctor .dia { font-size: 2.3cqw; color: #4a5a72; font-weight: 700; margin-top: 2cqw; }
+.fcpv-doctor .val { font-size: 3.6cqw; font-weight: 900; margin-top: .3cqw; line-height: 1.15; white-space: nowrap; }
+.fcpv-doctor .nomdr { font-size: 3.8cqw; font-weight: 900; letter-spacing: -.03em; margin-top: .75cqw; }
+.fcpv-doctor .cta { margin-top: 3.2cqw; font-size: 2.8cqw; color: #054ABC; font-weight: 900; }
 
 .fcpv-servicios { background: linear-gradient(160deg, #001534 0%, #001f4c 100%); color: #fff; }
-.fcpv-servicios .fcpv-safe { padding-top: 7%; } .fcpv-servicios .fcpv-kicker { color: #7fdab2; }
-.fcpv-servicios .lista { display: grid; grid-template-columns: 1fr 1fr; gap: 2.2cqw; margin-top: 5.2%; }
-.fcpv-servicio { background: #ffffff0c; border: 1px solid #ffffff19; border-radius: 2.8cqw; padding: 2.6cqw 2.7cqw; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5cqw; min-height: 8.2cqw; }
-.fcpv-servicio .n { font-size: 2.45cqw; font-weight: 800; } .fcpv-servicio .p { font-size: 3.1cqw; font-weight: 900; color: #62e5ab; }
-.fcpv-servicios .pie { margin-top: 4cqw; font-size: 2.2cqw; color: #c9d6ea; }
+.fcpv-servicios .fcpv-kicker { color: #7fdab2; }
+.fcpv-servicios .lista { display: grid; grid-template-columns: 1fr; gap: 2cqw; margin-top: 6%; }
+.fcpv-servicio { background: #ffffff0c; border: 1px solid #ffffff19; border-radius: 2.8cqw; padding: 3cqw 4cqw; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5cqw; min-height: 10cqw; }
+.fcpv-servicio .n { font-size: 3.6cqw; font-weight: 800; } .fcpv-servicio .p { font-size: 4.6cqw; font-weight: 900; color: #62e5ab; }
+.fcpv-servicios .pie { margin-top: 4cqw; font-size: 2.6cqw; color: #c9d6ea; }
 .fcpv-servicios .pulso { position: absolute; left: 0; right: 0; bottom: 13%; height: .45cqw; background: linear-gradient(90deg, transparent, #02a158, #0e63e8, transparent); animation: fcpPulse 4s linear infinite; }
 
 .fcpv-generico { background: #fff; color: #001534; }
 .fcpv-generico .split { position: absolute; inset: 0; background: linear-gradient(90deg, #eef4ff 0 50%, #f2fbf7 50% 100%); }
 .fcpv-generico .linea { position: absolute; top: 17%; bottom: 14%; left: 50%; width: 1px; background: #ccd9e8; }
-.fcpv-generico .fcpv-safe { padding-top: 10%; text-align: center; } .fcpv-generico .fcpv-kicker { color: #66758a; }
+.fcpv-generico .fcpv-safe { text-align: center; } .fcpv-generico .fcpv-kicker { color: #66758a; }
 .fcpv-generico .dos { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8%; align-items: center; }
 .fcpv-generico .pal { font-size: 8.4cqw; font-weight: 900; letter-spacing: -.065em; line-height: .92; }
 .fcpv-generico .pal.izq { color: #054ABC; } .fcpv-generico .pal.der { color: #02A158; }
@@ -485,7 +486,7 @@ const ANIM_CSS = `
 .fcpv-generico .fcpv-pill { margin: 5% auto 0; background: #001534; color: #fff; }
 
 .fcpv-pedido { background: radial-gradient(circle at 82% 18%, #075acb 0%, #003278 32%, #001534 69%); color: #fff; }
-.fcpv-pedido .fcpv-safe { padding-top: 9%; } .fcpv-pedido .fcpv-kicker { color: #79e2b5; }
+.fcpv-pedido .fcpv-kicker { color: #79e2b5; }
 .fcpv-pedido .busca { margin-top: 7%; height: 10cqw; background: #fff; border-radius: 99px; display: flex; align-items: center; padding: 0 4cqw; color: #8a96a8; font-size: 2.8cqw; overflow: hidden; box-shadow: 0 1.5cqw 5cqw #0002; }
 .fcpv-pedido .busca span { display: block; white-space: nowrap; overflow: hidden; border-right: .25cqw solid #0e63e8; animation: fcpTyping 2.2s .55s steps(22, end) both; }
 .fcpv-pedido .caja { margin-top: 7%; border: 1px solid #ffffff2a; border-radius: 3.5cqw; padding: 4.2cqw; background: #ffffff0a; }
@@ -555,7 +556,10 @@ function PiezaConsulta({ extras }) {
           <div className="tarjeta">
             <div className="lab">Horario</div>
             {HORARIO_MEDICO_TEXTO.map((h) => (
-              <div className="val" key={h.dias}>{h.corto || h.dias} · {h.horas}</div>
+              <React.Fragment key={h.dias}>
+                <div className="dia">{h.dias}</div>
+                <div className="val">{h.horas.replace(" a ", " – ")}</div>
+              </React.Fragment>
             ))}
           </div>
           <div className="tarjeta">
@@ -975,7 +979,7 @@ export default function PantallaCliente() {
 
   const hoy = hoyISOMexico(ahora);
   // En vertical las promos van en su propia pieza; los banners no las repiten.
-  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical }), [banners, extras, hoy, vertical]);
+  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: vertical }), [banners, extras, hoy, vertical]);
   const reloj = relojMexico(ahora);
   const gracias = estado?.tipo === "venta_terminada";
   const carrito = estado?.tipo === "carrito" ? estado : null;

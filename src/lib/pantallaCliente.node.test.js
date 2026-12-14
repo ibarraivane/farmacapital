@@ -187,5 +187,8 @@ describe("pantallaCliente", async () => {
     const banners = [{ id: 1, activo: true, slot: "pantalla", video_url: "https://x/v.mp4", orden: 1 }];
     assert.equal(armarDiapositivas({ banners, extras, hoyISO: "2026-12-16", conPromos: false }).length, 1);
     assert.equal(armarDiapositivas({ banners, extras, hoyISO: "2026-12-16" }).length, 2);
+    const tienda = [{ id: 9, activo: true, slot: "hero", imagen_url: "https://x/h.jpg", orden: 1 }];
+    assert.equal(armarDiapositivas({ banners: tienda, extras: {}, hoyISO: "2026-12-16", conPromos: false, soloPropios: true }).length, 0);
+    assert.equal(armarDiapositivas({ banners: tienda, extras: {}, hoyISO: "2026-12-16" }).length, 1);
   });
 });
