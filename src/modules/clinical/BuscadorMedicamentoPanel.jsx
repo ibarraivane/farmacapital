@@ -128,10 +128,11 @@ export default function BuscadorMedicamentoPanel({
   onResultados,
   onElegir,
   onEscribirAMano,
-  porCaducar = [],
+  porCaducar,
 }) {
   const [q, setQ] = useState(consultaInicial);
   const [resultados, setResultados] = useState([]);
+  const [porCaducarCargados, setPorCaducarCargados] = useState([]);
   const [buscando, setBuscando] = useState(false);
   const [grupoSel, setGrupoSel] = useState(null);
   const [forma, setForma] = useState("");
@@ -148,6 +149,26 @@ export default function BuscadorMedicamentoPanel({
     const t = setTimeout(() => inputWrap.current?.querySelector("input")?.focus(), 60);
     return () => clearTimeout(t);
   }, [open, consultaInicial]);
+
+  useEffect(() => {
+    if (!open || Array.isArray(porCaducar)) return undefined;
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return undefined;
+    let cancelado = false;
+    supabase.rpc("empleado_listar_por_caducar_receta", {
+      p_session_token: tok,
+      p_dias: 90,
+    }).then(({ data, error }) => {
+      if (cancelado || error) return;
+      setPorCaducarCargados(Array.isArray(data) ? data : []);
+    });
+    return () => { cancelado = true; };
+  }, [open, porCaducar]);
+
+  const listaCaducar = useMemo(
+    () => sugerenciasPorCaducar(Array.isArray(porCaducar) ? porCaducar : porCaducarCargados),
+    [porCaducar, porCaducarCargados],
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -276,8 +297,8 @@ export default function BuscadorMedicamentoPanel({
           </button>
         </div>
 
-        <div style={{ flex: 1, display: "grid", gridTemplateColumns: sugerenciasPorCaducar(porCaducar).length ? "240px minmax(0, 1fr)" : "minmax(0, 1fr)", minHeight: 0 }}>
-          {sugerenciasPorCaducar(porCaducar).length > 0 && (
+        <div style={{ flex: 1, display: "grid", gridTemplateColumns: listaCaducar.length ? "240px minmax(0, 1fr)" : "minmax(0, 1fr)", minHeight: 0 }}>
+          {listaCaducar.length > 0 && (
             <div
               data-testid="por-caducar"
               style={{
@@ -295,7 +316,7 @@ export default function BuscadorMedicamentoPanel({
                 </div>
               </div>
               <div style={{ flex: 1, overflowY: "auto" }}>
-                {sugerenciasPorCaducar(porCaducar).map((it) => {
+                {listaCaducar.map((it) => {
                   const alergia = evaluarAlergiaMedicamento(alergias, { nombre: it.nombre, principio_activo: it.principio_activo });
                   return (
                     <button

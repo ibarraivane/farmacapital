@@ -36,7 +36,7 @@ describe("Buscador A", () => {
   it("muestra el grupo y la caducidad en chico, sin el sello de usar primero", async () => {
     const onElegir = jest.fn();
     render(
-      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} porCaducar={[]} />
     );
     fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "naproxeno" } });
     await waitFor(() => expect(screen.getByText("Alliviax")).toBeInTheDocument());
@@ -56,7 +56,7 @@ describe("Buscador A", () => {
     });
     const onElegir = jest.fn();
     render(
-      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="Penicilina" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="Penicilina" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} porCaducar={[]} />
     );
     fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "amoxicilina" } });
     await waitFor(() => expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument());
