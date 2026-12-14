@@ -202,11 +202,12 @@ const CSS_RECETA = `
     .consultorio { text-align:right; font-size:11px; color:#222; line-height:1.4; max-width:46%; }
     .enc-c { display:flex; justify-content:space-between; align-items:center; gap:12px; padding-bottom:6px; border-bottom:2px solid #000; font-size:11px; }
     .enc-c .hoja-n { border:1.5px solid #000; padding:3px 9px; font-weight:800; font-size:12px; white-space:nowrap; }
-    .franja { display:grid; grid-template-columns: 2.4fr 0.7fr 0.7fr 0.8fr 1.2fr 1.5fr; border:1px solid #000; margin-top:8px; }
-    .franja div { padding:4px 7px; border-right:1px solid #000; min-width:0; }
-    .franja div:last-child { border-right:none; }
-    .franja label { display:block; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#333; }
-    .franja p { font-size:12px; font-weight:700; overflow-wrap:anywhere; }
+    .franja { display:grid; grid-template-columns: 0.8fr 1.15fr 0.9fr; border:1px solid #000; margin-top:8px; }
+    .franja div { padding:6px 8px; border-right:1px solid #000; border-bottom:1px solid #000; min-width:0; }
+    .franja .f-nombre { grid-column: 1 / -1; }
+    .franja .f-fecha { grid-column: span 2; }
+    .franja label { display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#333; }
+    .franja p { font-size:13px; font-weight:700; overflow-wrap:anywhere; }
     .franja-c { display:flex; flex-wrap:wrap; gap:4px 18px; border:1px solid #000; margin-top:6px; padding:4px 8px; font-size:11.5px; }
     .linea-dx { margin-top:6px; font-size:12px; }
     .rp { margin-top:8px; font-size:20px; font-weight:800; font-style:italic; font-family: Georgia, "Times New Roman", serif; }
@@ -235,18 +236,47 @@ const CSS_RECETA = `
     .firma .raya { border-top:1px solid #000; padding-top:3px; }
     .firma .raya strong { font-size:12px; }
     .aviso { font-size:9.5px; color:#444; margin-top:5px; line-height:1.35; }
+    @media screen {
+      body { font-size:17px; line-height:1.45; }
+      .hoja { height:auto; overflow:visible; max-width:680px; margin:0 auto; padding:8px 4px 32px; }
+      .medico-cab .nombre { font-size:28px; }
+      .medico-cab .dato, .consultorio { font-size:16px; }
+      .enc { padding-bottom:14px; }
+      .franja { margin-top:16px; }
+      .franja div { padding:12px 14px; }
+      .franja label { font-size:12px; }
+      .franja p { font-size:20px; margin-top:2px; }
+      .linea-dx { font-size:16px; margin-top:14px; line-height:1.45; }
+      .rp { font-size:28px; margin-top:18px; }
+      ol.meds { margin-top:8px; }
+      .med { padding:16px 0; gap:12px; }
+      .med-num, .med-nombre { font-size:20px; }
+      .med-sub { font-size:15px; margin-top:4px; }
+      .med-frase { font-size:18px; margin-top:6px; line-height:1.4; }
+      .gen { font-size:16px; padding:12px 14px; margin-top:16px; }
+      .fin { font-size:14px; margin-top:18px; }
+      .vacio { display:none; }
+      .pie { margin-top:22px; padding-top:14px; }
+      .firma { width:280px; font-size:14px; }
+      .firma .espacio { height:110px; }
+      .firma .espacio img { max-height:100px; max-width:200px; }
+      .firma .raya strong { font-size:16px; }
+      .aviso { font-size:13px; margin-top:12px; }
+      .pie-cb svg { height:52px; }
+      .pie-cb .folio, .pie-hoja { font-size:14px; }
+    }
     @media print { .no-print { display:none !important; } }
 `;
 
 function franjaPaciente(c) {
   const fecha = fechaLarga(c.cita.fecha || undefined);
   return `<div class="franja">
-      <div><label>Paciente</label><p>${esc(c.cita.nombre || "—")}</p></div>
+      <div class="f-nombre"><label>Paciente</label><p>${esc(c.cita.nombre || "—")}</p></div>
       <div><label>Edad</label><p>${esc(c.edad || "—")}</p></div>
       <div><label>Sexo</label><p>${esc(c.sexo || "—")}</p></div>
       <div><label>Peso</label><p>${esc(c.peso ? `${c.peso} kg` : "—")}</p></div>
-      <div><label>Fecha</label><p>${esc(fecha)}</p></div>
-      <div><label>Folio</label><p>${esc(c.folio)}</p></div>
+      <div class="f-fecha"><label>Fecha</label><p>${esc(fecha)}</p></div>
+      <div class="f-folio"><label>Folio</label><p>${esc(c.folio)}</p></div>
     </div>`;
 }
 

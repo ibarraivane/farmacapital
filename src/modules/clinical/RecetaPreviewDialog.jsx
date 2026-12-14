@@ -44,9 +44,9 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
         style={{
           background: "#fff",
           borderRadius: 16,
-          width: "min(820px, 100%)",
-          height: "min(92dvh, 920px)",
-          maxHeight: "92vh",
+          width: "min(760px, 100%)",
+          height: "min(96dvh, 980px)",
+          maxHeight: "96vh",
           display: "flex",
           flexDirection: "column",
           boxShadow: "0 16px 48px rgba(0,0,0,.28)",
@@ -58,7 +58,7 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
             Revisar receta
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: C.textMid, lineHeight: 1.4 }}>
-            Así va a salir en la hoja. Al imprimir también queda en farmacia para que la surtan.
+            Léela aquí en grande. En la impresora sale en hoja carta, con este mismo texto, y también queda en farmacia.
           </p>
           {folio ? (
             <div style={{ marginTop: 8, fontSize: 13, fontWeight: 800, color: "#02A158" }}>Folio {folio} · en farmacia</div>

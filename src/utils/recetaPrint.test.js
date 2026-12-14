@@ -126,6 +126,8 @@ describe("recetaPrint", () => {
       expect(html).toContain("Título: UNAM");
       expect(html).toContain("<strong>Alergias:</strong> Penicilina");
       expect(html).toContain("62 kg");
+      expect(html).toContain("f-nombre");
+      expect(html).toContain("@media screen");
       expect(html).toContain("Hoja 1 de 1");
       expect(html).toContain("Fin de la prescripción · 1 medicamento");
       expect(html).toContain("<svg");
