@@ -22,10 +22,11 @@ import {
  * - Derecha: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
  * No pide sesión: solo lee los banners públicos y lo que el POS de esta computadora le manda.
  *
- * Si la pantalla está de pie (más alta que ancha) usa el diseño vertical 1080×1920:
+ * Usa siempre el diseño vertical 1080×1920 (aunque la ventana sea horizontal, se centra):
  * sin venta, los anuncios ocupan toda la pantalla (menos la barra del médico); al escanear
  * se comprimen y entra la cuenta desde abajo; al cobrar, «¡Gracias por tu visita!» 8 s.
- * Se puede forzar con ?modo=vertical o ?modo=horizontal. ?musica=0 apaga la música.
+ * ?modo=horizontal regresa al diseño anterior. Nunca salen los banners de la tienda, solo los
+ * de la zona «Pantalla del cliente». ?musica=0 apaga la música.
  */
 
 const W = 1920;
@@ -62,13 +63,13 @@ function modoForzado() {
   }
 }
 
-/** Vertical si la ventana es más alta que ancha (o si la URL lo fuerza). */
+/**
+ * Siempre el diseño de anuncios (vertical 1080×1920), aunque la ventana sea horizontal:
+ * la pantalla de la tienda está de pie y el diseño viejo de banners de la tienda ya no se usa.
+ * Solo ?modo=horizontal regresa al diseño anterior.
+ */
 function useVertical() {
-  const calc = () => {
-    const f = modoForzado();
-    if (f) return f === "vertical";
-    return window.innerHeight > window.innerWidth;
-  };
+  const calc = () => modoForzado() !== "horizontal";
   const [v, setV] = useState(calc);
   useEffect(() => {
     const on = () => setV(calc());
@@ -979,7 +980,7 @@ export default function PantallaCliente() {
 
   const hoy = hoyISOMexico(ahora);
   // En vertical las promos van en su propia pieza; los banners no las repiten.
-  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: vertical }), [banners, extras, hoy, vertical]);
+  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: true }), [banners, extras, hoy, vertical]);
   const reloj = relojMexico(ahora);
   const gracias = estado?.tipo === "venta_terminada";
   const carrito = estado?.tipo === "carrito" ? estado : null;
