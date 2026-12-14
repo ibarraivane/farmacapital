@@ -14,6 +14,8 @@
 import { code128SvgString } from "./code128";
 import { fraseFila } from "./recetaFilas";
 import { formatTelefonoMx } from "./telefonoMx";
+import { FARMACIA_FISCAL } from "../constants/farmaciaFiscal";
+import { hoyISOMexico, ymdMexico } from "../lib/fecha";
 
 function esc(s) {
   return String(s ?? "")
@@ -34,13 +36,19 @@ export function esFolioReceta(folio) {
   return /^FC-RX-(\d{4}-\d{6}|LOCAL-\d+)$/.test(String(folio || "").trim());
 }
 
+/**
+ * Fecha de la receta en calendario de CDMX. Un timestamp (created_at, UTC) se pasa a
+ * America/Mexico_City antes de tomar el día; si no, después de las 18:00 salía el día siguiente.
+ */
 function fechaLarga(isoOrDate) {
-  const raw = isoOrDate ? String(isoOrDate).slice(0, 10) : "";
-  const d = raw ? new Date(`${raw}T12:00:00`) : new Date();
-  if (Number.isNaN(d.getTime())) {
-    return new Date().toLocaleDateString("es-MX", { year: "numeric", month: "long", day: "numeric" });
-  }
-  return d.toLocaleDateString("es-MX", { year: "numeric", month: "long", day: "numeric" });
+  const s = isoOrDate ? String(isoOrDate).trim() : "";
+  let ymd;
+  if (!s) ymd = hoyISOMexico();
+  else if (/^\d{4}-\d{2}-\d{2}$/.test(s)) ymd = s;
+  else ymd = ymdMexico(s);
+  const d = new Date(`${ymd}T12:00:00`);
+  const ok = Number.isNaN(d.getTime()) ? new Date(`${hoyISOMexico()}T12:00:00`) : d;
+  return ok.toLocaleDateString("es-MX", { year: "numeric", month: "long", day: "numeric" });
 }
 
 function horaVista(h) {
@@ -132,8 +140,9 @@ function recetaCampos(opts = {}) {
     extra: opts.pacienteExtra || {},
     edad: String((opts.pacienteExtra || {}).edad || cita.edad || "").trim(),
     sexo: String((opts.pacienteExtra || {}).sexo || cita.sexo || "").trim(),
-    domicilio: String(opts.domicilio || "").trim(),
-    tel: String(opts.telefono || "").trim(),
+    // Consultorio en la farmacia (Radiodifusora 100). El contacto es solo por WhatsApp.
+    domicilio: String(opts.domicilio || FARMACIA_FISCAL.direccion_comercial || "").trim(),
+    tel: String(opts.telefono || FARMACIA_FISCAL.telefono || "").trim(),
     web: "",
     firmaDataUrl: opts.firmaDataUrl || "",
     seguimiento: String(opts.seguimiento || "").trim(),
@@ -208,6 +217,7 @@ const CSS_RECETA = `
     .franja .f-fecha { grid-column: span 2; }
     .franja label { display:block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:#333; }
     .franja p { font-size:13px; font-weight:700; overflow-wrap:anywhere; }
+    .franja .f-fecha p, .franja .f-folio p { white-space:nowrap; }
     .franja-c { display:flex; flex-wrap:wrap; gap:4px 18px; border:1px solid #000; margin-top:6px; padding:4px 8px; font-size:11.5px; }
     .linea-dx { margin-top:6px; font-size:12px; }
     .rp { margin-top:8px; font-size:20px; font-weight:800; font-style:italic; font-family: Georgia, "Times New Roman", serif; }
@@ -236,36 +246,13 @@ const CSS_RECETA = `
     .firma .raya { border-top:1px solid #000; padding-top:3px; }
     .firma .raya strong { font-size:12px; }
     .aviso { font-size:9.5px; color:#444; margin-top:5px; line-height:1.35; }
-    @media screen {
-      body { font-size:17px; line-height:1.45; }
-      .hoja { height:auto; overflow:visible; max-width:680px; margin:0 auto; padding:8px 4px 32px; }
-      .medico-cab .nombre { font-size:28px; }
-      .medico-cab .dato, .consultorio { font-size:16px; }
-      .enc { padding-bottom:14px; }
-      .franja { margin-top:16px; }
-      .franja div { padding:12px 14px; }
-      .franja label { font-size:12px; }
-      .franja p { font-size:20px; margin-top:2px; }
-      .linea-dx { font-size:16px; margin-top:14px; line-height:1.45; }
-      .rp { font-size:28px; margin-top:18px; }
-      ol.meds { margin-top:8px; }
-      .med { padding:16px 0; gap:12px; }
-      .med-num, .med-nombre { font-size:20px; }
-      .med-sub { font-size:15px; margin-top:4px; }
-      .med-frase { font-size:18px; margin-top:6px; line-height:1.4; }
-      .gen { font-size:16px; padding:12px 14px; margin-top:16px; }
-      .fin { font-size:14px; margin-top:18px; }
-      .vacio { display:none; }
-      .pie { margin-top:22px; padding-top:14px; }
-      .firma { width:280px; font-size:14px; }
-      .firma .espacio { height:110px; }
-      .firma .espacio img { max-height:100px; max-width:200px; }
-      .firma .raya strong { font-size:16px; }
-      .aviso { font-size:13px; margin-top:12px; }
-      .pie-cb svg { height:52px; }
-      .pie-cb .folio, .pie-hoja { font-size:14px; }
-    }
     @media print { .no-print { display:none !important; } }
+    /* En pantalla (vista previa) la hoja se ve como carta con sus márgenes de 10 mm, igual que impresa. */
+    @media screen {
+      body { padding:16px 0; }
+      .hoja { width:215.9mm; height:279.4mm; padding:10mm 10mm 14.4mm; margin:0 auto 16px; outline:1px solid #767676; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+      .hoja:last-child { margin-bottom:0; }
+    }
 `;
 
 function franjaPaciente(c) {
@@ -291,7 +278,7 @@ function encabezadoCompleto(c) {
       <div class="consultorio">
         <div>Consultorio médico</div>
         ${c.domicilio ? `<div>${esc(c.domicilio)}</div>` : ""}
-        ${c.tel ? `<div>Tel. ${esc(formatTelefonoMx(c.tel))}</div>` : ""}
+        ${c.tel ? `<div>WhatsApp ${esc(formatTelefonoMx(c.tel))} · solo mensajes</div>` : ""}
       </div>
     </div>`;
 }

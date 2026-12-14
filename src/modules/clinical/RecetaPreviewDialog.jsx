@@ -1,10 +1,32 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { C, INK } from "./fichaTema";
 
 /**
  * Vista previa de la receta (la misma hoja que se imprime) antes de mandarla a la Brother.
  */
+/** Ajusta el zoom del iframe para que una hoja carta completa (con firma) quepa en pantalla. */
+function ajustarHoja(iframe) {
+  const doc = iframe?.contentDocument;
+  const hoja = doc?.querySelector(".hoja");
+  if (!doc || !hoja) return;
+  doc.documentElement.style.zoom = "1";
+  const margen = 32; // padding del body en pantalla (16 px arriba y abajo)
+  const ancho = hoja.offsetWidth + margen;
+  const alto = hoja.offsetHeight + margen;
+  const escala = Math.min(iframe.clientWidth / ancho, iframe.clientHeight / alto, 1);
+  if (escala > 0) doc.documentElement.style.zoom = String(Math.floor(escala * 1000) / 1000);
+}
+
 export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimiendo = false, folio = "" }) {
+  const frameRef = useRef(null);
+  const ajustar = useCallback(() => ajustarHoja(frameRef.current), []);
+
+  useEffect(() => {
+    if (!html) return undefined;
+    window.addEventListener("resize", ajustar);
+    return () => window.removeEventListener("resize", ajustar);
+  }, [html, ajustar]);
+
   useEffect(() => {
     if (!html || imprimiendo) return undefined;
     const onKey = (e) => {
@@ -44,8 +66,8 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
         style={{
           background: "#fff",
           borderRadius: 16,
-          width: "min(760px, 100%)",
-          height: "min(96dvh, 980px)",
+          width: "min(900px, 100%)",
+          height: "96dvh",
           maxHeight: "96vh",
           display: "flex",
           flexDirection: "column",
@@ -53,12 +75,12 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
           overflow: "hidden",
         }}
       >
-        <div style={{ padding: "14px 16px 10px", borderBottom: `1px solid ${C.border}` }}>
+        <div style={{ padding: "10px 16px 8px", borderBottom: `1px solid ${C.border}` }}>
           <div id="receta-preview-titulo" style={{ fontSize: 18, fontWeight: 800, color: INK }}>
             Revisar receta
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: C.textMid, lineHeight: 1.4 }}>
-            Léela aquí en grande. En la impresora sale en hoja carta, con este mismo texto, y también queda en farmacia.
+            Así va a salir en la hoja carta. Al imprimir también queda en farmacia para que la surtan.
           </p>
           {folio ? (
             <div style={{ marginTop: 8, fontSize: 13, fontWeight: 800, color: "#02A158" }}>Folio {folio} · en farmacia</div>
@@ -66,7 +88,9 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
         </div>
         <iframe
           title="Vista previa de la receta"
+          ref={frameRef}
           srcDoc={html}
+          onLoad={ajustar}
           style={{ flex: 1, width: "100%", border: 0, background: "#fff", minHeight: 240 }}
         />
         <div
@@ -75,7 +99,7 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
             gap: 8,
             justifyContent: "flex-end",
             flexWrap: "wrap",
-            padding: 12,
+            padding: "8px 12px",
             borderTop: `1px solid ${C.border}`,
             background: "#fff",
           }}
