@@ -22,10 +22,11 @@ import {
  * - Derecha: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
  * No pide sesión: solo lee los banners públicos y lo que el POS de esta computadora le manda.
  *
- * Si la pantalla está de pie (más alta que ancha) usa el diseño vertical 1080×1920:
+ * Usa siempre el diseño vertical 1080×1920 (aunque la ventana sea horizontal, se centra):
  * sin venta, los anuncios ocupan toda la pantalla (menos la barra del médico); al escanear
  * se comprimen y entra la cuenta desde abajo; al cobrar, «¡Gracias por tu visita!» 8 s.
- * Se puede forzar con ?modo=vertical o ?modo=horizontal. ?musica=0 apaga la música.
+ * ?modo=horizontal regresa al diseño anterior. Nunca salen los banners de la tienda, solo los
+ * de la zona «Pantalla del cliente». ?musica=0 apaga la música.
  */
 
 const W = 1920;
@@ -62,13 +63,13 @@ function modoForzado() {
   }
 }
 
-/** Vertical si la ventana es más alta que ancha (o si la URL lo fuerza). */
+/**
+ * Siempre el diseño de anuncios (vertical 1080×1920), aunque la ventana sea horizontal:
+ * la pantalla de la tienda está de pie y el diseño viejo de banners de la tienda ya no se usa.
+ * Solo ?modo=horizontal regresa al diseño anterior.
+ */
 function useVertical() {
-  const calc = () => {
-    const f = modoForzado();
-    if (f) return f === "vertical";
-    return window.innerHeight > window.innerWidth;
-  };
+  const calc = () => modoForzado() !== "horizontal";
   const [v, setV] = useState(calc);
   useEffect(() => {
     const on = () => setV(calc());
@@ -246,10 +247,9 @@ function Bienvenida() {
       <div style={{ width: 96, height: 96, borderRadius: 48, background: "#EAF1FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={T.azul} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
       </div>
-      <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1 }}>¡Bienvenido!</div>
-      <div style={{ fontSize: 24, color: T.gris, lineHeight: 1.4 }}>Aquí verás tus productos, el total y tu cambio mientras te cobramos.</div>
-      <div style={{ padding: "20px 24px", borderRadius: 16, background: "#EAF1FF", fontSize: 21, fontWeight: 600, color: T.azul, lineHeight: 1.35 }}>
-        Junta puntos FarmaCapital: dale tu teléfono a quien te atiende.
+      <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05 }}>Tu salud,<br />primero.</div>
+      <div style={{ padding: "20px 24px", borderRadius: 16, background: "#EAF1FF", fontSize: 22, fontWeight: 700, color: T.azul, lineHeight: 1.35 }}>
+        Cada compra suma puntos con tu teléfono.
       </div>
     </div>
   );
@@ -979,7 +979,7 @@ export default function PantallaCliente() {
 
   const hoy = hoyISOMexico(ahora);
   // En vertical las promos van en su propia pieza; los banners no las repiten.
-  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: vertical }), [banners, extras, hoy, vertical]);
+  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: true }), [banners, extras, hoy, vertical]);
   const reloj = relojMexico(ahora);
   const gracias = estado?.tipo === "venta_terminada";
   const carrito = estado?.tipo === "carrito" ? estado : null;
