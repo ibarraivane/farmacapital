@@ -1,4 +1,5 @@
 import { citaEstaPagada } from "./consultaConstants";
+import { festivoMedico } from "./corteMedico";
 import { hoyISOMexico, TZ_FARMACIA } from "../lib/fecha";
 
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -84,6 +85,7 @@ export function normalizarHoraCita(raw) {
 export function rejillaHorariosCita(fecha) {
   const dow = dowFromYmd(fecha);
   if (dow == null || dow === 0) return [];
+  if (festivoMedico(fecha)) return [];
   if (dow === 6) return HORARIOS_CITA_SABADO;
   return HORARIOS_CITA_SEMANA;
 }
@@ -119,6 +121,10 @@ export function motivoSinHorariosCita(fecha) {
   if (fecha < hoy) return "Esa fecha ya pasó. Elige otro día.";
   if (dowFromYmd(fecha) === 0) {
     return "Domingo el consultorio está cerrado. Elige lunes a sábado.";
+  }
+  const festivo = festivoMedico(fecha);
+  if (festivo) {
+    return `${festivo.nombre}: el médico no pasa consulta. La farmacia sí abre.`;
   }
   if (fecha === hoy && horariosDisponiblesCita(fecha).length === 0) {
     return "Hoy ya no queda horario con el médico. Atiende lunes a viernes de 15:00 a 22:30 y sábado de 08:00 a 15:00.";

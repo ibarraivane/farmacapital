@@ -1,4 +1,4 @@
-import { resumenCorteMensual } from "./corteMedico";
+import { festivoMedico, resumenCorteMensual, salarioMedicoDelMes } from "./corteMedico";
 
 describe("corte mensual del médico", () => {
   test("a $80 el salario de $12,000 se cubre en la consulta 150", () => {
@@ -30,6 +30,29 @@ describe("corte mensual del médico", () => {
     expect(r.extra).toBe(0);
     expect(r.mitadExtra).toBe(0);
     expect(r.consultasFaltan).toBe(148);
+  });
+
+  test("diciembre 2026 no es el mes completo: el 25 el médico no pasa", () => {
+    const r = salarioMedicoDelMes({ salarioMensual: 12000, mes: "2026-12" });
+    expect(r.esCompleto).toBe(false);
+    expect(r.horario).toBe(27);
+    expect(r.trabaja).toBe(26);
+    expect(r.noPasa.map((f) => f.fecha)).toEqual(["2026-12-25"]);
+    expect(r.salario).toBe(11555.56);
+    expect(festivoMedico("2026-12-25")?.nombre).toBe("Navidad");
+  });
+
+  test("el 1 de enero tampoco entra, aunque caiga en su horario", () => {
+    expect(festivoMedico("2027-01-01")?.nombre).toBe("Año Nuevo");
+    const r = salarioMedicoDelMes({ salarioMensual: 12000, mes: "2027-01" });
+    expect(r.noPasa.map((f) => f.fecha)).toEqual(["2027-01-01"]);
+    expect(r.salario).toBeLessThan(12000);
+  });
+
+  test("un mes sin festivo entre semana se queda en los $12,000", () => {
+    const r = salarioMedicoDelMes({ salarioMensual: 12000, mes: "2026-08" });
+    expect(r.noPasa).toEqual([]);
+    expect(r.salario).toBe(12000);
   });
 
   test("sin salario no marca un día de cobertura", () => {

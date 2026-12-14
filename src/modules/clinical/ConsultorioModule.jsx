@@ -193,7 +193,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
           </div>
           <div style={{marginBottom:12}}>
             {form.modelo_pago==="salario"
-              ? <><label style={labelStyle}>SALARIO MENSUAL (MXN)</label><input className="farmacapital-field-input" type="number" min="0" step="1" value={form.salario_mensual ?? ""} onChange={e=>set("salario_mensual",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>Se compara en Corte mensual con lo cobrado de consultas. No se paga solo.</div></>
+              ? <><label style={labelStyle}>SALARIO DE UN MES COMPLETO (MXN)</label><input className="farmacapital-field-input" type="number" min="0" step="1" value={form.salario_mensual ?? ""} onChange={e=>set("salario_mensual",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>Es cuando pasa todos sus lunes a sábado. Si un festivo cae en su horario, ese mes el corte no usa la cifra completa. La farmacia sí abre.</div></>
               : form.modelo_pago==="fijo"
               ? <><label style={labelStyle}>MONTO FIJO POR CONSULTA (MXN)</label><input type="number" value={form.monto_fijo} onChange={e=>set("monto_fijo",e.target.value)} style={inputStyle}/></>
               : <><label style={labelStyle}>PORCENTAJE DE LA CONSULTA (%)</label><input type="number" value={form.porcentaje} onChange={e=>set("porcentaje",e.target.value)} style={inputStyle}/></>
@@ -726,6 +726,7 @@ function Liquidacion() {
   const corte = resumenCorteMensual({
     salario: data?.salario_mensual,
     precioConsulta: data?.precio_consulta,
+    mes: data?.mes_inicio,
     dias: Array.isArray(data?.dias) ? data.dias : [],
   });
   const avance = corte.salario > 0 ? Math.min(100, Math.round((corte.monto / corte.salario) * 100)) : 0;
@@ -735,8 +736,8 @@ function Liquidacion() {
   return (
     <div>
       <p style={{ margin: "0 0 14px", color: C.textMid, fontSize: 13, lineHeight: 1.5, maxWidth: 640 }}>
-        El salario se paga completo. Aquí se ve, día a día, cuándo las consultas cobradas ya lo cubren y cuánto sobra.
-        La mitad de ese sobrante es la idea del corte futuro: todavía no se le suma al pago.
+        Los $12,000 son un mes en el que pasa todos sus lunes a sábado. Si un festivo cae en su horario, como el 25 de diciembre o el 1 de enero, ese mes no se le cuenta completo. La farmacia sí abre.
+        Aquí se ve cuándo las consultas cubren lo de este mes y cuánto sobra. La mitad de ese sobrante es la idea del corte futuro: todavía no se le suma al pago.
       </p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 16 }}>
         <div style={{ minWidth: 220 }}>
@@ -766,8 +767,13 @@ function Liquidacion() {
         <>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
             <div style={tarjeta}>
-              <div style={labelStyle}>SALARIO DEL MES</div>
+              <div style={labelStyle}>SALARIO DE ESTE MES</div>
               <div style={{ fontSize: 20, fontWeight: 800, color: C.text }}>{fmt(corte.salario)}</div>
+              {!corte.esCompleto && (
+                <div style={{ fontSize: 11, color: C.textMid, marginTop: 4, lineHeight: 1.35 }}>
+                  No es el mes completo ({fmt(corte.salarioCompleto)}). No pasa {corte.noPasa.map((f) => `${f.nombre.toLowerCase()} (${etiquetaMes(f.fecha)})`).join(", ")}.
+                </div>
+              )}
             </div>
             <div style={tarjeta}>
               <div style={labelStyle}>CONSULTAS COBRADAS</div>
