@@ -28,4 +28,7 @@ test("dosis, vía y cada cuánto son listas, y no hay surtido ni atajos", () => 
   fireEvent.change(screen.getByLabelText("Cada cuánto"), { target: { value: "c/8 h" } });
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ frecuencia: "c/8 h" }));
   expect(screen.getByRole("option", { name: "Cada 8 horas" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Duración"), { target: { value: "__otro__" } });
+  fireEvent.change(screen.getByLabelText("Duración, otro"), { target: { value: "4 días" } });
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ duracion: "4 días" }));
 });

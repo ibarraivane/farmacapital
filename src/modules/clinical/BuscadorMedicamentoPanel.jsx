@@ -8,7 +8,9 @@ import {
   agruparPorPrincipio,
   esControlado,
   etiquetaCaducidad,
+  fechaCaducidadCorta,
   lineaConcentracionForma,
+  sugerenciasPorCaducar,
   textoContenido,
 } from "../../utils/recetaBuscador";
 import { AMBAR, AMBAR_BG, C, INK, JADE, ROJO, ROJO_BG } from "./fichaTema";
@@ -18,7 +20,6 @@ function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSelecc
   const controlado = esControlado(item);
   const sinContenido = !String(item.contenido || "").trim();
   const existencia = Number(item.existencia) || 0;
-  const usarPrimero = cad.tipo === "usar_primero";
   const bloqueada = controlado || yaEnReceta;
   const roja = alergia.nivel === "roja";
   const precaucion = alergia.nivel === "precaucion";
@@ -39,7 +40,7 @@ function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSelecc
         borderRadius: 10,
         background: "#ffffff",
         cursor: "pointer",
-        border: `2px solid ${seleccionada ? INK : usarPrimero ? AMBAR : C.border}`,
+        border: `2px solid ${seleccionada ? INK : C.border}`,
         boxShadow: seleccionada ? `0 0 0 3px ${INK}22` : "none",
         opacity: existencia <= 0 && !seleccionada ? 0.82 : 1,
         minWidth: 0,
@@ -49,23 +50,6 @@ function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSelecc
         <div style={{ fontSize: 15, fontWeight: 800, color: INK, minWidth: 0, overflowWrap: "anywhere" }}>
           {item.marca || item.nombre}
         </div>
-        {usarPrimero && (
-          <span
-            style={{
-              fontSize: 9,
-              fontWeight: 800,
-              letterSpacing: 0.4,
-              color: AMBAR,
-              border: `1px solid ${AMBAR}`,
-              background: AMBAR_BG,
-              borderRadius: 5,
-              padding: "2px 6px",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {cad.etiqueta}
-          </span>
-        )}
       </div>
       {item.marca && item.nombre && item.nombre !== item.marca && (
         <div style={{ fontSize: 11, color: C.textMid, marginTop: -4, overflowWrap: "anywhere" }}>{item.nombre}</div>
@@ -77,11 +61,11 @@ function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSelecc
       <div
         style={{
           fontSize: 12,
-          fontWeight: usarPrimero || cad.tipo === "sin_fecha" ? 700 : 500,
-          color: usarPrimero || cad.tipo === "sin_fecha" ? AMBAR : C.textMid,
+          fontWeight: cad.tipo === "sin_fecha" ? 700 : 500,
+          color: cad.tipo === "usar_primero" || cad.tipo === "sin_fecha" ? AMBAR : C.textMid,
         }}
       >
-        {cad.texto}
+        {cad.tipo === "usar_primero" ? `Vence ${fechaCaducidadCorta(item.caducidad_proxima)}` : cad.texto}
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: C.textMid }}>
         <span style={{ fontWeight: 700, color: existencia > 0 ? INK : ROJO }}>
@@ -144,9 +128,11 @@ export default function BuscadorMedicamentoPanel({
   onResultados,
   onElegir,
   onEscribirAMano,
+  porCaducar,
 }) {
   const [q, setQ] = useState(consultaInicial);
   const [resultados, setResultados] = useState([]);
+  const [porCaducarCargados, setPorCaducarCargados] = useState([]);
   const [buscando, setBuscando] = useState(false);
   const [grupoSel, setGrupoSel] = useState(null);
   const [forma, setForma] = useState("");
@@ -163,6 +149,26 @@ export default function BuscadorMedicamentoPanel({
     const t = setTimeout(() => inputWrap.current?.querySelector("input")?.focus(), 60);
     return () => clearTimeout(t);
   }, [open, consultaInicial]);
+
+  useEffect(() => {
+    if (!open || Array.isArray(porCaducar)) return undefined;
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return undefined;
+    let cancelado = false;
+    supabase.rpc("empleado_listar_por_caducar_receta", {
+      p_session_token: tok,
+      p_dias: 90,
+    }).then(({ data, error }) => {
+      if (cancelado || error) return;
+      setPorCaducarCargados(Array.isArray(data) ? data : []);
+    });
+    return () => { cancelado = true; };
+  }, [open, porCaducar]);
+
+  const listaCaducar = useMemo(
+    () => sugerenciasPorCaducar(Array.isArray(porCaducar) ? porCaducar : porCaducarCargados),
+    [porCaducar, porCaducarCargados],
+  );
 
   useEffect(() => {
     if (!open) return undefined;
@@ -291,7 +297,60 @@ export default function BuscadorMedicamentoPanel({
           </button>
         </div>
 
-        <div style={{ flex: 1, display: "grid", gridTemplateColumns: "320px 1fr", minHeight: 0 }}>
+        <div style={{ flex: 1, display: "grid", gridTemplateColumns: listaCaducar.length ? "240px minmax(0, 1fr)" : "minmax(0, 1fr)", minHeight: 0 }}>
+          {listaCaducar.length > 0 && (
+            <div
+              data-testid="por-caducar"
+              style={{
+                borderRight: `1px solid ${C.border}`,
+                background: "#fff",
+                display: "flex",
+                flexDirection: "column",
+                minHeight: 0,
+              }}
+            >
+              <div style={{ padding: "10px 12px 6px", borderBottom: `1px solid ${C.border}` }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: AMBAR }}>Por caducar</div>
+                <div style={{ fontSize: 11, color: C.textMid, marginTop: 2, lineHeight: 1.35 }}>
+                  Próximos 3 meses. Si le queda al paciente, se puede recetar.
+                </div>
+              </div>
+              <div style={{ flex: 1, overflowY: "auto" }}>
+                {listaCaducar.map((it) => {
+                  const alergia = evaluarAlergiaMedicamento(alergias, { nombre: it.nombre, principio_activo: it.principio_activo });
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => {
+                        if (alergia.nivel === "roja" || esControlado(it)) {
+                          setQ(it.etiqueta || it.nombre || "");
+                          return;
+                        }
+                        onElegir?.(it, { alergiaConfirmada: false });
+                      }}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "8px 12px",
+                        border: "none",
+                        borderBottom: `1px solid ${C.border}`,
+                        background: "transparent",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span style={{ fontSize: 12, fontWeight: 700, color: INK, overflowWrap: "anywhere" }}>{it.etiqueta}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: AMBAR, flexShrink: 0 }}>{it.mes}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", minHeight: 0 }}>
           <div style={{ borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", minHeight: 0, background: C.bg }}>
             <div style={{ flex: 1, overflowY: "auto" }}>
               {q.trim().length < 2 && (
@@ -423,6 +482,7 @@ export default function BuscadorMedicamentoPanel({
                 Elige un grupo de la izquierda para ver las presentaciones.
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>

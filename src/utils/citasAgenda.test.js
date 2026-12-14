@@ -56,6 +56,15 @@ describe("horarios disponibles consultorio", () => {
     expect(motivoSinHorariosCita("")).toMatch(/fecha/i);
   });
 
+  test("el 25 de diciembre y el 1 de enero el médico no pasa; la farmacia sí", () => {
+    expect(rejillaHorariosCita("2026-12-25")).toEqual([]);
+    expect(horariosDisponiblesCita("2026-12-25")).toEqual([]);
+    expect(motivoSinHorariosCita("2026-12-25")).toMatch(/Navidad/);
+    expect(motivoSinHorariosCita("2026-12-25")).toMatch(/farmacia sí abre/);
+    expect(rejillaHorariosCita("2027-01-01")).toEqual([]);
+    expect(motivoSinHorariosCita("2027-01-01")).toMatch(/Año Nuevo/);
+  });
+
   test("domingo cerrado", () => {
     // 2026-12-20 es domingo
     expect(rejillaHorariosCita("2026-12-20")).toEqual([]);

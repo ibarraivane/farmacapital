@@ -1,12 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Award, Banknote, CircleDollarSign, SlidersHorizontal, Stethoscope, TrendingUp } from "lucide-react";
+import { Award, Banknote, SlidersHorizontal, Stethoscope, TrendingUp } from "lucide-react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { C_LIGHT, BRAND } from "../../constants";
 import { SegmentedNav } from "../../components/SegmentedNav";
 import { PageHero } from "../../components/AdminChrome";
 import { supabase } from "../../supabase";
 import { Box, Btn, showToast } from "../../ui";
-import { CONSULTA_PRECIO_DEFAULT } from "../../utils/consultaConstants";
 import { CATEGORIAS_CONSUMIBLE_CONSULTORIO_SUGERIDAS } from "../../utils/consumiblesConsultorio";
 import { invalidarCacheMetas } from "../../utils/turnosMetas";
 
@@ -58,30 +57,12 @@ const fmtPct = (n) => `${n >= 0 ? "+" : ""}${n}%`;
 
 // ═══════════════════════════════════════════════════════════════
 // DEFINICIÓN DECLARATIVA DE TODOS LOS CAMPOS
-// tab: servicios | ventas | bonos | cons
+// tab: ventas | bonos | cons | finanzas
 // grupo: agrupa cards dentro del tab
 // tipo: currency | percent | percent_signed | int
 // ═══════════════════════════════════════════════════════════════
 const FIELDS = {
-  // ── TAB 1 · Precios de servicios ──────────────────────────────
-  precio_consulta:           { tab:"servicios", grupo:"consulta",       label:"Consulta general",          def:CONSULTA_PRECIO_DEFAULT, tipo:"currency" },
-  precio_toma_presion:       { tab:"servicios", grupo:"procedimientos", label:"Toma de presión",           def:60,   tipo:"currency" },
-  precio_glucometria:        { tab:"servicios", grupo:"procedimientos", label:"Glucometría",               def:80,   tipo:"currency" },
-  precio_inyeccion_im:       { tab:"servicios", grupo:"procedimientos", label:"Inyección IM",              def:120,  tipo:"currency" },
-  precio_inyeccion_iv:       { tab:"servicios", grupo:"procedimientos", label:"Inyección IV",              def:180,  tipo:"currency" },
-  precio_nebulizacion:       { tab:"servicios", grupo:"procedimientos", label:"Nebulización",              def:250,  tipo:"currency" },
-  precio_curacion_simple:    { tab:"servicios", grupo:"procedimientos", label:"Curación simple",           def:200,  tipo:"currency" },
-  precio_curacion_compleja:  { tab:"servicios", grupo:"procedimientos", label:"Curación compleja",         def:380,  tipo:"currency" },
-  precio_sutura_1_3:         { tab:"servicios", grupo:"procedimientos", label:"Sutura 1-3 puntos",         def:500,  tipo:"currency" },
-  precio_sutura_4_mas:       { tab:"servicios", grupo:"procedimientos", label:"Sutura 4+ puntos",          def:750,  tipo:"currency" },
-  precio_retiro_puntos:      { tab:"servicios", grupo:"procedimientos", label:"Retiro de puntos",          def:150,  tipo:"currency" },
-  precio_vendaje:            { tab:"servicios", grupo:"procedimientos", label:"Vendaje",                   def:200,  tipo:"currency" },
-  precio_lavado_oido:        { tab:"servicios", grupo:"procedimientos", label:"Lavado de oído",            def:180,  tipo:"currency" },
-  precio_prueba_embarazo:    { tab:"servicios", grupo:"procedimientos", label:"Prueba de embarazo",        def:100,  tipo:"currency" },
-  descuento_max_vendedor:    { tab:"servicios", grupo:"descuentos",     label:"Vendedor",                  def:5,    tipo:"percent", max:100 },
-  descuento_max_admin:       { tab:"servicios", grupo:"descuentos",     label:"Administrador",             def:25,   tipo:"percent", max:100 },
-
-  // ── TAB 2 · Metas de ventas ───────────────────────────────────
+  // ── Metas de ventas ───────────────────────────────────────────
   meta_ventas_dia:           { tab:"ventas",    grupo:"periodos",       label:"Meta del día (L–V)",        def:4000,  tipo:"currency" },
   meta_ventas_semana:        { tab:"ventas",    grupo:"periodos",       label:"Meta de la semana",         def:27200, tipo:"currency" },
   meta_ventas_mes:           { tab:"ventas",    grupo:"periodos",       label:"Meta del mes",              def:110000, tipo:"currency" },
@@ -237,9 +218,9 @@ export default function ConfigConsultorioModule() {
     try {
       const t = sessionStorage.getItem("farmacapital_config_tab");
       if (t) sessionStorage.removeItem("farmacapital_config_tab");
-      if (t === "ventas" || t === "servicios" || t === "bonos" || t === "cons" || t === "finanzas") return t;
+      if (t === "ventas" || t === "bonos" || t === "cons" || t === "finanzas") return t;
     } catch { /* noop */ }
-    return "servicios";
+    return "ventas";
   });
 
   // Estado unificado: mapa clave → string. Se inicializa con los defaults.
@@ -361,21 +342,20 @@ export default function ConfigConsultorioModule() {
   // ═══════════════════════════════════════════════════════════
   return (
     <div style={{ padding: 24, maxWidth: 960 }}>
-      <PageHero Icon={SlidersHorizontal} style={{ marginBottom: 8 }}>Metas y Precios</PageHero>
+      <PageHero Icon={SlidersHorizontal} style={{ marginBottom: 8 }}>Metas</PageHero>
       <p style={{ color: C.textMid, fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>
-        Centro de control de <strong>precios, metas y bonos</strong> de la farmacia. Cada tab se guarda por separado.
+        Metas de venta, bonos y metas del consultorio. El precio de la consulta y de cada procedimiento se cambia en <strong>Consultorio → Procedimientos</strong>.
       </p>
 
       <div style={{ marginBottom: 20 }}>
         <SegmentedNav
           size="md"
           activation="auto"
-          ariaLabel="Secciones de metas y precios"
+          ariaLabel="Secciones de metas"
           isMobile={isMobileCfg}
           value={tab}
           onChange={setTab}
           items={[
-            { id: "servicios", label: "Precios de servicios", labelMobile: "Precios", Icon: CircleDollarSign },
             { id: "ventas", label: "Metas de ventas", labelMobile: "Metas ventas", Icon: TrendingUp },
             { id: "bonos", label: "Bonos por desempeño", labelMobile: "Bonos", Icon: Award },
             { id: "cons", label: "Metas del consultorio", labelMobile: "Metas cons.", Icon: Stethoscope },
@@ -384,45 +364,7 @@ export default function ConfigConsultorioModule() {
         />
       </div>
 
-      {/* ══════════════ TAB 1: PRECIOS DE SERVICIOS ══════════════ */}
-      {tab === "servicios" && (
-        <>
-          <Box style={{ padding: 20, marginBottom: 16 }}>
-            <SectionTitle>CONSULTA GENERAL</SectionTitle>
-            <div style={{ maxWidth: 260 }}>
-              <InputField clave="precio_consulta" valor={valores.precio_consulta} onChange={setValor} />
-            </div>
-          </Box>
-
-          <Box style={{ padding: 20, marginBottom: 16 }}>
-            <SectionTitle sub="Precios que cobra la doctora/o por procedimiento. Afectan caja y dashboard.">
-              PROCEDIMIENTOS MÉDICOS
-            </SectionTitle>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,220px),1fr))", gap: 14 }}>
-              {keysInTab("servicios").filter((k) => FIELDS[k].grupo === "procedimientos").map((k) => (
-                <InputField key={k} clave={k} valor={valores[k]} onChange={setValor} compact />
-              ))}
-            </div>
-          </Box>
-
-          <Box style={{ padding: 20, marginBottom: 16 }}>
-            <SectionTitle sub="Límite de descuento que puede aplicar cada rol en el POS sin requerir aprobación.">
-              DESCUENTO MÁXIMO POR ROL
-            </SectionTitle>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,200px),1fr))", gap: 14 }}>
-              {keysInTab("servicios").filter((k) => FIELDS[k].grupo === "descuentos").map((k) => (
-                <InputField key={k} clave={k} valor={valores[k]} onChange={setValor} />
-              ))}
-            </div>
-          </Box>
-
-          <Btn col={BRAND.primary} onClick={() => guardarTab("servicios")} dis={guardando}>
-            {guardando ? "Guardando…" : "Guardar precios de servicios"}
-          </Btn>
-        </>
-      )}
-
-      {/* ══════════════ TAB 2: METAS DE VENTAS ══════════════ */}
+      {/* ══════════════ METAS DE VENTAS ══════════════ */}
       {tab === "ventas" && (
         <>
           <Box style={{ padding: 20, marginBottom: 16 }}>

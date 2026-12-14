@@ -20,6 +20,14 @@ describe("ruta de expediente en página completa", () => {
   });
 });
 
+describe("ruta de insumos del consultorio", () => {
+  it("vive en /admin/consultorio/insumos y no pisa el módulo Consultorio", () => {
+    expect(pageIdToAdminPath("insumos_cons")).toBe("/admin/consultorio/insumos");
+    expect(adminPathnameToPageId("/admin/consultorio/insumos")).toBe("insumos_cons");
+    expect(adminPathnameToPageId("/admin/consultorio")).toBe("cons");
+  });
+});
+
 describe("ruta de documentos médicos", () => {
   it("arma y lee /admin/documentos", () => {
     expect(pageIdToAdminPath("doc_dr")).toBe("/admin/documentos");

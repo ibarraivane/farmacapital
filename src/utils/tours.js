@@ -143,7 +143,7 @@ export const TOURS = {
         target: '[data-tour="cons-lista"]',
         title: "3. Cobro y recetas",
         content:
-          "El cobro de la consulta se hace en el POS → pestaña «Consultas». Cuando la doctora envía la receta, llega aquí: se imprime en la Brother (carta) y «Surtir en mostrador» carga al carrito lo que sí vendemos.",
+          "El cobro de la consulta se hace en el POS → pestaña «Consultas». Cuando la doctora envía la receta, el vendedor la ve por nombre: imprime en la Brother y responde si se surtió. Sí la pasa al ticket. No o Quitar la sacan de la lista sin borrar la receta.",
         placement: "top",
       },
     ],

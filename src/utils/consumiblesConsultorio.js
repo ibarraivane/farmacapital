@@ -32,13 +32,13 @@ export async function fetchProductosConsumiblesConsultorio(supabase) {
 
   const { data: rows, error } = await supabase
     .from("productos")
-    .select("id,nombre,stock,precio,categoria")
+    .select("id,nombre,stock,precio,categoria,subcategoria")
     .eq("activo", true)
     .order("nombre");
 
   if (error || !rows?.length) return [];
 
-  const porCategoria = rows.filter((p) => categorias.includes(p.categoria));
+  const porCategoria = rows.filter((p) => categorias.includes(p.categoria) || categorias.includes(p.subcategoria));
   if (porCategoria.length > 0) return porCategoria;
 
   return rows.filter((p) => PALABRAS_CLAVE.test(p.nombre || ""));

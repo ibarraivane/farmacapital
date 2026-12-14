@@ -126,6 +126,8 @@ describe("recetaPrint", () => {
       expect(html).toContain("Título: UNAM");
       expect(html).toContain("<strong>Alergias:</strong> Penicilina");
       expect(html).toContain("62 kg");
+      expect(html).toContain("f-nombre");
+      expect(html).toContain("@media screen");
       expect(html).toContain("Hoja 1 de 1");
       expect(html).toContain("Fin de la prescripción · 1 medicamento");
       expect(html).toContain("<svg");
@@ -179,15 +181,24 @@ describe("recetaPrint", () => {
       expect(html).not.toMatch(/border[^;]*0\.\d+px/);
     });
 
-    test("sin domicilio propio no imprime la dirección ni el teléfono de la farmacia", () => {
+    test("sin domicilio propio imprime la dirección del consultorio y el WhatsApp", () => {
       const html = buildRecetaHtml(base(1));
       expect(html).toContain("Consultorio médico");
-      expect(html).not.toContain("Radiodifusora");
-      expect(html).not.toContain("55 6253 0631");
+      expect(html).toContain("Radiodifusora 100");
+      expect(html).toContain("WhatsApp 55 6253 0631 · solo mensajes");
     });
 
     test("el teléfono del consultorio sale con formato cuando se captura", () => {
-      expect(buildRecetaHtml({ ...base(1), telefono: "5562530631" })).toContain("Tel. 55 6253 0631");
+      expect(buildRecetaHtml({ ...base(1), telefono: "5512345678" })).toContain("WhatsApp 55 1234 5678");
+    });
+
+    test("la fecha de un timestamp UTC sale en día de CDMX", () => {
+      const html = buildRecetaHtml({ ...base(1), cita: { nombre: "Ana", fecha: "2026-12-14T00:08:00Z" } });
+      expect(html).toContain("13 de diciembre de 2026");
+    });
+
+    test("la fecha no se parte en dos renglones", () => {
+      expect(buildRecetaHtml(base(1))).toMatch(/\.f-fecha p[^{]*\{[^}]*white-space:nowrap/);
     });
 
     test("recetaOptsDesdeFila conserva indicaciones generales (reimpresión con el mismo folio)", () => {

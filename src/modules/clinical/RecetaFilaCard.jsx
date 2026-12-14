@@ -112,10 +112,10 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
           <CampoLista ariaLabel="Vía" value={row.via} onChange={(v) => cambiar({ via: v })} opciones={OPCIONES_VIA} disabled={!puedeEditar} placeholder="Elige vía" />
         </Campo>
         <Campo titulo="Cada cuánto" min={150}>
-          <CampoLista ariaLabel="Cada cuánto" value={row.frecuencia} onChange={(v) => cambiar({ frecuencia: v })} opciones={OPCIONES_FRECUENCIA} disabled={!puedeEditar} placeholder="Elige" />
+          <CampoLista ariaLabel="Cada cuánto" value={row.frecuencia} onChange={(v) => cambiar({ frecuencia: v })} opciones={OPCIONES_FRECUENCIA} disabled={!puedeEditar} placeholder="Elige" permiteOtro placeholderOtro="Ej. cada 10 horas" />
         </Campo>
         <Campo titulo="Duración" min={150}>
-          <CampoLista ariaLabel="Duración" value={row.duracion} onChange={(v) => cambiar({ duracion: v })} opciones={OPCIONES_DURACION} disabled={!puedeEditar} placeholder="Elige" />
+          <CampoLista ariaLabel="Duración" value={row.duracion} onChange={(v) => cambiar({ duracion: v })} opciones={OPCIONES_DURACION} disabled={!puedeEditar} placeholder="Elige" permiteOtro placeholderOtro="Ej. 4 días" />
         </Campo>
         <Campo titulo="Cajas" flex={0} min={96}>
           <Inp
@@ -131,7 +131,7 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         <Campo titulo="Indicaciones" flex={2} min={180}>
-          <CampoLista ariaLabel="Indicaciones" value={row.indicaciones} onChange={(v) => cambiar({ indicaciones: v })} opciones={OPCIONES_INDICACION} disabled={!puedeEditar} placeholder="Elige" />
+          <CampoLista ariaLabel="Indicaciones" value={row.indicaciones} onChange={(v) => cambiar({ indicaciones: v })} opciones={OPCIONES_INDICACION} disabled={!puedeEditar} placeholder="Elige" permiteOtro placeholderOtro="Escríbela" />
         </Campo>
       </div>
 

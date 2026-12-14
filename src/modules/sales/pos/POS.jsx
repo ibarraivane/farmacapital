@@ -7,6 +7,7 @@ import BBVATerminalModal from "../../../components/BBVATerminalModal";
 import SpeiManualModal from "../../../components/SpeiManualModal";
 import SpeiMPModal from "../../../components/SpeiMPModal";
 import { supabase } from "../../../supabase";
+import PedidosConsultorioPanel, { contarPedidosConsultorioPendientes } from "../../clinical/PedidosConsultorioPanel";
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
@@ -77,13 +78,14 @@ import {
 } from "../../../lib/surtirPedidoOnline";
 import { desgloseCambioMN, sugerenciasPagoCliente } from "../../../utils/cambioCaja";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
-import { marcarMedicamentosRecetaFarmaCapitalSurtidos } from "../../../utils/recetaCitaSync";
+import { marcarMedicamentosRecetaFarmaCapitalSurtidos, marcarRecetasConsultorioSurtidas, resolverRecetaMostrador } from "../../../utils/recetaCitaSync";
 import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../../utils/telefonoMx";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
 import {
   cargosProcedimientoPendientes,
   encontrarCitaCargosParaReceta,
+  procedimientosPendientesDeReceta,
   totalCargos,
 } from "../../../lib/surtirRecetaCargos";
 import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador";
@@ -943,7 +945,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const isNarrow = useMediaQuery("(max-width: 1100px)");
   /** Solo celular / pantalla muy estrecha: carrito en modal + barra Carrito/total/? (no afecta escritorio). */
   const isMobilePos = useMediaQuery("(max-width: 768px)");
-  const [tab,setTab]         = useState(initialTab); // venta | online | consultas | servicios
+  const [tab,setTab]         = useState(initialTab); // venta | online | consultas | servicios | pedidos_cons
+  const [pedidosConsN, setPedidosConsN] = useState(0);
   const [salidaCajaOpen, setSalidaCajaOpen] = useState(false);
   const [productos,setProds] = useState([]);
   const [cart,setCart]       = useState([]);
@@ -1050,6 +1053,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     [consxCobrar, consultaMatch]
   );
   const [imprimiendoRecetaId, setImprimiendoRecetaId] = useState(null);
+  const [resolviendoRecetaId, setResolviendoRecetaId] = useState(null);
   const [consultaTelById, setConsultaTelById] = useState({});
   const [consultaCliById, setConsultaCliById] = useState({});
   const [consultaPayById, setConsultaPayById] = useState({});
@@ -1137,6 +1141,13 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     } catch (_) { /* noop */ }
     setTab(initialTab);
   }, [initialTab]);
+  useEffect(() => {
+    let vivo = true;
+    const load = () => contarPedidosConsultorioPendientes().then((n) => { if (vivo) setPedidosConsN(n); });
+    load();
+    const id = setInterval(load, 60000);
+    return () => { vivo = false; clearInterval(id); };
+  }, [tab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1998,6 +2009,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     });
     const rxI = {
       receta: rxRow.folio || "",
+      recetaId: rxRow.id || null,
       medico: rxRow.medico_nombre || "",
       cedula: rxRow.medico_cedula || "",
       paciente: rxRow.paciente_nombre || "",
@@ -2091,6 +2103,52 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       );
     } else {
       showToast("Esa receta no trae renglones.", "warning");
+    }
+  };
+
+  const cerrarAlertaReceta = async (rxRow, decision) => {
+    if (!rxRow?.id || resolviendoRecetaId) return;
+    const nombre = String(rxRow.paciente_nombre || "").trim() || "Este paciente";
+    if (decision === "no_surtida") {
+      const extra = procedimientosPendientesDeReceta(citasCargos, rxRow).cargos.length
+        ? " Si debe un procedimiento, ese adeudo sigue."
+        : "";
+      if (!window.confirm(`${nombre} no compró la receta aquí. Se quita de la lista. La receta sigue en su expediente.${extra}`)) return;
+    }
+    if (decision === "quitada") {
+      if (!window.confirm(`¿Quitar a ${nombre} de la lista? La receta no se borra.`)) return;
+    }
+    setResolviendoRecetaId(rxRow.id);
+    try {
+      if (decision === "surtida") await surtirRecetaEnMostrador(rxRow);
+      const tokRx = sessionStorage.getItem("farmacapital_session_token");
+      let cerrado = false;
+      if (tokRx) {
+        const out = await resolverRecetaMostrador(supabase, {
+          p_session_token: tokRx,
+          recetaId: rxRow.id,
+          decision,
+        });
+        cerrado = out.ok;
+        if (!cerrado && decision === "surtida") {
+          const { error } = await supabase.rpc("empleado_marcar_receta_surtida", {
+            p_session_token: tokRx,
+            p_receta_id: rxRow.id,
+            p_pedido_id: null,
+          });
+          cerrado = !error;
+        }
+      }
+      if (!cerrado) {
+        showToast("No se pudo actualizar la lista. Recarga e intenta otra vez.", "error");
+        return;
+      }
+      setRecetasPorSurtir((prev) => prev.filter((r) => Number(r.id) !== Number(rxRow.id)));
+      if (decision === "no_surtida") showToast(`${nombre} no se surtió aquí. Ya no sale en la lista.`, "success");
+      if (decision === "quitada") showToast(`${nombre} ya no sale en la lista. La receta sigue en su expediente.`, "success");
+      refrescarCitasPOS();
+    } finally {
+      setResolviendoRecetaId(null);
     }
   };
 
@@ -2715,17 +2773,31 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         if (uErr) console.warn("[POS] receta_origen:", uErr);
       }
 
-      if (ro === "medico_farmacapital") {
+      const recetaIds = [...new Set(cart.map((c) => c.rxI?.recetaId).filter((id) => id != null))];
+      if (recetaIds.length) {
+        setRecetasPorSurtir((prev) => prev.filter((r) => !recetaIds.includes(Number(r.id)) && !recetaIds.includes(r.id)));
+      }
+      if (ro === "medico_farmacapital" || recetaIds.length) {
         const fechaSv = hoyISOMexico();
         try {
-          await marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
-            p_session_token: tokRo,
-            fechaCitaLocal: fechaSv,
-            telefonoCliente: cli?.telefono,
-            clienteId: cli?.id ?? null,
-            pedidoId,
-            items: cart.filter((c) => !c.esCargo).map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
-          });
+          if (ro === "medico_farmacapital") {
+            await marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
+              p_session_token: tokRo,
+              fechaCitaLocal: fechaSv,
+              telefonoCliente: cli?.telefono,
+              clienteId: cli?.id ?? null,
+              pedidoId,
+              items: cart.filter((c) => !c.esCargo).map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
+            });
+          }
+          if (recetaIds.length) {
+            await marcarRecetasConsultorioSurtidas(supabase, {
+              p_session_token: tokRo,
+              recetaIds,
+              pedidoId,
+            });
+            refrescarCitasPOS();
+          }
         } catch (e) {
           console.warn("[POS] sync receta-cita:", e);
         }
@@ -3879,7 +3951,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           marginRight: isMobilePos ? -4 : 0,
           width: isMobilePos ? "100%" : undefined,
         }}>
-          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtir.length ? ` · Rx ${recetasPorSurtir.length}` : ""}`],["servicios","Servicios"]].map(([v,l])=>(
+          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtir.length ? ` · Rx ${recetasPorSurtir.length}` : ""}`],["servicios","Servicios"],["pedidos_cons",`Pedidos del consultorio${pedidosConsN ? ` (${pedidosConsN})` : ""}`]].map(([v,l])=>(
             <button key={v} type="button" onClick={()=>setTab(v)} style={{
               padding:isMobilePos ? "8px 12px" : "6px 12px",
               borderRadius:8,
@@ -4925,8 +4997,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             citasCargos={citasCargos}
             busqueda={buscaConsulta}
             imprimiendoId={imprimiendoRecetaId}
+            resolviendoId={resolviendoRecetaId}
             onImprimir={imprimirRecetaBrother}
-            onSurtir={surtirRecetaEnMostrador}
+            onResolver={cerrarAlertaReceta}
           />
 
           {citasAdeudoSinReceta.length > 0 && (
@@ -5245,6 +5318,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             setBbvaModal(true);
           }}
         />
+      )}
+      {tab==="pedidos_cons" && (
+        <PedidosConsultorioPanel usuario={usuario} onCambio={() => contarPedidosConsultorioPendientes().then(setPedidosConsN)} />
       )}
       <SalidaCajaModal open={salidaCajaOpen} onClose={()=>setSalidaCajaOpen(false)} />
       <OnboardingTour ref={posTourRef} tourId="pos" usuario={usuario} showFab={!isMobilePos} />

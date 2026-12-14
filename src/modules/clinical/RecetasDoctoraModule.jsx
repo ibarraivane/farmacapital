@@ -7,6 +7,7 @@ import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { serializeMeds, filaDesdeProducto, filaLibre, fraseFila } from "../../utils/recetaFilas";
 import { buildRecetaHtml, imprimirRecetaDirecto, validarRecetaMx } from "../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
+import { hoyISOMexico } from "../../lib/fecha";
 import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
 import RecetaFilaCard from "./RecetaFilaCard";
 import FirmaPad from "./FirmaPad";
@@ -320,7 +321,7 @@ export default function RecetasDoctoraModule({ usuario }) {
     cita: {
       nombre: paciente.nombre.trim(),
       telefono: paciente.telefono.trim(),
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: hoyISOMexico(),
     },
     medico: medicoSel,
     medicamentos: serializeMeds(medsRows),

@@ -5,7 +5,7 @@ import {
   Target, Undo2, Receipt, Image as ImageIcon, Sparkles,
   Download, UserPlus, HeartPulse,
   SlidersHorizontal, Gauge, FolderOpen, CalendarDays, Globe, BookOpen, ScanLine,
-  ClipboardList, FileText, Calculator, Search, Star, Percent, Pill,
+  ClipboardList, FileText, Calculator, Search, Star, Percent, Pill, Boxes,
 } from "lucide-react";
 
 export const C_LIGHT = {
@@ -52,7 +52,7 @@ export const NEG = {
 export const NAV_ADMIN = [
   "dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal",
   "recibir", "inv", "sinonimos",
-  "agenda", "cons", "exp_dr", "rec_dr", "doc_dr",
+  "agenda", "insumos_cons", "cons", "exp_dr", "rec_dr", "doc_dr",
   "cof", "dev", "fact",
   "promo", "banners", "fichas", "resenas", "bot", "config_cons",
   "usuarios", "rrhh",
@@ -63,7 +63,7 @@ export const NAV_ADMIN = [
 export const ADMIN_NAV_SECTIONS = [
   { title: "Operación diaria", ids: ["dash", "pos", "cli", "caja", "ped_online", "ped_mostrador", "cotiz", "compra_personal"] },
   { title: "Inventario", ids: ["recibir", "inv", "sinonimos"] },
-  { title: "Consultorio", ids: ["agenda", "cons", "exp_dr", "rec_dr", "doc_dr"] },
+  { title: "Consultorio", ids: ["agenda", "insumos_cons", "cons", "exp_dr", "rec_dr", "doc_dr"] },
   { title: "Control y cumplimiento", ids: ["cof", "dev", "fact"] },
   { title: "Comercial y crecimiento", ids: ["promo", "banners", "fichas", "resenas", "bot", "config_cons"] },
   { title: "Administración interna", ids: ["usuarios", "rrhh"] },
@@ -73,7 +73,7 @@ export const ADMIN_NAV_SECTIONS = [
 export const NAV_VENDEDOR = [
   "midia", "pos", "dev", "ped_mostrador", "compra_personal", "agenda", "recibir", "inv", "caja", "ayuda", "pwa",
 ];
-export const NAV_DOCTORA = ["cons_dr", "exp_dr", "rec_dr", "doc_dr", "ayuda"];
+export const NAV_DOCTORA = ["cons_dr", "insumos_cons", "exp_dr", "rec_dr", "doc_dr", "ayuda"];
 
 // Iconos: lucide-react (el Sidebar acepta componente o string).
 export const NAV_ITEMS = [
@@ -87,7 +87,7 @@ export const NAV_ITEMS = [
   // ══ OPERACIONES ═══════════════════════════
   {id:"caja",       icon: Wallet,          label:"Corte de Caja"},
   {id:"cons",       icon: Stethoscope,     label:"Consultorio"},
-  {id:"config_cons",icon: SlidersHorizontal,label:"Metas y Precios"},
+  {id:"config_cons",icon: SlidersHorizontal,label:"Metas"},
   {id:"cli",        icon: Users,           label:"Clientes & Puntos"},
   // ══ EQUIPO ════════════════════════════════
   {id:"rrhh",       icon: UserCog,         label:"RR.HH."},
@@ -111,6 +111,7 @@ export const NAV_ITEMS = [
   {id:"ayuda",      icon: BookOpen,        label:"Manual"},
   {id:"usuarios",   icon: UserPlus,        label:"Usuarios"},
   // ══ ROLES ESPECIALES (vendedor / doctora) ══
+  {id:"insumos_cons", icon: Boxes,         label:"Insumos"},
   {id:"agenda",     icon: CalendarDays,    label:"Agenda de consultas"},
   {id:"cons_dr",    icon: HeartPulse,      label:"Agenda médica"},
   {id:"exp_dr",     icon: FolderOpen,      label:"Expedientes"},

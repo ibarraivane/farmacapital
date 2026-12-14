@@ -4,7 +4,8 @@ import React, { lazy, Suspense, useState, useEffect } from "react";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { SkeletonCard } from "./ui";
 import { C_LIGHT, BRAND } from "./constants";
-import { Package, Truck, Tags, TrendingUp, ShoppingBag, Percent } from "lucide-react";
+import { Package, Truck, Tags, TrendingUp, ShoppingBag, Percent, Boxes } from "lucide-react";
+import PedidosConsultorioPanel from "./modules/clinical/PedidosConsultorioPanel";
 
 import RecepcionModule from "./RecepcionModule";
 
@@ -15,10 +16,11 @@ const PreciosReferenciaModule = lazy(() => import("./PreciosReferenciaModule"));
 const RappiSyncPanel   = lazy(() => import("./RappiSyncPanel"));
 const DescuentoCaducidadModule = lazy(() => import("./DescuentoCaducidadModule"));
 
-const TABS_VENDEDOR = ["catalogo"];
+const TABS_VENDEDOR = ["catalogo", "pedidos_cons"];
 
 const TABS = [
   { id: "catalogo", label: "Catálogo",   icon: Package },
+  { id: "pedidos_cons", label: "Pedidos del consultorio", icon: Boxes, labelMobile: "Consultorio" },
   { id: "reabasto", label: "Reabasto",   icon: Truck },
   { id: "lotes",    label: "Lotes PEPS", icon: Tags },
   { id: "precios",  label: "Referencias de precio", icon: TrendingUp, labelMobile: "Precios" },
@@ -148,6 +150,7 @@ export default function InventarioHub({ initialTab, usuario, onNavigate }) {
         </div>
       }>
         {enRecibir && <RecepcionModule ocultarMontos={modoConsulta} puedeAutorizar={["admin", "gerente"].includes(usuario?.rol)} />}
+        {tab === "pedidos_cons" && <PedidosConsultorioPanel usuario={usuario} />}
         {tab === "catalogo" && (
           <InventarioModule
             modoConsulta={modoConsulta}

@@ -113,6 +113,49 @@ export function fechaCaducidadLarga(iso) {
 }
 
 export const DIAS_USAR_PRIMERO = 180;
+/** La línea quieta del buscador, antes de escribir. Más corto que el sello de la tarjeta. */
+export const DIAS_LINEA_POR_CADUCAR = 90;
+
+const FORMAS_LINEA_CADUCAR = /tableta|capsul|jarabe|soluci|suspens|gota|ampoll|pastilla|supositorio|ovulo|inhal/;
+const NO_ES_MEDICAMENTO = /desodor|antitranspir|talco|shampoo|champ[uú]|leche|pasta dental|bebida|cera capilar|agua micelar/;
+
+export function mesCaducidadCorto(iso) {
+  const f = parseFechaIso(iso);
+  return f ? MESES_CORTOS[f.m - 1] : "";
+}
+
+export function nombreCortoPorCaducar(item) {
+  let s = String(item?.nombre || item?.marca || "").trim();
+  s = s.replace(/\s+c\/\d+.*$/i, "").replace(/\s+\d+(?:[.,]\d+)?\s*ml\b.*$/i, "").replace(/\s{2,}/g, " ").trim();
+  if (s.length > 28) s = `${s.slice(0, 26).trim()}…`;
+  return s;
+}
+
+function cabeEnLineaPorCaducar(item) {
+  const blob = [item?.nombre, item?.marca, item?.forma_farmaceutica, item?.principio_activo].join(" ").toLowerCase();
+  if (NO_ES_MEDICAMENTO.test(blob)) return false;
+  if (item?.requiere_receta || item?.controlado) return true;
+  return FORMAS_LINEA_CADUCAR.test(String(item?.forma_farmaceutica || "").toLowerCase());
+}
+
+/** Todos los medicamentos con existencia que vencen dentro de 90 días. */
+export function sugerenciasPorCaducar(items, { dias = DIAS_LINEA_POR_CADUCAR } = {}) {
+  const vistos = new Set();
+  const lista = (Array.isArray(items) ? items : [])
+    .filter((it) => {
+      const n = Number(it?.dias_para_vencer);
+      const ex = Number(it?.existencia ?? it?.existencia_vigente ?? 0);
+      return ex > 0 && Number.isFinite(n) && n >= 0 && n <= dias && it?.caducidad_proxima && cabeEnLineaPorCaducar(it);
+    })
+    .sort((a, b) => Number(a.dias_para_vencer) - Number(b.dias_para_vencer) || Number(a.id) - Number(b.id));
+  const out = [];
+  for (const it of lista) {
+    if (vistos.has(it.id)) continue;
+    vistos.add(it.id);
+    out.push({ ...it, etiqueta: nombreCortoPorCaducar(it), mes: mesCaducidadCorto(it.caducidad_proxima) });
+  }
+  return out;
+}
 
 /**
  * Etiqueta de caducidad de la tarjeta (§2.3).
