@@ -9,6 +9,26 @@ import { idMedicoParaCuenta, perfilDoctora } from "../../utils/firmaMedico";
 import SelectorMedico from "./SelectorMedico";
 
 const SQL = "sql/patch_documentos_medicos_2026-12-13.sql";
+
+/** Para qué sirve cada formato, en una línea (la lista de «Nuevo documento»). */
+const PARA_QUE = {
+  certificado_salud: "Para escuela, trabajo o deporte.",
+  justificante: "Faltas a la escuela o al trabajo por enfermedad.",
+  constancia_asistencia: "Que el paciente vino a consulta hoy.",
+  consentimiento_informado: "El paciente firma antes de un procedimiento.",
+  hoja_referencia: "Enviar al paciente a urgencias, hospital o especialista.",
+  solicitud_estudios: "Pedir laboratorio, rayos X o ultrasonido.",
+  resumen_clinico: "Resumen del expediente cuando el paciente lo pide.",
+  negativa: "El paciente no acepta lo que se le indicó.",
+  aviso_privacidad: "El paciente autoriza el uso de sus datos de salud.",
+};
+
+/** Cuánto cuesta, dicho claro: con precio, incluido en la consulta o sin costo. */
+function costoDocumento(p) {
+  if (Number(p?.precio) > 0) return `Se cobra $${Number(p.precio)}`;
+  if (p?.requiere_consulta) return "Incluido en la consulta";
+  return "Sin costo";
+}
 const SIGNOS = [
   ["ta", "Tensión"],
   ["fc", "FC"],
@@ -441,7 +461,8 @@ export default function DocumentosMedicosModule({ usuario }) {
               {plantillas.map((p) => (
                 <button key={p.id} type="button" onClick={() => empezar(p)} style={{ textAlign: "left", background: "#fff", border: "1px solid #e2e8f0", borderRadius: 10, padding: 12, cursor: "pointer" }}>
                   <strong>{p.nombre}</strong>
-                  <div style={{ fontSize: 12, color: C.textMid }}>Folio {p.prefijo_folio} · {p.precio ? `$${p.precio}` : "Sin cargo"}{p.requiere_consulta ? " · Requiere consulta" : ""}</div>
+                  <div style={{ fontSize: 13, color: C.textMid, marginTop: 2 }}>{PARA_QUE[p.clave] || p.titulo_impreso || ""}</div>
+                  <div style={{ fontSize: 12, color: Number(p.precio) > 0 ? "#1E3ABA" : C.textMid, fontWeight: 700, marginTop: 4 }}>{costoDocumento(p)}</div>
                 </button>
               ))}
             </div>
