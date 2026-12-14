@@ -5,6 +5,8 @@ import AvisoCookies from "./components/AvisoCookies";
 import AdminDashboard from "./AdminDashboard";
 import { adminPathnameToPageId } from "./shared/adminRoutes";
 import { attachPwaManifestHistorySync } from "./syncPwaManifest";
+import PantallaCliente from "./modules/pantallaCliente/PantallaCliente";
+import { RUTA_PANTALLA } from "./lib/pantallaCliente";
 
 class AdminRouteBoundary extends React.Component {
   constructor(props) {
@@ -145,6 +147,10 @@ export default function App() {
   useEffect(() => attachPwaManifestHistorySync(), []);
 
   const path = window.location.pathname;
+  /** Segundo monitor del mostrador: sin tienda, sin login, sin aviso de cookies. */
+  if (path.replace(/\/+$/, "").toLowerCase() === RUTA_PANTALLA) {
+    return <PantallaCliente />;
+  }
   const useAdminShell = path.startsWith("/admin") || adminPathnameToPageId(path) != null;
   if (useAdminShell) {
     return (

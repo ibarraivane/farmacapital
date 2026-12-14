@@ -283,10 +283,10 @@ function bannerTxt(v){
   return v != null ? String(v).trim() : "";
 }
 
-/** Normaliza fila Supabase → props de UI; slot: hero | strip | tile | popup */
+/** Normaliza fila Supabase → props de UI; slot: hero | strip | tile | popup | semana | pantalla (esta última solo la usa /pantalla-cliente) */
 function mapBannerFromRow(b){
   const s = String(b.slot||"hero").toLowerCase();
-  const slot = s==="strip"||s==="tile"||s==="popup"||s==="semana" ? s : "hero";
+  const slot = s==="strip"||s==="tile"||s==="popup"||s==="semana"||s==="pantalla" ? s : "hero";
   const em = b.emoji != null ? String(b.emoji).trim() : "";
   const modoRaw = String(b.modo_visualizacion || "").trim().toLowerCase();
   const modo_visualizacion = modoRaw === "imagen_fondo" ? "imagen_fondo" : "imagen_completa";
