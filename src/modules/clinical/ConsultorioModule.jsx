@@ -11,7 +11,8 @@ import { fetchProductosConsumiblesConsultorio } from "../../utils/consumiblesCon
 import { citaPagoOk, citaEstaPagada, labelEstadoPagoCita, CONSULTA_PRECIO_DEFAULT } from "../../utils/consultaConstants";
 import OnboardingTour from "../../components/OnboardingTour";
 import { CitaFichaModal } from "./CitaFichaDoctora";
-import { hoyISOMexico } from "../../lib/fecha";
+import { addMonthsYm, hoyISOMexico } from "../../lib/fecha";
+import { resumenCorteMensual } from "../../utils/corteMedico";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
@@ -154,7 +155,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
     if (!form.nombre.trim()) { showToast("El nombre del médico es requerido.", "warning"); return; }
     setSaving(true);
     try {
-      const payload = { nombre:form.nombre.trim(), especialidad:form.especialidad||"Medicina General", cedula:form.cedula.trim()||null, institucion:form.institucion?.trim()||null, turno:form.turno.trim()||null, modelo_pago:form.modelo_pago, monto_fijo:parseFloat(form.monto_fijo)||0, porcentaje:parseFloat(form.porcentaje)||70, porcentaje_procedimientos:form.porcentaje_procedimientos===""||form.porcentaje_procedimientos==null?50:parseFloat(form.porcentaje_procedimientos), activo:form.activo };
+      const payload = { nombre:form.nombre.trim(), especialidad:form.especialidad||"Medicina General", cedula:form.cedula.trim()||null, institucion:form.institucion?.trim()||null, turno:form.turno.trim()||null, modelo_pago:form.modelo_pago, monto_fijo:parseFloat(form.monto_fijo)||0, porcentaje:parseFloat(form.porcentaje)||70, porcentaje_procedimientos:form.porcentaje_procedimientos===""||form.porcentaje_procedimientos==null?50:parseFloat(form.porcentaje_procedimientos), salario_mensual:parseFloat(form.salario_mensual)||0, activo:form.activo };
       const tok = sessionStorage.getItem("farmacapital_session_token");
       const { error: err } = await supabase.rpc("admin_upsert_medico", {
         p_session_token: tok,
@@ -192,7 +193,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
           </div>
           <div style={{marginBottom:12}}>
             {form.modelo_pago==="salario"
-              ? <div style={{fontSize:11,color:C.textMid,lineHeight:1.4,paddingTop:18}}>La consulta no le deja parte al médico. Los procedimientos sí generan su parte extra (abajo).</div>
+              ? <><label style={labelStyle}>SALARIO MENSUAL (MXN)</label><input className="farmacapital-field-input" type="number" min="0" step="1" value={form.salario_mensual ?? ""} onChange={e=>set("salario_mensual",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>Se compara en Corte mensual con lo cobrado de consultas. No se paga solo.</div></>
               : form.modelo_pago==="fijo"
               ? <><label style={labelStyle}>MONTO FIJO POR CONSULTA (MXN)</label><input type="number" value={form.monto_fijo} onChange={e=>set("monto_fijo",e.target.value)} style={inputStyle}/></>
               : <><label style={labelStyle}>PORCENTAJE DE LA CONSULTA (%)</label><input type="number" value={form.porcentaje} onChange={e=>set("porcentaje",e.target.value)} style={inputStyle}/></>
@@ -646,7 +647,7 @@ function Medicos() {
                       <td data-label="Turno" style={{padding:"9px 14px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{m.turno||"—"}</td>
                       <td data-label="Pago" style={{padding:"9px 14px",borderBottom:`1px solid ${C.border}`}}>
                         {m.modelo_pago==="salario"
-                          ? <span style={{color:C.blue,fontWeight:700}}>Salario · {m.porcentaje_procedimientos ?? 50}% proced.</span>
+                          ? <span style={{color:C.blue,fontWeight:700}}>Salario · {fmt(m.salario_mensual || 0)} al mes</span>
                           : m.modelo_pago==="fijo"
                           ? <span style={{color:C.blue,fontWeight:700}}>${m.monto_fijo} por consulta · {m.porcentaje_procedimientos ?? 50}% proced.</span>
                           : <span style={{color:C.purple,fontWeight:700}}>{m.porcentaje}% consulta · {m.porcentaje_procedimientos ?? 50}% proced.</span>}
@@ -669,20 +670,26 @@ function Medicos() {
   );
 }
 
+function etiquetaMes(iso, soloMes) {
+  const [y, m, d] = String(iso || "").slice(0, 10).split("-").map(Number);
+  if (!y || !m) return "";
+  return new Date(Date.UTC(y, m - 1, d || 1)).toLocaleDateString("es-MX", {
+    day: soloMes ? undefined : "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function Liquidacion() {
   const C = C_LIGHT;
   const inputStyle = mkInputStyle(C);
   const labelStyle = mkLabelStyle(C);
-  const btnGreen = mkBtnGreen(C);
   const [medicos, setMedicos] = useState([]);
   const [medicoId, setMedicoId] = useState("");
   const [fecha, setFecha] = useState(hoyISOMexico());
   const [data, setData] = useState(null);
-  const [historial, setHistorial] = useState([]);
-  const [metodo, setMetodo] = useState("Efectivo");
-  const [notas, setNotas] = useState("");
   const [cargando, setCargando] = useState(false);
-  const [pagando, setPagando] = useState(false);
 
   useEffect(() => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -699,131 +706,122 @@ function Liquidacion() {
     const tok = sessionStorage.getItem("farmacapital_session_token");
     if (!tok || !medicoId) return;
     setCargando(true);
-    const [{ data: liq, error }, { data: hist }] = await Promise.all([
-      supabase.rpc("admin_liquidacion_semanal", { p_session_token: tok, p_medico_id: Number(medicoId), p_fecha: fecha }),
-      supabase.rpc("admin_listar_liquidaciones_medico", { p_session_token: tok, p_medico_id: Number(medicoId), p_limite: 20 }),
-    ]);
-    if (error) showToast("No se pudo cargar la liquidación: " + error.message, "error");
-    setData(error ? null : liq);
-    setHistorial(Array.isArray(hist) ? hist : []);
+    const { data: corte, error } = await supabase.rpc("admin_corte_mensual_medico", {
+      p_session_token: tok,
+      p_medico_id: Number(medicoId),
+      p_fecha: fecha,
+    });
+    if (error) showToast("No se pudo cargar el corte: " + error.message, "error");
+    setData(error ? null : corte);
     setCargando(false);
   }, [medicoId, fecha]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
-  const moverSemana = (dias) => {
-    const d = new Date(`${fecha}T12:00:00`);
-    d.setDate(d.getDate() + dias);
-    setFecha(d.toISOString().slice(0, 10));
+  const moverMes = (delta) => {
+    const ym = addMonthsYm(String(fecha).slice(0, 7), delta);
+    setFecha(`${ym}-01`);
   };
 
-  const pagar = async () => {
-    if (!data || !(data.detalle || []).length) return;
-    if (!window.confirm(`Marcar como pagado ${fmt(data.total)} (semana ${data.semana_inicio} a ${data.semana_fin})?`)) return;
-    setPagando(true);
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    const { error } = await supabase.rpc("admin_marcar_liquidacion_pagada", {
-      p_session_token: tok, p_medico_id: Number(medicoId), p_fecha: fecha, p_metodo: metodo || null, p_notas: notas || null,
-    });
-    setPagando(false);
-    if (error) { showToast("No se pudo marcar como pagado: " + error.message, "error"); return; }
-    showToast("Liquidación marcada como pagada.", "success");
-    setNotas("");
-    cargar();
-  };
-
-  const detalle = data?.detalle || [];
+  const corte = resumenCorteMensual({
+    salario: data?.salario_mensual,
+    precioConsulta: data?.precio_consulta,
+    dias: Array.isArray(data?.dias) ? data.dias : [],
+  });
+  const avance = corte.salario > 0 ? Math.min(100, Math.round((corte.monto / corte.salario) * 100)) : 0;
   const celda = { padding: "8px 12px", borderBottom: `1px solid ${C.border}`, fontSize: 12, color: C.text };
+  const tarjeta = { padding: "12px 14px", borderRadius: 12, border: `1px solid ${C.border}`, background: C.card, minWidth: 140, flex: "1 1 140px" };
+
   return (
     <div>
+      <p style={{ margin: "0 0 14px", color: C.textMid, fontSize: 13, lineHeight: 1.5, maxWidth: 640 }}>
+        El salario se paga completo. Aquí se ve, día a día, cuándo las consultas cobradas ya lo cubren y cuánto sobra.
+        La mitad de ese sobrante es la idea del corte futuro: todavía no se le suma al pago.
+      </p>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-end", marginBottom: 16 }}>
-        <div style={{ minWidth: 200 }}>
+        <div style={{ minWidth: 220 }}>
           <label style={labelStyle}>MÉDICO</label>
           <select className="farmacapital-field-input farmacapital-field-select" value={medicoId} onChange={(e) => setMedicoId(e.target.value)} style={inputStyle}>
+            {medicos.length === 0 && <option value="">Sin médicos</option>}
             {medicos.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
           </select>
         </div>
-        <button style={mkBtnSecondary(C)} onClick={() => moverSemana(-7)}>← Semana anterior</button>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.text, paddingBottom: 8 }}>
-          {data ? `${data.semana_inicio} a ${data.semana_fin} (lun–dom)` : "…"}
+        <button type="button" style={mkBtnSecondary(C)} onClick={() => moverMes(-1)}>← Mes anterior</button>
+        <div style={{ fontSize: 13, fontWeight: 700, color: C.text, paddingBottom: 8, textTransform: "capitalize" }}>
+          {data?.mes_inicio ? etiquetaMes(data.mes_inicio, true) : "…"}
         </div>
-        <button style={mkBtnSecondary(C)} onClick={() => moverSemana(7)}>Semana siguiente →</button>
+        <button type="button" style={mkBtnSecondary(C)} onClick={() => moverMes(1)}>Mes siguiente →</button>
         <RefreshButton onClick={cargar} />
       </div>
 
-      {data && Number(data.atrasado_total) > 0 && (
-        <div style={{ padding: "10px 14px", borderRadius: 10, background: C.amberDim, color: C.amber, fontSize: 12, fontWeight: 700, marginBottom: 12 }}>
-          Hay {fmt(data.atrasado_total)} cobrados en semanas anteriores que aún no se marcan como pagados. Revisa semanas atrás.
-        </div>
-      )}
-      {data && Number(data.pendiente_cobro_total) > 0 && (
-        <div style={{ padding: "10px 14px", borderRadius: 10, background: C.blueDim, color: C.blue, fontSize: 12, marginBottom: 12 }}>
-          Procedimientos por cobrar en mostrador ({fmt(data.pendiente_cobro_total)}): no cuentan hasta que el paciente pague.
+      {medicos.length === 0 && !cargando && (
+        <div style={{ color: C.textMid, fontSize: 13, padding: "8px 0 16px" }}>
+          Andrik sigue en Médicos. Si esta lista sale vacía, recarga la página.
         </div>
       )}
 
       {cargando ? (
         <div style={{ color: C.textMid, textAlign: "center", padding: 30 }}>Cargando…</div>
-      ) : (
-        <div style={{ overflowX: "auto", borderRadius: 12, border: `1px solid ${C.border}`, marginBottom: 14 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr style={{ background: C.card }}>
-                {["Cobrado", "Paciente", "Concepto", "Precio", "Costo insumos", "Parte del médico", "Parte farmacia"].map((h) => (
-                  <th key={h} style={{ ...celda, textAlign: "left", color: C.textMid, fontWeight: 700 }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {detalle.length === 0 && (
-                <tr><td colSpan={7} style={{ ...celda, textAlign: "center", color: C.textMid, padding: 28 }}>Nada cobrado por liquidar esta semana.</td></tr>
-              )}
-              {detalle.map((d) => (
-                <tr key={d.cargo_id}>
-                  <td style={celda}>{fmtDate(d.cobrado_at)}</td>
-                  <td style={celda}>{d.paciente || "—"}</td>
-                  <td style={celda}>{d.tipo === "consulta" ? "Consulta" : d.nombre}</td>
-                  <td style={celda}>{fmt(d.precio)}</td>
-                  <td style={celda}>{d.costo_insumos != null ? fmt(d.costo_insumos) : "—"}</td>
-                  <td style={{ ...celda, fontWeight: 700 }}>{fmt(d.parte_medico)}</td>
-                  <td style={celda}>{fmt(d.parte_farmacia)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 28 }}>
-        <div style={{ fontSize: 18, fontWeight: 800, color: C.text }}>Total semana: {fmt(data?.total || 0)}</div>
-        <div style={{ width: 150 }}>
-          <label style={labelStyle}>MÉTODO</label>
-          <select className="farmacapital-field-input farmacapital-field-select" value={metodo} onChange={(e) => setMetodo(e.target.value)} style={inputStyle}>
-            <option>Efectivo</option>
-            <option>Transferencia</option>
-          </select>
-        </div>
-        <div style={{ flex: 1, minWidth: 160 }}>
-          <label style={labelStyle}>NOTAS</label>
-          <input className="farmacapital-field-input" value={notas} onChange={(e) => setNotas(e.target.value)} style={inputStyle} />
-        </div>
-        <button style={{ ...btnGreen, opacity: detalle.length === 0 || pagando ? 0.5 : 1 }} disabled={detalle.length === 0 || pagando} onClick={pagar}>
-          {pagando ? "Guardando…" : "Marcar como pagado"}
-        </button>
-      </div>
-
-      <div style={{ color: C.textMid, fontSize: 12, fontWeight: 700, marginBottom: 8 }}>LIQUIDACIONES PAGADAS</div>
-      {historial.length === 0 ? (
-        <div style={{ color: C.textDim, fontSize: 12 }}>Aún no hay liquidaciones pagadas.</div>
-      ) : (
-        <div style={{ display: "grid", gap: 6 }}>
-          {historial.map((l) => (
-            <div key={l.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", border: `1px solid ${C.border}`, borderRadius: 8, fontSize: 12, color: C.text }}>
-              <span>{l.semana_inicio} a {l.semana_fin} · {l.metodo || "—"}</span>
-              <strong>{fmt(l.total)}</strong>
+      ) : data && (
+        <>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
+            <div style={tarjeta}>
+              <div style={labelStyle}>SALARIO DEL MES</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: C.text }}>{fmt(corte.salario)}</div>
             </div>
-          ))}
-        </div>
+            <div style={tarjeta}>
+              <div style={labelStyle}>CONSULTAS COBRADAS</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: C.text }}>{corte.consultas}</div>
+              <div style={{ fontSize: 11, color: C.textMid }}>{fmt(corte.monto)} a {fmt(corte.precio)} la pública</div>
+            </div>
+            <div style={tarjeta}>
+              <div style={labelStyle}>{corte.extra > 0 ? "SOBRANTE" : "FALTA PARA CUBRIRLO"}</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: corte.extra > 0 ? C.green : C.text }}>{fmt(corte.extra > 0 ? corte.extra : corte.faltan)}</div>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ height: 8, borderRadius: 99, background: C.border, overflow: "hidden" }}>
+              <div style={{ width: `${avance}%`, height: "100%", background: corte.extra > 0 ? C.green : C.blue }} />
+            </div>
+            <div style={{ marginTop: 8, fontSize: 13, color: C.text, lineHeight: 1.45 }}>
+              {corte.salario <= 0
+                ? "Falta capturar el salario mensual en Médicos."
+                : corte.diaCubre
+                  ? `El salario se cubrió el ${etiquetaMes(corte.diaCubre)}. De ahí en adelante las consultas son extra: ${fmt(corte.extra)}. Si el corte ya cerrara, la mitad de ese extra (${fmt(corte.mitadExtra)}) sería del médico, encima de los ${fmt(corte.salario)}. Hoy no se paga.`
+                  : `Van ${corte.consultas} de ${corte.consultasParaCubrir} consultas para cubrir el salario. Faltan ${corte.consultasFaltan}, unos ${fmt(corte.faltan)}.`}
+            </div>
+          </div>
+
+          <div style={{ overflowX: "auto", borderRadius: 12, border: `1px solid ${C.border}`, marginBottom: 14 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ background: C.card }}>
+                  {["Día", "Consultas", "Cobrado", "Acumulado"].map((h) => (
+                    <th key={h} style={{ ...celda, textAlign: "left", color: C.textMid, fontWeight: 700 }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {corte.filas.length === 0 && (
+                  <tr><td colSpan={4} style={{ ...celda, textAlign: "center", color: C.textMid, padding: 28 }}>Este mes todavía no hay consultas cobradas.</td></tr>
+                )}
+                {corte.filas.map((d) => (
+                  <tr key={d.fecha} style={{ background: d.cubre ? C.greenDim : "transparent" }}>
+                    <td style={celda}>{etiquetaMes(d.fecha)}{d.cubre ? " · aquí se cubre" : ""}</td>
+                    <td style={celda}>{d.consultas}</td>
+                    <td style={celda}>{fmt(d.monto)}</td>
+                    <td style={{ ...celda, fontWeight: 700 }}>{fmt(d.acumulado)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ fontSize: 12, color: C.textMid, lineHeight: 1.45 }}>
+            Los procedimientos cobrados van aparte ({Number(data.procedimientos) || 0}, {fmt(data.monto_procedimientos)}) y no entran en esta cuenta del salario.
+          </div>
+        </>
       )}
     </div>
   );
@@ -847,7 +845,7 @@ export default function ConsultorioModule({ usuario }) {
     { id: "consulta", label: "En consulta", labelMobile: "Consulta", Icon: HeartPulse },
     { id: "procedimientos", label: "Procedimientos", labelMobile: "Procedim.", Icon: Syringe },
     { id: "medicos", label: "Médicos", Icon: UserRound },
-    { id: "liquidacion", label: "Liquidación semanal", labelMobile: "Liquidación", Icon: Wallet },
+    { id: "liquidacion", label: "Corte mensual", labelMobile: "Corte", Icon: Wallet },
   ];
   const TABS = isDoctora ? TABS_ALL.filter((t) => t.id !== "medicos" && t.id !== "liquidacion" && t.id !== "procedimientos") : TABS_ALL;
   useEffect(() => {
