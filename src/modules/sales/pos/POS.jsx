@@ -7,6 +7,7 @@ import BBVATerminalModal from "../../../components/BBVATerminalModal";
 import SpeiManualModal from "../../../components/SpeiManualModal";
 import SpeiMPModal from "../../../components/SpeiMPModal";
 import { supabase } from "../../../supabase";
+import PedidosConsultorioPanel, { contarPedidosConsultorioPendientes } from "../../clinical/PedidosConsultorioPanel";
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
@@ -943,7 +944,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const isNarrow = useMediaQuery("(max-width: 1100px)");
   /** Solo celular / pantalla muy estrecha: carrito en modal + barra Carrito/total/? (no afecta escritorio). */
   const isMobilePos = useMediaQuery("(max-width: 768px)");
-  const [tab,setTab]         = useState(initialTab); // venta | online | consultas | servicios
+  const [tab,setTab]         = useState(initialTab); // venta | online | consultas | servicios | pedidos_cons
+  const [pedidosConsN, setPedidosConsN] = useState(0);
   const [salidaCajaOpen, setSalidaCajaOpen] = useState(false);
   const [productos,setProds] = useState([]);
   const [cart,setCart]       = useState([]);
@@ -1138,6 +1140,13 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     } catch (_) { /* noop */ }
     setTab(initialTab);
   }, [initialTab]);
+  useEffect(() => {
+    let vivo = true;
+    const load = () => contarPedidosConsultorioPendientes().then((n) => { if (vivo) setPedidosConsN(n); });
+    load();
+    const id = setInterval(load, 60000);
+    return () => { vivo = false; clearInterval(id); };
+  }, [tab]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3888,7 +3897,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           marginRight: isMobilePos ? -4 : 0,
           width: isMobilePos ? "100%" : undefined,
         }}>
-          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtir.length ? ` · Rx ${recetasPorSurtir.length}` : ""}`],["servicios","Servicios"]].map(([v,l])=>(
+          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtir.length ? ` · Rx ${recetasPorSurtir.length}` : ""}`],["servicios","Servicios"],["pedidos_cons",`Pedidos del consultorio${pedidosConsN ? ` (${pedidosConsN})` : ""}`]].map(([v,l])=>(
             <button key={v} type="button" onClick={()=>setTab(v)} style={{
               padding:isMobilePos ? "8px 12px" : "6px 12px",
               borderRadius:8,
@@ -5242,6 +5251,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             setBbvaModal(true);
           }}
         />
+      )}
+      {tab==="pedidos_cons" && (
+        <PedidosConsultorioPanel usuario={usuario} onCambio={() => contarPedidosConsultorioPendientes().then(setPedidosConsN)} />
       )}
       <SalidaCajaModal open={salidaCajaOpen} onClose={()=>setSalidaCajaOpen(false)} />
       <OnboardingTour ref={posTourRef} tourId="pos" usuario={usuario} showFab={!isMobilePos} />

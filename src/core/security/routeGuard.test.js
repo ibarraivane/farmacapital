@@ -33,6 +33,16 @@ describe("routeGuard · /recetas", () => {
   });
 });
 
+describe("insumos del consultorio", () => {
+  it("lo ve el médico y el admin, no la vendedora", () => {
+    expect(puedeVerModulo({ rol: "doctora" }, "insumos_cons")).toBe(true);
+    expect(puedeVerModulo({ rol: "doctora", modulos_custom: { activos: ["cons_dr"] } }, "insumos_cons")).toBe(true);
+    expect(puedeVerModulo({ rol: "admin" }, "insumos_cons")).toBe(true);
+    expect(puedeVerModulo({ rol: "vendedor" }, "insumos_cons")).toBe(false);
+    expect(pageIdToAdminPath("insumos_cons")).toBe("/admin/consultorio/insumos");
+  });
+});
+
 describe("documentos médicos", () => {
   it("lo ve el médico y el admin, no la vendedora", () => {
     expect(canAccessRoute("doctora", "/documentos")).toBe(true);

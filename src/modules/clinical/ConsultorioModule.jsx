@@ -8,6 +8,7 @@ import { GRID_STACK_2COL } from "../../constants/layout";
 import { supabase } from "../../supabase";
 import { showToast } from "../../ui";
 import { fetchProductosConsumiblesConsultorio } from "../../utils/consumiblesConsultorio";
+import { filasPlantilla } from "../../lib/insumosConsultorio";
 import { citaPagoOk, citaEstaPagada, labelEstadoPagoCita, CONSULTA_PRECIO_DEFAULT } from "../../utils/consultaConstants";
 import OnboardingTour from "../../components/OnboardingTour";
 import { CitaFichaModal } from "./CitaFichaDoctora";
@@ -48,13 +49,7 @@ const DEFAULT_PROCEDIMIENTOS = [
 ];
 
 function parsePlantilla(raw) {
-  let t = raw;
-  if (typeof t === "string") {
-    try { t = JSON.parse(t || "[]"); } catch { return []; }
-  }
-  return Array.isArray(t)
-    ? t.map((x) => ({ producto_id: Number(x.producto_id), cantidad: Math.max(1, parseInt(x.cantidad, 10) || 1) })).filter((x) => x.producto_id)
-    : [];
+  return filasPlantilla(raw);
 }
 
 function ProcedimientoModal({initial, onClose, onSaved }) {
@@ -67,6 +62,7 @@ function ProcedimientoModal({initial, onClose, onSaved }) {
   const [form, setForm] = useState(initial||empty);
   const [plantilla, setPlantilla] = useState(() => parsePlantilla(initial?.plantilla_consumibles));
   const [prods, setProds] = useState([]);
+  const [nombresInsumo, setNombresInsumo] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
   useEffect(() => {
@@ -78,7 +74,7 @@ function ProcedimientoModal({initial, onClose, onSaved }) {
       const ids = new Set(lista.map((x) => Number(x.id)));
       const faltan = parsePlantilla(initial?.plantilla_consumibles)
         .map((x) => x.producto_id)
-        .filter((id) => !ids.has(id));
+        .filter((id) => id && !ids.has(id));
       if (faltan.length) {
         const { data } = await supabase
           .from("productos")
@@ -89,10 +85,22 @@ function ProcedimientoModal({initial, onClose, onSaved }) {
         }
       }
       if (vivo) setProds(lista);
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      if (tok) {
+        const { data } = await supabase.rpc("consultorio_listar_insumos", { p_session_token: tok });
+        if (vivo && Array.isArray(data?.insumos)) {
+          const map = {};
+          for (const row of data.insumos) map[row.id] = row.nombre;
+          setNombresInsumo(map);
+        }
+      }
     })();
     return () => { vivo = false; };
   }, [initial]);
   const nombreProd = (id) => prods.find((x) => Number(x.id) === Number(id))?.nombre || `Producto #${id}`;
+  const nombreFila = (it) => it.insumo_id
+    ? (nombresInsumo[it.insumo_id] || `Insumo del consultorio #${it.insumo_id}`)
+    : nombreProd(it.producto_id);
   const handleSave = async () => {
     if (!form.nombre.trim()||!form.precio) { showToast("Nombre y precio son requeridos.", "warning"); return; }
     setSaving(true);
@@ -135,8 +143,8 @@ function ProcedimientoModal({initial, onClose, onSaved }) {
           <label style={labelStyle}>INSUMOS QUE SE DESCUENTAN (incluidos en el precio)</label>
           <div style={{fontSize:10,color:C.textDim,marginBottom:6,lineHeight:1.4}}>Plantilla por defecto al agregar este procedimiento a una consulta. Nunca se cobran aparte: su costo real baja la ganancia que se reparte.</div>
           {plantilla.map((it, i) => (
-            <div key={`${it.producto_id}-${i}`} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
-              <span style={{flex:1,fontSize:12,color:C.text}}>{nombreProd(it.producto_id)}</span>
+            <div key={`${it.insumo_id || "p"}-${it.producto_id || "i"}-${i}`} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>
+              <span style={{flex:1,fontSize:12,color:C.text}}>{nombreFila(it)}</span>
               <input className="farmacapital-field-input" type="number" min="1" value={it.cantidad} onChange={e=>setPlantilla(pl=>pl.map((x,j)=>j===i?{...x,cantidad:Math.max(1,parseInt(e.target.value,10)||1)}:x))} style={{...inputStyle,width:64,textAlign:"center"}}/>
               <button onClick={()=>setPlantilla(pl=>pl.filter((_,j)=>j!==i))} style={mkBtnSmRed(C)}>×</button>
             </div>

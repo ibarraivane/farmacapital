@@ -31,6 +31,7 @@ export const MODULOS_BLOQUEADOS_VENDEDOR = [
   "exp_dr",       // Expedientes
   "rec_dr",       // Recetas (solo doctora)
   "doc_dr",       // Documentos médicos (solo doctora y admin)
+  "insumos_cons", // Inventario del consultorio (doctora y admin; la vendedora surte desde el POS)
   "cotiz",        // Cotizaciones: costos y margen (oficina del dueño)
   "sinonimos",    // Sinónimos de búsqueda (solo admin escribe)
 ];
@@ -58,6 +59,7 @@ export const MODULOS_DISPONIBLES_VENDEDOR = [
 
 export const MODULOS_DISPONIBLES_DOCTORA = [
   "cons_dr",
+  "insumos_cons",
   "exp_dr",
   "rec_dr",
   "doc_dr",
@@ -95,7 +97,7 @@ export function puedeVerModulo(usuario, moduloId) {
   if (moduloId === "expediente") {
     return puedeVerModulo(usuario, "exp_dr");
   }
-  if (moduloId === "rec_dr" || moduloId === "doc_dr") {
+  if (moduloId === "rec_dr" || moduloId === "doc_dr" || moduloId === "insumos_cons") {
     if (usuario.rol === "vendedor") return false;
     if (usuario.rol === "doctora") return true;
     return rolEsAdmin(usuario.rol);

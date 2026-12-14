@@ -16,6 +16,7 @@ import ExpedientesDoctora from "./modules/clinical/patients/ExpedientesDoctora";
 import ExpedientePagina from "./modules/clinical/patients/ExpedientePagina";
 import RecetasDoctoraModule from "./modules/clinical/RecetasDoctoraModule";
 import DocumentosMedicosModule from "./modules/clinical/DocumentosMedicosModule";
+import InsumosConsultorioModule from "./modules/clinical/InsumosConsultorioModule";
 import RecepcionModule from "./RecepcionModule";
 import { loadAdminNavOrder } from "./utils/adminNavOrder";
 import { puedeVerModulo, modulosPermitidosParaRol, rolEsAdmin, inyectarNavOperacionPiso } from "./utils/permissions";
@@ -424,6 +425,12 @@ function AdminNavSidebar({active,setActive,negocio,setNegocio,usuario,onLogout,a
     const en = navIds.indexOf("rec_dr");
     const at = en >= 0 ? en + 1 : navIds.length;
     navIds = [...navIds.slice(0, at), "doc_dr", ...navIds.slice(at)];
+  }
+  if (!navIds.includes("insumos_cons") && (isAdmin || usuario.rol === "doctora")) {
+    const agenda = navIds.indexOf("cons_dr");
+    const agendaAdmin = navIds.indexOf("agenda");
+    const at = agenda >= 0 ? agenda + 1 : agendaAdmin >= 0 ? agendaAdmin + 1 : navIds.length;
+    navIds = [...navIds.slice(0, at), "insumos_cons", ...navIds.slice(at)];
   }
   const navItems = navIds.map((id) => NAV_ITEMS.find((n) => n.id === id)).filter(Boolean);
   const rolColor = usuario.rol==="admin"?C.purple:usuario.rol==="vendedor"?C.blue:C.green;
@@ -2494,6 +2501,11 @@ export default function FarmaCapitalAdmin(){
           return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;
         }
         return <DocumentosMedicosModule usuario={usuario} />;
+      case "insumos_cons":
+        if (!puedeVerModulo(usuario, "insumos_cons")) {
+          return <div style={{ padding: 40, textAlign: "center", color: C.textMid }}>Acceso restringido</div>;
+        }
+        return <InsumosConsultorioModule usuario={usuario} />;
       case "expediente":
         if (!canAccessRoute(usuario.rol, "/expediente")) return null;
         return (

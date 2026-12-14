@@ -18,6 +18,7 @@ import {
   esCitaNoShow,
 } from "../../utils/citasAgenda";
 import { addDaysISO, hoyISOMexico, ymdLocalDate } from "../../lib/fecha";
+import ConteoConsultorioAviso from "./ConteoConsultorioAviso";
 
 const C = C_LIGHT;
 
@@ -619,6 +620,10 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
           )}
         </div>
       </div>
+
+      {mode !== "vendedor" && (
+        <ConteoConsultorioAviso onIr={() => onNavigate?.("insumos_cons")} />
+      )}
 
       {mode === "doctora" && vista === "dia" && (
         <Box

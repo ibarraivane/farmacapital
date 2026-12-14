@@ -50,6 +50,7 @@ const SLUG_TO_PAGE = {
 /** Slug canónico en la barra de direcciones para cada módulo (solo los que pediste + cobrar consulta). */
 const PAGE_TO_SLUG = {
   cons: "consultorio",
+  insumos_cons: "consultorio/insumos",
   pos: "punto-de-venta",
   dash: "ventas",
   exp_dr: "expedientes",
@@ -74,7 +75,9 @@ const PAGE_TO_SLUG = {
  * @returns {string|null} id de página o null → usar sesión/default
  */
 export function adminPathnameToPageId(pathname) {
-  let p = String(pathname || "").replace(/\/+$/, "") || "/";
+  const raw = String(pathname || "").replace(/\/+$/, "") || "/";
+  if (/^\/(?:admin\/)?consultorio\/insumos$/i.test(raw)) return "insumos_cons";
+  let p = raw;
   if (!/^\/admin(\/|$)/i.test(p)) {
     const seg0 = p.split("/").filter(Boolean)[0]?.toLowerCase();
     if (seg0 && SLUG_TO_PAGE[seg0]) {
