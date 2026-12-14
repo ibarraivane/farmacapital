@@ -247,10 +247,9 @@ function Bienvenida() {
       <div style={{ width: 96, height: 96, borderRadius: 48, background: "#EAF1FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={T.azul} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
       </div>
-      <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1 }}>¡Bienvenido!</div>
-      <div style={{ fontSize: 24, color: T.gris, lineHeight: 1.4 }}>Aquí verás tus productos, el total y tu cambio mientras te cobramos.</div>
-      <div style={{ padding: "20px 24px", borderRadius: 16, background: "#EAF1FF", fontSize: 21, fontWeight: 600, color: T.azul, lineHeight: 1.35 }}>
-        Junta puntos FarmaCapital: dale tu teléfono a quien te atiende.
+      <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1.05 }}>Tu salud,<br />primero.</div>
+      <div style={{ padding: "20px 24px", borderRadius: 16, background: "#EAF1FF", fontSize: 22, fontWeight: 700, color: T.azul, lineHeight: 1.35 }}>
+        Cada compra suma puntos con tu teléfono.
       </div>
     </div>
   );
