@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -143,5 +143,37 @@ describe("pantallaCliente", async () => {
     assert.equal(formatoPesos(1234.5), "$1,234.50");
     assert.equal(formatoPesos(-57.8), "−$57.80");
     assert.equal(firmaMensaje({ tipo: "x", ts: 1, a: 1 }), firmaMensaje({ tipo: "x", ts: 2, a: 1 }));
+  });
+
+  it("anuncia las promos del próximo día que tenga", () => {
+    const productos = [{ id: 131, nombre: "Gelubrin", presentacion: "" }];
+    const franja = promosParaFranja(promos, productos, [], new Map(), () => 10);
+    const e = snapshotExtras({ promosFranja: [], precioConsulta: 80, proximas: { fecha: "2026-12-16", esHoy: false, franja } });
+    assert.equal(e.promos.length, 0);
+    assert.equal(e.proximas.fecha, "2026-12-16");
+    assert.equal(e.proximas.promos[0].nombre, "Gelubrin");
+    assert.equal(e.proximas.promos[0].etiqueta, "2 por $55");
+    assert.equal(e.proximas.promos[0].ahorro, 15);
+    assert.equal(snapshotExtras({ promosFranja: [], proximas: null }).proximas, null);
+  });
+
+  it("dice cuándo son las promos", () => {
+    assert.equal(cuandoPromos("2026-12-16", "2026-12-14"), "Este miércoles 16 de diciembre");
+    assert.equal(cuandoPromos("2026-12-16", "2026-12-16"), "Hoy");
+    assert.equal(cuandoPromos("2026-12-16", "2026-12-15"), "Mañana");
+    assert.equal(cuandoPromos("", "2026-12-15"), "");
+  });
+
+  it("muestra al médico con primer nombre y apellidos, sin cédula", () => {
+    assert.equal(nombreMedicoPantalla("Andrik Rodrigo Pérez Chávez"), "Dr. Andrik Pérez Chávez");
+    assert.equal(nombreMedicoPantalla("Juan Pérez"), "Dr. Juan Pérez");
+    assert.equal(nombreMedicoPantalla(""), "");
+  });
+
+  it("en vertical el video no repite las promos", () => {
+    const extras = { promos: [{ productoId: "131", nombre: "Gelubrin" }] };
+    const banners = [{ id: 1, activo: true, slot: "pantalla", video_url: "https://x/v.mp4", orden: 1 }];
+    assert.equal(armarDiapositivas({ banners, extras, hoyISO: "2026-12-16", conPromos: false }).length, 1);
+    assert.equal(armarDiapositivas({ banners, extras, hoyISO: "2026-12-16" }).length, 2);
   });
 });

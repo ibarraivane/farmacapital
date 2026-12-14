@@ -1124,6 +1124,22 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     const t = setInterval(cargarPromosHoy, 10 * 60 * 1000);
     return () => clearInterval(t);
   }, [cargarPromosHoy]);
+  // Pantalla del cliente: los días sin promo anuncia las del próximo día que tenga ("Este miércoles…").
+  const [promosProximas, setPromosProximas] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = async () => {
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      if (!tok) return;
+      const { data, error } = await supabase.rpc("empleado_promos_pos_proximas", { p_session_token: tok });
+      if (!vivo) return;
+      if (error) { console.warn("promos próximas:", error.message); return; }
+      setPromosProximas(data?.fecha ? { fecha: data.fecha, esHoy: Boolean(data.es_hoy), map: indexarPromosPos(data) } : null);
+    };
+    cargar();
+    const t = setInterval(cargar, 30 * 60 * 1000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
   const [loadErr,setLoadErr] = useState("");
   const [config,setConfig]   = useState(mergeFarmaciaConfig({}, {
     precio_consulta: CONSULTA_PRECIO_DEFAULT,
@@ -2579,10 +2595,19 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     return () => { vivo = false; clearInterval(t); };
   }, []);
   const medicoEnConsulta = useMemo(() => hayConsultaEnCurso(citasVentana, hoyISOMexico()), [citasVentana]);
+  const proximasPantalla = useMemo(() => (promosProximas?.map?.size
+    ? {
+        fecha: promosProximas.fecha,
+        esHoy: promosProximas.esHoy,
+        franja: promosParaFranja(promosProximas.map, productos, [], new Map(), (p) => getStockFifoDisponible(p)),
+      }
+    : null
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [promosProximas, productos]);
   useEffect(() => {
-    enviarPantalla(snapshotExtras({ promosFranja: franjaPromos, precioConsulta: config?.precio_consulta, medico: medicoPantalla, enConsulta: medicoEnConsulta }), "extras");
+    enviarPantalla(snapshotExtras({ promosFranja: franjaPromos, precioConsulta: config?.precio_consulta, medico: medicoPantalla, enConsulta: medicoEnConsulta, proximas: proximasPantalla }), "extras");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [franjaPromos, config?.precio_consulta, medicoPantalla, medicoEnConsulta]);
+  }, [franjaPromos, config?.precio_consulta, medicoPantalla, medicoEnConsulta, proximasPantalla]);
   const abrirPantallaCliente = () => {
     const w = window.open(RUTA_PANTALLA, "farmacapital-pantalla-cliente", "popup,width=1280,height=720");
     if (!w) showToast("Chrome bloqueó la ventana. Permite ventanas emergentes para este sitio.", "warning");

@@ -980,6 +980,11 @@ function BannersAdmin(){
                 en Storage y pegar el enlace. Si hay video, la tienda lo muestra en lugar de la imagen; la imagen puede servir de <strong>poster</strong> mientras carga.
                 {" "}GIF animados o WebP animados sigues usándolos como imagen normal (sin este campo).
               </div>
+              {form.slot==="pantalla" && (
+                <div style={{fontSize:11,color:C.textMid,marginTop:8,lineHeight:1.45}}>
+                  🖥 <strong>Pantalla vertical del mostrador:</strong> video <strong>cuadrado 1080×1080</strong> (también sirve 1080×1180), MP4 H.264, 10 a 15 segundos, sin audio. Deja los textos al centro: arriba y abajo se recorta un poco. Si es de un medicamento, que diga «Consulte a su médico».
+                </div>
+              )}
             </div>}
             <div style={{marginBottom:14,padding:14,background:C.bg,borderRadius:10,border:`1px solid ${C.border}`}}>
               <label style={{color:C.textMid,fontSize:11,fontWeight:700,display:"block",marginBottom:8}}>PLANTILLA</label>

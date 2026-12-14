@@ -131,9 +131,9 @@ export function snapshotVentaTerminada(ticket) {
  * (promos del día con su precio y el precio de la consulta).
  * promosFranja: salida de `promosParaFranja`.
  */
-export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible, medico, enConsulta }) {
+function promosParaPantalla(franja) {
   const promos = [];
-  for (const f of promosFranja || []) {
+  for (const f of franja || []) {
     if (!f?.producto || !f.promo || f.sinStock) continue;
     promos.push({
       productoId: String(f.productoId),
@@ -147,6 +147,16 @@ export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible,
       ahorro: centavos(f.ahorro),
     });
   }
+  return promos;
+}
+
+/**
+ * proximas: promos del próximo día que tenga (de `empleado_promos_pos_proximas`), ya pasadas por
+ * `promosParaFranja`: { fecha: "2026-12-16", esHoy, franja }. La pantalla las anuncia los días sin promo.
+ */
+export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible, medico, enConsulta, proximas }) {
+  const promos = promosParaPantalla(promosFranja);
+  const listaProx = promosParaPantalla(proximas?.franja);
   const precio = Number(precioConsulta);
   return {
     tipo: "extras",
@@ -163,7 +173,37 @@ export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible,
         }
       : null,
     enConsulta: Boolean(enConsulta),
+    proximas: proximas?.fecha && listaProx.length
+      ? { fecha: String(proximas.fecha).slice(0, 10), esHoy: Boolean(proximas.esHoy), promos: listaProx }
+      : null,
   };
+}
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-12-16" visto el lunes 14 → "Este miércoles 16 de diciembre"; mismo día → "Hoy"; día siguiente → "Mañana". */
+export function cuandoPromos(fechaISO, hoyISO) {
+  const f = String(fechaISO || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return "";
+  if (f === hoyISO) return "Hoy";
+  const [y, m, d] = f.split("-").map(Number);
+  const fecha = new Date(Date.UTC(y, m - 1, d, 12));
+  const [hy, hm, hd] = String(hoyISO || "").split("-").map(Number);
+  const dias = hy ? Math.round((fecha - new Date(Date.UTC(hy, hm - 1, hd, 12))) / 86400000) : null;
+  if (dias === 1) return "Mañana";
+  const dia = DIAS[fecha.getUTCDay()];
+  return `Este ${dia} ${d} de ${MESES[m - 1]}`;
+}
+
+/** Tratamiento que se muestra antes del nombre del médico en la pantalla. */
+export const TRATAMIENTO_MEDICO = "Dr.";
+
+/** "Andrik Rodrigo Pérez Chávez" → "Dr. Andrik Pérez Chávez" (primer nombre y dos apellidos). */
+export function nombreMedicoPantalla(nombre) {
+  const partes = String(nombre || "").trim().split(/\s+/).filter(Boolean);
+  if (!partes.length) return "";
+  const corto = partes.length >= 4 ? [partes[0], ...partes.slice(-2)] : partes;
+  return `${TRATAMIENTO_MEDICO} ${corto.join(" ")}`;
 }
 
 /**
@@ -358,7 +398,7 @@ export function bannerVigenteParaPantalla(b, hoyISO) {
  * Después, una diapositiva por promo de mostrador del día.
  * (El médico tiene su franja fija abajo; no entra en la rotación.)
  */
-export function armarDiapositivas({ banners, extras, hoyISO }) {
+export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true }) {
   const vigentes = (banners || []).filter((b) => bannerVigenteParaPantalla(b, hoyISO));
   const propios = vigentes.filter((b) => b.slot === "pantalla");
   const base = propios.length ? propios : vigentes.filter((b) => b.slot === "hero");
@@ -372,7 +412,7 @@ export function armarDiapositivas({ banners, extras, hoyISO }) {
       poster: b.video_url ? b.imagen_url || "" : "",
       titulo: b.titulo || "",
     }));
-  for (const p of extras?.promos || []) {
+  for (const p of conPromos ? extras?.promos || [] : []) {
     out.push({ tipo: "promo", key: `promo-${p.productoId}`, promo: p });
   }
   return out;

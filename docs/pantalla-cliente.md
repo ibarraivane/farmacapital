@@ -6,7 +6,7 @@ Página: **https://www.farmacapital.mx/pantalla-cliente**
 Siempre dividida en tres partes:
 
 - **Izquierda, grande:** en rotación, las imágenes y videos de la zona «🖥 Pantalla del cliente» (imágenes 9 s; videos completos y sin sonido) y las promos de mostrador del día. Si no hay banners de esa zona, usa los del carrusel de la tienda.
-- **Abajo a la izquierda, el médico:** nombre, especialidad, cédula, horario, precio de la consulta y su estado:
+- **Abajo a la izquierda, el médico:** nombre, especialidad, horario, precio de la consulta y su estado:
   - **Disponible ahora**: dentro del horario;
   - **Atendiendo a un paciente**: hay una consulta iniciada sin terminar;
   - **Fuera de horario**: dice cuándo regresa.
@@ -19,6 +19,18 @@ Siempre dividida en tres partes:
   - al cobrar: «¡Gracias!» con total, lo que pagó y su cambio, durante 10 s.
 
 Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le paga al médico.
+
+## Pantalla vertical (32", 1080×1920)
+Si la pantalla está de pie (más alta que ancha), la página cambia sola al diseño vertical. Se puede forzar con `?modo=vertical` o `?modo=horizontal`.
+
+De arriba abajo:
+1. **Logo y hora.**
+2. **Video**: los banners de la zona «🖥 Pantalla del cliente». Ocupa todo el ancho; recomendado **cuadrado 1080×1080**, MP4 H.264, 10–15 s, sin audio. Arriba y abajo se recorta un poco: los textos van al centro.
+3. **Miércoles de promos**: las promos de mostrador de hoy; los días sin promo anuncia las del próximo día que tenga («Este miércoles 16 de diciembre»), con `empleado_promos_pos_proximas`.
+4. **Tu compra** (solo mientras se cobra): últimas 4 líneas, cantidad × precio, importe, descuento por línea, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+5. **Consultorio**: verde (disponible), ámbar (atendiendo) o gris (cerrado). «Dr.» + primer nombre y apellidos, especialidad, consulta y horario. **Sin cédula.**
+
+Al cobrar sale la animación **«¡Gracias por tu visita!»** (palomita que se dibuja, total, lo que pagó, su cambio, lo que ahorró y sus puntos) durante 10 s, y se desvanece.
 
 ## Cómo funciona
 - El POS y la pantalla son **dos ventanas del mismo Chrome**, en la misma computadora y con la misma cuenta de Chrome. Se comunican dentro de la computadora (`BroadcastChannel`), así que la venta se sigue viendo aunque se caiga el internet.
