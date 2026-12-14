@@ -17,7 +17,19 @@ function ajustarHoja(iframe) {
   if (escala > 0) doc.documentElement.style.zoom = String(Math.floor(escala * 1000) / 1000);
 }
 
-export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimiendo = false, folio = "" }) {
+export default function RecetaPreviewDialog({
+  html,
+  onClose,
+  onImprimir,
+  imprimiendo = false,
+  folio = "",
+  titulo = "Revisar receta",
+  descripcion = "Así va a salir en la hoja carta. Al imprimir también queda en farmacia para que la surtan.",
+  textoImprimir = "Imprimir",
+  textoImprimiendo = "Imprimiendo…",
+  testId = "receta-preview",
+  pieFolio = "en farmacia",
+}) {
   const frameRef = useRef(null);
   const ajustar = useCallback(() => ajustarHoja(frameRef.current), []);
 
@@ -61,7 +73,7 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
         role="dialog"
         aria-modal="true"
         aria-labelledby="receta-preview-titulo"
-        data-testid="receta-preview"
+        data-testid={testId}
         onClick={(e) => e.stopPropagation()}
         style={{
           background: "#fff",
@@ -77,17 +89,17 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
       >
         <div style={{ padding: "10px 16px 8px", borderBottom: `1px solid ${C.border}` }}>
           <div id="receta-preview-titulo" style={{ fontSize: 18, fontWeight: 800, color: INK }}>
-            Revisar receta
+            {titulo}
           </div>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: C.textMid, lineHeight: 1.4 }}>
-            Así va a salir en la hoja carta. Al imprimir también queda en farmacia para que la surtan.
+            {descripcion}
           </p>
           {folio ? (
-            <div style={{ marginTop: 8, fontSize: 13, fontWeight: 800, color: "#02A158" }}>Folio {folio} · en farmacia</div>
+            <div style={{ marginTop: 8, fontSize: 13, fontWeight: 800, color: "#02A158" }}>Folio {folio}{pieFolio ? ` · ${pieFolio}` : ""}</div>
           ) : null}
         </div>
         <iframe
-          title="Vista previa de la receta"
+          title={titulo === "Revisar receta" ? "Vista previa de la receta" : `Vista previa: ${titulo}`}
           ref={frameRef}
           srcDoc={html}
           onLoad={ajustar}
@@ -138,7 +150,7 @@ export default function RecetaPreviewDialog({ html, onClose, onImprimir, imprimi
               cursor: imprimiendo ? "wait" : "pointer",
             }}
           >
-            {imprimiendo ? "Imprimiendo…" : "Imprimir"}
+            {imprimiendo ? textoImprimiendo : textoImprimir}
           </button>
         </div>
       </div>
