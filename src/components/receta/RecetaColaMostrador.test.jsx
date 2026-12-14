@@ -17,17 +17,22 @@ const receta = {
 describe("RecetaColaMostrador", () => {
   test("pone el nombre del paciente grande para cruzarlo en mostrador", () => {
     const onImprimir = jest.fn();
-    const onSurtir = jest.fn();
-    render(<RecetaColaMostrador recetas={[receta]} onImprimir={onImprimir} onSurtir={onSurtir} />);
+    const onResolver = jest.fn();
+    render(<RecetaColaMostrador recetas={[receta]} onImprimir={onImprimir} onResolver={onResolver} />);
     expect(screen.getByTestId("cola-nombre-9")).toHaveTextContent("Ana Pérez");
     expect(screen.getByTestId("cola-tel-9")).toHaveTextContent(/55/);
     expect(screen.getByText(/FC-RX-2026-000042/)).toBeInTheDocument();
     expect(screen.getByText(/Amoxicilina 500/)).toBeInTheDocument();
     expect(screen.getByText(/no lo vendemos/i)).toBeInTheDocument();
+    expect(screen.getByText(/¿Se surtió aquí?/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Imprimir en Brother/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Surtir en mostrador/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Sí" }));
+    fireEvent.click(screen.getByRole("button", { name: "No" }));
+    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
     expect(onImprimir).toHaveBeenCalledWith(receta);
-    expect(onSurtir).toHaveBeenCalledWith(receta);
+    expect(onResolver).toHaveBeenNthCalledWith(1, receta, "surtida");
+    expect(onResolver).toHaveBeenNthCalledWith(2, receta, "no_surtida");
+    expect(onResolver).toHaveBeenNthCalledWith(3, receta, "quitada");
   });
 
   test("compacto lista nombres de pacientes", () => {

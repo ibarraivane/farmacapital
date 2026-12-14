@@ -25,7 +25,8 @@ export default function RecetaColaMostrador({
   recetas = [],
   citasCargos = [],
   onImprimir,
-  onSurtir,
+  onResolver,
+  resolviendoId,
   imprimiendoId,
   compact = false,
   onVerTodas,
@@ -114,7 +115,7 @@ export default function RecetaColaMostrador({
               {extra}
             </div>
             <div style={{ color: C.textMid, fontSize: 11, marginTop: 3, lineHeight: 1.4 }}>
-              Pregunta el nombre al paciente y ábrelo en Consultas para imprimir / surtir.
+              Pregunta el nombre y ábrelo en Consultas: di si se surtió, si no, o quítala.
             </div>
           </div>
           <Btn sm col={BRAND.primary} onClick={onVerTodas}>
@@ -138,8 +139,9 @@ export default function RecetaColaMostrador({
         Pacientes del consultorio (recetas)
       </div>
       <div style={{ color: C.textMid, fontSize: 12, marginBottom: 12, lineHeight: 1.45 }}>
-        Cuando baje alguien del 2.º piso, <strong>pregunta su nombre</strong> y ábrelo aquí.
-        Imprime en Brother, surte y cobra procedimientos en el mismo ticket.
+        Cuando baje alguien del 2.º piso, <strong>pregunta su nombre</strong>.
+        Imprime si hace falta y responde <strong>¿se surtió aquí?</strong> Sí la pasa al ticket.
+        No la quita porque no la compró aquí. Quitar la saca de esta lista; la receta no se borra.
       </div>
       {recetas.map((rxRow) => {
         const lineas = lineasRecetaParaMostrador(rxRow.medicamentos);
@@ -228,25 +230,51 @@ export default function RecetaColaMostrador({
                         </div>
                       ))}
                       <div style={{ marginTop: 4, color: C.textMid, fontSize: 11 }}>
-                        Al surtir se agregan al ticket junto con los medicamentos.
+                        Si dices Sí, se agregan al ticket junto con los medicamentos. Si dices No o Quitar, este adeudo sigue.
                       </div>
                     </div>
                   )}
                 </div>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <Btn
-                  sm
-                  ol
-                  col={BRAND.primary}
-                  dis={imprimiendoId === rxRow.id}
-                  onClick={() => onImprimir?.(rxRow)}
-                >
-                  {impresa ? "Reimprimir Brother" : "Imprimir en Brother"}
-                </Btn>
-                <Btn sm col={C.green} onClick={() => onSurtir?.(rxRow)}>
-                  Surtir en mostrador
-                </Btn>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: C.text }}>¿Se surtió aquí?</div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <Btn
+                    sm
+                    col={C.green}
+                    dis={resolviendoId === rxRow.id}
+                    onClick={() => onResolver?.(rxRow, "surtida")}
+                  >
+                    Sí
+                  </Btn>
+                  <Btn
+                    sm
+                    ol
+                    col={C.textMid}
+                    dis={resolviendoId === rxRow.id}
+                    onClick={() => onResolver?.(rxRow, "no_surtida")}
+                  >
+                    No
+                  </Btn>
+                  <Btn
+                    sm
+                    ol
+                    col={C.red}
+                    dis={resolviendoId === rxRow.id}
+                    onClick={() => onResolver?.(rxRow, "quitada")}
+                  >
+                    Quitar
+                  </Btn>
+                  <Btn
+                    sm
+                    ol
+                    col={BRAND.primary}
+                    dis={imprimiendoId === rxRow.id}
+                    onClick={() => onImprimir?.(rxRow)}
+                  >
+                    {impresa ? "Reimprimir Brother" : "Imprimir en Brother"}
+                  </Btn>
+                </div>
               </div>
             </div>
           </div>

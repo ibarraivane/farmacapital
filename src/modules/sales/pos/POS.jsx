@@ -76,13 +76,14 @@ import {
 } from "../../../lib/surtirPedidoOnline";
 import { desgloseCambioMN, sugerenciasPagoCliente } from "../../../utils/cambioCaja";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
-import { marcarMedicamentosRecetaFarmaCapitalSurtidos, marcarRecetasConsultorioSurtidas } from "../../../utils/recetaCitaSync";
+import { marcarMedicamentosRecetaFarmaCapitalSurtidos, marcarRecetasConsultorioSurtidas, resolverRecetaMostrador } from "../../../utils/recetaCitaSync";
 import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../../utils/telefonoMx";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
 import {
   cargosProcedimientoPendientes,
   encontrarCitaCargosParaReceta,
+  procedimientosPendientesDeReceta,
   totalCargos,
 } from "../../../lib/surtirRecetaCargos";
 import RecetaColaMostrador from "../../../components/receta/RecetaColaMostrador";
@@ -1049,6 +1050,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     [consxCobrar, consultaMatch]
   );
   const [imprimiendoRecetaId, setImprimiendoRecetaId] = useState(null);
+  const [resolviendoRecetaId, setResolviendoRecetaId] = useState(null);
   const [consultaTelById, setConsultaTelById] = useState({});
   const [consultaCliById, setConsultaCliById] = useState({});
   const [consultaPayById, setConsultaPayById] = useState({});
@@ -2091,6 +2093,52 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       );
     } else {
       showToast("Esa receta no trae renglones.", "warning");
+    }
+  };
+
+  const cerrarAlertaReceta = async (rxRow, decision) => {
+    if (!rxRow?.id || resolviendoRecetaId) return;
+    const nombre = String(rxRow.paciente_nombre || "").trim() || "Este paciente";
+    if (decision === "no_surtida") {
+      const extra = procedimientosPendientesDeReceta(citasCargos, rxRow).cargos.length
+        ? " Si debe un procedimiento, ese adeudo sigue."
+        : "";
+      if (!window.confirm(`${nombre} no compró la receta aquí. Se quita de la lista. La receta sigue en su expediente.${extra}`)) return;
+    }
+    if (decision === "quitada") {
+      if (!window.confirm(`¿Quitar a ${nombre} de la lista? La receta no se borra.`)) return;
+    }
+    setResolviendoRecetaId(rxRow.id);
+    try {
+      if (decision === "surtida") await surtirRecetaEnMostrador(rxRow);
+      const tokRx = sessionStorage.getItem("farmacapital_session_token");
+      let cerrado = false;
+      if (tokRx) {
+        const out = await resolverRecetaMostrador(supabase, {
+          p_session_token: tokRx,
+          recetaId: rxRow.id,
+          decision,
+        });
+        cerrado = out.ok;
+        if (!cerrado && decision === "surtida") {
+          const { error } = await supabase.rpc("empleado_marcar_receta_surtida", {
+            p_session_token: tokRx,
+            p_receta_id: rxRow.id,
+            p_pedido_id: null,
+          });
+          cerrado = !error;
+        }
+      }
+      if (!cerrado) {
+        showToast("No se pudo actualizar la lista. Recarga e intenta otra vez.", "error");
+        return;
+      }
+      setRecetasPorSurtir((prev) => prev.filter((r) => Number(r.id) !== Number(rxRow.id)));
+      if (decision === "no_surtida") showToast(`${nombre} no se surtió aquí. Ya no sale en la lista.`, "success");
+      if (decision === "quitada") showToast(`${nombre} ya no sale en la lista. La receta sigue en su expediente.`, "success");
+      refrescarCitasPOS();
+    } finally {
+      setResolviendoRecetaId(null);
     }
   };
 
@@ -4873,8 +4921,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             citasCargos={citasCargos}
             busqueda={buscaConsulta}
             imprimiendoId={imprimiendoRecetaId}
+            resolviendoId={resolviendoRecetaId}
             onImprimir={imprimirRecetaBrother}
-            onSurtir={surtirRecetaEnMostrador}
+            onResolver={cerrarAlertaReceta}
           />
 
           {citasAdeudoSinReceta.length > 0 && (

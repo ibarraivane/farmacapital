@@ -91,6 +91,23 @@ export async function marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
   return { ok, citaId: match.id, recetaId: match.receta_id || null };
 }
 
+const DECISIONES_MOSTRADOR = new Set(["surtida", "no_surtida", "quitada"]);
+
+/** El vendedor cierra la alerta: se surtió, no, o quitar. La receta no se borra. */
+export async function resolverRecetaMostrador(supabase, { p_session_token, recetaId, decision, pedidoId }) {
+  const id = Number(recetaId);
+  if (!p_session_token || !Number.isFinite(id) || id <= 0) return { ok: false, reason: "sin_receta" };
+  if (!DECISIONES_MOSTRADOR.has(decision)) return { ok: false, reason: "decision" };
+  const { data, error } = await supabase.rpc("empleado_resolver_receta_mostrador", {
+    p_session_token,
+    p_receta_id: id,
+    p_decision: decision,
+    p_pedido_id: pedidoId || null,
+  });
+  if (error || data?.success === false) return { ok: false, error: error || data?.error, data };
+  return { ok: true, estado: data?.estado || decision };
+}
+
 /** Al cobrar en mostrador, la receta deja de salir en la alerta del vendedor. */
 export async function marcarRecetasConsultorioSurtidas(supabase, { p_session_token, recetaIds, pedidoId }) {
   const ids = [...new Set((recetaIds || []).map((id) => Number(id)).filter((n) => Number.isFinite(n) && n > 0))];
