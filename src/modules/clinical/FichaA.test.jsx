@@ -70,20 +70,23 @@ describe("línea por caducar", () => {
     { id: 20513, nombre: "Exbufen apixabán", marca: "Exbufen", forma_farmaceutica: "Tabletas", requiere_receta: true, existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
     { id: 935, nombre: "Keraffler ketotifeno", marca: "Loeffler", principio_activo: "Ketotifeno", forma_farmaceutica: "Solución", existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
     { id: 20393, nombre: "Aliren jarabe 60 mL", marca: "Aliren", forma_farmaceutica: "Jarabe", existencia: 1, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+    { id: 903, nombre: "Dexametasona 0.5 mg tabletas C/20", marca: "beadvance", forma_farmaceutica: "Tableta", principio_activo: "Dexametasona", existencia: 1, caducidad_proxima: "2027-03-03", dias_para_vencer: 79 },
   ];
 
-  it("se ve vacía la búsqueda y desaparece al escribir", async () => {
+  it("sigue a la vista aunque el médico ya esté buscando", async () => {
     const onElegir = jest.fn();
     render(
       <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} porCaducar={porCaducar} />
     );
-    expect(screen.getByTestId("por-caducar")).toHaveTextContent("Por caducar");
-    expect(screen.getByTestId("por-caducar")).toHaveTextContent("Exbufen apixabán");
-    expect(screen.getByTestId("por-caducar")).toHaveTextContent("feb");
-    fireEvent.click(screen.getByRole("button", { name: "Exbufen apixabán" }));
+    const lista = screen.getByTestId("por-caducar");
+    expect(lista).toHaveTextContent("Por caducar");
+    expect(lista).toHaveTextContent("Exbufen apixabán");
+    expect(lista).toHaveTextContent("Keraffler ketotifeno");
+    expect(lista).toHaveTextContent("Aliren jarabe");
+    fireEvent.click(screen.getByRole("button", { name: /Exbufen apixabán/ }));
     expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 20513 }), { alergiaConfirmada: false });
-    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "a" } });
-    expect(screen.queryByTestId("por-caducar")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "naproxeno" } });
+    expect(screen.getByTestId("por-caducar")).toHaveTextContent("Dexametasona");
   });
 });
 

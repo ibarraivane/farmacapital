@@ -88,16 +88,18 @@ describe("indicaciones rápidas", () => {
 });
 
 describe("recetaBuscador v2 (caducidad y grupos)", () => {
-  test("la línea toma a lo más 3 medicamentos que vencen en 90 días", () => {
+  test("lista todos los medicamentos que vencen en 90 días, sin tope de 3", () => {
     const out = sugerenciasPorCaducar([
-      { id: 1, nombre: "Crema Nivea", forma_farmaceutica: "Crema", existencia: 2, caducidad_proxima: "2027-03-01", dias_para_vencer: 40 },
+      { id: 1, nombre: "Rexona Men", forma_farmaceutica: "Desodorante", principio_activo: "Antitranspirante", existencia: 2, caducidad_proxima: "2027-03-01", dias_para_vencer: 40 },
       { id: 2, nombre: "Exbufen apixabán", forma_farmaceutica: "Tabletas", requiere_receta: true, existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
       { id: 3, nombre: "Aliren jarabe 60 mL", forma_farmaceutica: "Jarabe", existencia: 1, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+      { id: 6, nombre: "Dexametasona 0.5 mg tabletas C/20", forma_farmaceutica: "Tableta", principio_activo: "Dexametasona", existencia: 1, caducidad_proxima: "2027-03-03", dias_para_vencer: 79 },
       { id: 4, nombre: "Viejo", forma_farmaceutica: "Tabletas", existencia: 1, caducidad_proxima: "2027-06-01", dias_para_vencer: 170 },
       { id: 5, nombre: "Sin stock", forma_farmaceutica: "Tabletas", existencia: 0, caducidad_proxima: "2027-02-01", dias_para_vencer: 20 },
     ]);
-    expect(out.map((x) => x.etiqueta)).toEqual(["Exbufen apixabán", "Aliren jarabe"]);
+    expect(out.map((x) => x.etiqueta)).toEqual(["Exbufen apixabán", "Aliren jarabe", "Dexametasona 0.5 mg tabletas"]);
     expect(out[0].mes).toBe("feb");
+    expect(out[2].mes).toBe("mar");
   });
 
   test("USAR PRIMERO ≤180 días, normal >180, sin fecha en ámbar", () => {

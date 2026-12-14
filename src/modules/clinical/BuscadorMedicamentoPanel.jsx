@@ -276,57 +276,60 @@ export default function BuscadorMedicamentoPanel({
           </button>
         </div>
 
-        {q.trim() === "" && sugerenciasPorCaducar(porCaducar).length > 0 && (
-          <div
-            data-testid="por-caducar"
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "baseline",
-              gap: "2px 0",
-              padding: "7px 16px",
-              background: "#fff",
-              borderBottom: `1px solid ${C.border}`,
-              fontSize: 12,
-              lineHeight: 1.45,
-              color: AMBAR,
-            }}
-          >
-            <span style={{ fontWeight: 700, marginRight: 2 }}>Por caducar</span>
-            {sugerenciasPorCaducar(porCaducar).map((it) => {
-              const alergia = evaluarAlergiaMedicamento(alergias, { nombre: it.nombre, principio_activo: it.principio_activo });
-              return (
-                <span key={it.id}>
-                  <span style={{ color: C.textDim }}> · </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (alergia.nivel === "roja" || esControlado(it)) {
-                        setQ(it.etiqueta || it.nombre || "");
-                        return;
-                      }
-                      onElegir?.(it, { alergiaConfirmada: false });
-                    }}
-                    style={{
-                      border: "none",
-                      background: "transparent",
-                      padding: 0,
-                      color: AMBAR,
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: "pointer",
-                    }}
-                  >
-                    {it.etiqueta}
-                  </button>
-                  <span style={{ fontWeight: 600 }}> · {it.mes}</span>
-                </span>
-              );
-            })}
-          </div>
-        )}
-
-        <div style={{ flex: 1, display: "grid", gridTemplateColumns: "320px 1fr", minHeight: 0 }}>
+        <div style={{ flex: 1, display: "grid", gridTemplateColumns: sugerenciasPorCaducar(porCaducar).length ? "240px minmax(0, 1fr)" : "minmax(0, 1fr)", minHeight: 0 }}>
+          {sugerenciasPorCaducar(porCaducar).length > 0 && (
+            <div
+              data-testid="por-caducar"
+              style={{
+                borderRight: `1px solid ${C.border}`,
+                background: "#fff",
+                display: "flex",
+                flexDirection: "column",
+                minHeight: 0,
+              }}
+            >
+              <div style={{ padding: "10px 12px 6px", borderBottom: `1px solid ${C.border}` }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: AMBAR }}>Por caducar</div>
+                <div style={{ fontSize: 11, color: C.textMid, marginTop: 2, lineHeight: 1.35 }}>
+                  Próximos 3 meses. Si le queda al paciente, se puede recetar.
+                </div>
+              </div>
+              <div style={{ flex: 1, overflowY: "auto" }}>
+                {sugerenciasPorCaducar(porCaducar).map((it) => {
+                  const alergia = evaluarAlergiaMedicamento(alergias, { nombre: it.nombre, principio_activo: it.principio_activo });
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => {
+                        if (alergia.nivel === "roja" || esControlado(it)) {
+                          setQ(it.etiqueta || it.nombre || "");
+                          return;
+                        }
+                        onElegir?.(it, { alergiaConfirmada: false });
+                      }}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "8px 12px",
+                        border: "none",
+                        borderBottom: `1px solid ${C.border}`,
+                        background: "transparent",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span style={{ fontSize: 12, fontWeight: 700, color: INK, overflowWrap: "anywhere" }}>{it.etiqueta}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, color: AMBAR, flexShrink: 0 }}>{it.mes}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div style={{ display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", minHeight: 0 }}>
           <div style={{ borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column", minHeight: 0, background: C.bg }}>
             <div style={{ flex: 1, overflowY: "auto" }}>
               {q.trim().length < 2 && (
@@ -458,6 +461,7 @@ export default function BuscadorMedicamentoPanel({
                 Elige un grupo de la izquierda para ver las presentaciones.
               </div>
             )}
+          </div>
           </div>
         </div>
       </div>

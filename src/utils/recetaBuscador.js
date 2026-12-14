@@ -117,6 +117,7 @@ export const DIAS_USAR_PRIMERO = 180;
 export const DIAS_LINEA_POR_CADUCAR = 90;
 
 const FORMAS_LINEA_CADUCAR = /tableta|capsul|jarabe|soluci|suspens|gota|ampoll|pastilla|supositorio|ovulo|inhal/;
+const NO_ES_MEDICAMENTO = /desodor|antitranspir|talco|shampoo|champ[uú]|leche|pasta dental|bebida|cera capilar|agua micelar/;
 
 export function mesCaducidadCorto(iso) {
   const f = parseFechaIso(iso);
@@ -131,13 +132,14 @@ export function nombreCortoPorCaducar(item) {
 }
 
 function cabeEnLineaPorCaducar(item) {
+  const blob = [item?.nombre, item?.marca, item?.forma_farmaceutica, item?.principio_activo].join(" ").toLowerCase();
+  if (NO_ES_MEDICAMENTO.test(blob)) return false;
   if (item?.requiere_receta || item?.controlado) return true;
-  if (String(item?.principio_activo || "").trim()) return true;
   return FORMAS_LINEA_CADUCAR.test(String(item?.forma_farmaceutica || "").toLowerCase());
 }
 
-/** Hasta 3 medicamentos con existencia que vencen dentro de 90 días. */
-export function sugerenciasPorCaducar(items, { max = 3, dias = DIAS_LINEA_POR_CADUCAR } = {}) {
+/** Todos los medicamentos con existencia que vencen dentro de 90 días. */
+export function sugerenciasPorCaducar(items, { dias = DIAS_LINEA_POR_CADUCAR } = {}) {
   const vistos = new Set();
   const lista = (Array.isArray(items) ? items : [])
     .filter((it) => {
@@ -151,7 +153,6 @@ export function sugerenciasPorCaducar(items, { max = 3, dias = DIAS_LINEA_POR_CA
     if (vistos.has(it.id)) continue;
     vistos.add(it.id);
     out.push({ ...it, etiqueta: nombreCortoPorCaducar(it), mes: mesCaducidadCorto(it.caducidad_proxima) });
-    if (out.length >= max) break;
   }
   return out;
 }
