@@ -244,7 +244,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
   );
 }
 
-function ListaEspera({ onLlamoPaciente }) {
+function ListaEspera({ onLlamoPaciente, onAbrirFicha }) {
   const C = C_LIGHT;
   const btnSecondary = mkBtnSecondary(C);
   const btnPrimary = mkBtnPrimary(C);
@@ -307,7 +307,20 @@ function ListaEspera({ onLlamoPaciente }) {
       alert("Error: "+error.message);
       return;
     }
-    if (nuevoEstado === "en_consulta") onLlamoPaciente?.();
+    if (nuevoEstado === "en_consulta") {
+      // Igual que la Agenda médica: guarda la hora de inicio (cronómetro y duración del corte).
+      const { error: upErr } = await supabase
+        .from("citas")
+        .update({ confirmada_inicio_at: new Date().toISOString() })
+        .eq("id", id)
+        .is("confirmada_inicio_at", null);
+      if (upErr) console.warn("[Consultorio] confirmada_inicio_at:", upErr);
+      if (onAbrirFicha) {
+        onAbrirFicha(id);
+        return;
+      }
+      onLlamoPaciente?.();
+    }
     fetchCitas();
   };
 
@@ -385,7 +398,7 @@ function ListaEspera({ onLlamoPaciente }) {
                           Llamar
                         </button>
                       )}
-                      {c.estado==="en_consulta"&&<button onClick={()=>cambiarEstado(c.id,"completada")} style={mkBtnSmGreen(C)}>Terminar consulta</button>}
+                      {c.estado==="en_consulta"&&<button onClick={()=>(onAbrirFicha ? onAbrirFicha(c.id) : onLlamoPaciente?.())} style={mkBtnSmGreen(C)} title="La consulta se termina dentro de la ficha, con diagnóstico">Abrir ficha</button>}
                     </td>
                   </tr>
                 );
@@ -398,7 +411,7 @@ function ListaEspera({ onLlamoPaciente }) {
   );
 }
 
-function EnConsulta({ usuario }) {
+function EnConsulta({ usuario, onAbrirFicha }) {
   const C = C_LIGHT;
   const btnPrimary = mkBtnPrimary(C);
   const [citaActual, setCitaActual] = useState(null);
@@ -438,7 +451,7 @@ function EnConsulta({ usuario }) {
       <Hospital size={44} strokeWidth={1.6} color={C.textDim} aria-hidden style={{ marginBottom: 16 }} />
       <div style={{color:C.text,fontWeight:700,fontSize:16,marginBottom:8}}>Nadie en sala todavía</div>
       <div style={{color:C.textMid,fontSize:13,maxWidth:420,margin:"0 auto",lineHeight:1.5}}>
-        En <strong>Lista de espera</strong> pulsa <strong>Llamar</strong> en un paciente pagado; entonces se abre su ficha aquí. Ahí documentas diagnóstico, receta y procedimientos (que quedan por cobrar en mostrador), y con <strong>Terminar consulta</strong> cierras.
+        En <strong>Lista de espera</strong> pulsa <strong>Llamar</strong> en un paciente pagado; entonces se abre su ficha a pantalla completa. Ahí documentas diagnóstico, receta y procedimientos (que quedan por cobrar en mostrador), y con <strong>Terminar consulta</strong> cierras.
       </div>
       <RefreshButton onClick={fetchActual} style={{ marginTop: 16 }} />
     </div>
@@ -451,7 +464,7 @@ function EnConsulta({ usuario }) {
       <div style={{ color: C.textMid, fontSize: 12, margin: "6px 0 16px" }}>
         {citaActual.motivo || "Consulta general"} · {horaVista(citaActual.hora)}
       </div>
-      <button style={btnPrimary} onClick={() => setAbierta(true)}>Abrir ficha de consulta</button>
+      <button style={btnPrimary} onClick={() => (onAbrirFicha ? onAbrirFicha(citaActual.id) : setAbierta(true))}>Abrir ficha de consulta</button>
       <CitaFichaModal
         cita={citaActual}
         open={abierta}
@@ -865,7 +878,9 @@ function Liquidacion() {
   );
 }
 
-export default function ConsultorioModule({ usuario }) {
+export default function ConsultorioModule({ usuario, onNavigate }) {
+  // Ficha a pantalla completa (la misma que usa la Agenda médica). Sin onNavigate, queda la ventana anterior.
+  const abrirFicha = onNavigate ? (citaId) => onNavigate("consulta", { citaId, volver: "cons" }) : undefined;
   const C = C_LIGHT;
   const isMobile = useMediaQuery("(max-width: 768px)");
   const isDoctora = usuario?.rol === "doctora";
@@ -923,8 +938,8 @@ export default function ConsultorioModule({ usuario }) {
           isMobile={isMobile}
         />
       </div>
-      {tab === "espera" && <ListaEspera onLlamoPaciente={() => setTab("consulta")} />}
-      {tab === "consulta" && <EnConsulta usuario={usuario} />}
+      {tab === "espera" && <ListaEspera onLlamoPaciente={() => setTab("consulta")} onAbrirFicha={abrirFicha} />}
+      {tab === "consulta" && <EnConsulta usuario={usuario} onAbrirFicha={abrirFicha} />}
       {tab === "procedimientos" && <Procedimientos readOnly={isDoctora} />}
       {tab === "medicos" && !isDoctora && <Medicos />}
       {tab === "liquidacion" && !isDoctora && <Liquidacion />}

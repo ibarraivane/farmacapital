@@ -1940,6 +1940,7 @@ export default function FarmaCapitalAdmin(){
     } catch (_) { /* noop */ }
   }
   const [consultaCitaId, setConsultaCitaId] = useState(() => adminPathnameToCitaId(window.location.pathname));
+  const [consultaVolver, setConsultaVolver] = useState(null);
   const [expedienteClienteId, setExpedienteClienteId] = useState(() => adminPathnameToClienteId(window.location.pathname));
   const [page, setPage] = useState(() => {
     let fromUrl = adminPathnameToPageId(window.location.pathname);
@@ -2009,6 +2010,7 @@ export default function FarmaCapitalAdmin(){
       const citaId = Number(opts?.citaId);
       if (!citaId) return;
       setConsultaCitaId(citaId);
+      setConsultaVolver(opts?.volver || null);
       setPage("consulta");
       try {
         const url = pageIdToAdminPath("consulta", { citaId });
@@ -2488,14 +2490,14 @@ export default function FarmaCapitalAdmin(){
         return <POS negocio={neg} usuario={usuario} initialTab="venta" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout}/>;
       case "cons":
         if (usuario?.rol === "doctora") return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
-        return <ConsultorioModule usuario={usuario}/>;
+        return <ConsultorioModule usuario={usuario} onNavigate={setPageAndSave}/>;
       case "config_cons": return <ConfigConsultorioModule />;
       case "cons_cobro":return <POS negocio={neg} usuario={usuario} initialTab="consultas" onNavigate={setPageAndSave} onSesionExpirada={forzarLoginPorSesion} onCerrarSesion={logout}/>;
       case "agenda":
       case "cons_dr":
         return <AgendaConsultasModule usuario={usuario} onNavigate={setPageAndSave} />;
       case "consulta":
-        return <FichaConsultaPage citaId={consultaCitaId} usuario={usuario} onVolver={() => setPageAndSave("agenda")} />;
+        return <FichaConsultaPage citaId={consultaCitaId} usuario={usuario} onVolver={() => setPageAndSave(consultaVolver || "agenda")} />;
       case "exp_dr":    return <ExpedientesDoctora usuario={usuario} onNavigate={setPageAndSave} />;
       case "rec_dr":
         if (!puedeVerModulo(usuario, "rec_dr")) {
