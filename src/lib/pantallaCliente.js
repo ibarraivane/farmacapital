@@ -83,7 +83,7 @@ export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, p
     total: centavos(total),
     puntos: Math.max(0, Math.floor(Number(puntos) || 0)),
     cliente: cliente
-      ? { nombre: nombreCortoCliente(cliente.nombre), puntos: Math.max(0, Math.floor(Number(cliente.puntos) || 0)) }
+      ? { nombre: nombreCortoCliente(cliente.nombre), puntos: Math.max(0, Math.floor(Number(cliente.puntos) || 0)), registrado: clienteRegistrado(cliente) }
       : null,
     pago: resumenPago(pago, total),
   };
@@ -111,9 +111,18 @@ export function resumenPago(pago, total) {
   return out;
 }
 
+/**
+ * Solo un cliente registrado con teléfono acumula puntos en pantalla.
+ * El teléfono nunca se manda a la pantalla: solo este sí/no.
+ */
+export function clienteRegistrado(cli) {
+  return Boolean(cli) && String(cli.telefono || "").replace(/\D/g, "").length >= 10;
+}
+
 /** Mensaje al terminar el cobro: la pantalla muestra el "gracias" con el cambio. */
 export function snapshotVentaTerminada(ticket) {
   const t = ticket || {};
+  const registrado = clienteRegistrado(t.cli);
   return {
     tipo: "venta_terminada",
     ts: Date.now(),
@@ -121,8 +130,8 @@ export function snapshotVentaTerminada(ticket) {
     recibido: t.recibido != null ? centavos(t.recibido) : null,
     cambio: t.cambio != null ? centavos(t.cambio) : null,
     ahorro: centavos(t.ahorroPromo),
-    puntos: t.cli ? Math.max(0, Math.floor(Number(t.ptsG) || 0)) : 0,
-    cliente: t.cli ? { nombre: nombreCortoCliente(t.cli.nombre) } : null,
+    puntos: registrado ? Math.max(0, Math.floor(Number(t.ptsG) || 0)) : 0,
+    cliente: t.cli ? { nombre: nombreCortoCliente(t.cli.nombre), registrado } : null,
   };
 }
 
@@ -145,6 +154,7 @@ function promosParaPantalla(franja) {
       precioPaquete: centavos(f.promo.precioPaquete),
       precioRegular: centavos(f.promo.precioRegular),
       ahorro: centavos(f.ahorro),
+      anunciar: f.promo.anunciar !== false,
     });
   }
   return promos;
@@ -218,9 +228,10 @@ export const HORARIO_MEDICO = {
   5: ["15:00", "22:30"],
   6: ["08:00", "15:00"],
 };
+/** Horario que se anuncia en la pantalla (Iván, 14-dic-2026). La agenda admite citas hasta las 10:00 pm. */
 export const HORARIO_MEDICO_TEXTO = [
-  { dias: "Lunes a viernes", horas: "3:00 a 10:30 pm" },
-  { dias: "Sábado", horas: "8:00 am a 3:00 pm" },
+  { dias: "Lunes a viernes", corto: "Lun–Vie", horas: "3:00 a 10:00 pm" },
+  { dias: "Sábado", corto: "Sáb", horas: "8:00 am a 3:00 pm" },
 ];
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
@@ -262,7 +273,7 @@ export function estadoMedico({ dia, minuto }, enConsulta) {
   if (hoy && minuto >= aMin(hoy[0]) && minuto < aMin(hoy[1])) {
     return enConsulta
       ? { estado: "en_consulta", texto: "Atendiendo a un paciente", detalle: "Pregunta en el mostrador por el siguiente turno." }
-      : { estado: "disponible", texto: "Disponible ahora", detalle: "Sin cita. Pregunta aquí en el mostrador." };
+      : { estado: "disponible", texto: "Disponible ahora", detalle: "Pregunta aquí en el mostrador." };
   }
   if (hoy && minuto < aMin(hoy[0])) {
     return { estado: "fuera", texto: "Fuera de horario", detalle: `Llega hoy a las ${hora12(hoy[0])}.` };
@@ -398,10 +409,11 @@ export function bannerVigenteParaPantalla(b, hoyISO) {
  * Después, una diapositiva por promo de mostrador del día.
  * (El médico tiene su franja fija abajo; no entra en la rotación.)
  */
-export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true }) {
+export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true, soloPropios = false }) {
   const vigentes = (banners || []).filter((b) => bannerVigenteParaPantalla(b, hoyISO));
   const propios = vigentes.filter((b) => b.slot === "pantalla");
-  const base = propios.length ? propios : vigentes.filter((b) => b.slot === "hero");
+  // En vertical ya hay piezas propias: los banners horizontales de la tienda no se usan de relleno.
+  const base = propios.length || soloPropios ? propios : vigentes.filter((b) => b.slot === "hero");
   const out = base
     .slice()
     .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0))
