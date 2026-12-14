@@ -181,7 +181,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
     if (!form.nombre.trim()) { showToast("El nombre del médico es requerido.", "warning"); return; }
     setSaving(true);
     try {
-      const payload = { nombre:form.nombre.trim(), especialidad:form.especialidad||"Medicina General", cedula:form.cedula.trim()||null, institucion:form.institucion?.trim()||null, turno:form.turno.trim()||null, modelo_pago:form.modelo_pago, monto_fijo:parseFloat(form.monto_fijo)||0, porcentaje:parseFloat(form.porcentaje)||70, porcentaje_procedimientos:form.porcentaje_procedimientos===""||form.porcentaje_procedimientos==null?50:parseFloat(form.porcentaje_procedimientos), salario_mensual:parseFloat(form.salario_mensual)||0, activo:form.activo };
+      const payload = { nombre:form.nombre.trim(), especialidad:form.especialidad||"Medicina General", cedula:form.cedula.trim()||null, institucion:form.institucion?.trim()||null, turno:form.turno.trim()||null, modelo_pago:form.modelo_pago, monto_fijo:parseFloat(form.monto_fijo)||0, porcentaje:parseFloat(form.porcentaje)||70, porcentaje_procedimientos:form.porcentaje_procedimientos===""||form.porcentaje_procedimientos==null?50:parseFloat(form.porcentaje_procedimientos), salario_mensual:parseFloat(form.salario_mensual)||0, fecha_ingreso:form.fecha_ingreso?String(form.fecha_ingreso).slice(0,10):null, activo:form.activo };
       const tok = sessionStorage.getItem("farmacapital_session_token");
       const { error: err } = await supabase.rpc("admin_upsert_medico", {
         p_session_token: tok,
@@ -219,7 +219,7 @@ function MedicoModal({ initial, onClose, onSaved }) {
           </div>
           <div style={{marginBottom:12}}>
             {form.modelo_pago==="salario"
-              ? <><label style={labelStyle}>SALARIO DE UN MES COMPLETO (MXN)</label><input className="farmacapital-field-input" type="number" min="0" step="1" value={form.salario_mensual ?? ""} onChange={e=>set("salario_mensual",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>Es cuando pasa todos sus lunes a sábado. Si un festivo cae en su horario, ese mes el corte no usa la cifra completa. La farmacia sí abre.</div></>
+              ? <><label style={labelStyle}>SALARIO DE UN MES COMPLETO (MXN)</label><input className="farmacapital-field-input" type="number" min="0" step="1" value={form.salario_mensual ?? ""} onChange={e=>set("salario_mensual",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>Es cuando pasa todos sus lunes a sábado. Si un festivo cae en su horario, ese mes el corte no usa la cifra completa. La farmacia sí abre.</div><div style={{marginTop:10}}><label style={labelStyle}>FECHA DE INGRESO</label><input className="farmacapital-field-input" type="date" value={form.fecha_ingreso ? String(form.fecha_ingreso).slice(0,10) : ""} onChange={e=>set("fecha_ingreso",e.target.value)} style={inputStyle}/><div style={{fontSize:10,color:C.textDim,marginTop:3}}>En el mes en que entra, el corte solo cuenta sus días desde esta fecha.</div></div></>
               : form.modelo_pago==="fijo"
               ? <><label style={labelStyle}>MONTO FIJO POR CONSULTA (MXN)</label><input type="number" value={form.monto_fijo} onChange={e=>set("monto_fijo",e.target.value)} style={inputStyle}/></>
               : <><label style={labelStyle}>PORCENTAJE DE LA CONSULTA (%)</label><input type="number" value={form.porcentaje} onChange={e=>set("porcentaje",e.target.value)} style={inputStyle}/></>
@@ -753,6 +753,7 @@ function Liquidacion() {
     salario: data?.salario_mensual,
     precioConsulta: data?.precio_consulta,
     mes: data?.mes_inicio,
+    fechaIngreso: data?.fecha_ingreso,
     dias: Array.isArray(data?.dias) ? data.dias : [],
   });
   const avance = corte.salario > 0 ? Math.min(100, Math.round((corte.monto / corte.salario) * 100)) : 0;
@@ -797,7 +798,12 @@ function Liquidacion() {
               <div style={{ fontSize: 20, fontWeight: 800, color: C.text }}>{fmt(corte.salario)}</div>
               {!corte.esCompleto && (
                 <div style={{ fontSize: 11, color: C.textMid, marginTop: 4, lineHeight: 1.35 }}>
-                  No es el mes completo ({fmt(corte.salarioCompleto)}). No pasa {corte.noPasa.map((f) => `${f.nombre.toLowerCase()} (${etiquetaMes(f.fecha)})`).join(", ")}.
+                  No es el mes completo ({fmt(corte.salarioCompleto)}).
+                  {[
+                    corte.ingreso ? `Entró el ${etiquetaMes(corte.ingreso)}` : "",
+                    corte.noPasa.length > 0 ? `no pasa ${corte.noPasa.map((f) => `${f.nombre.toLowerCase()} (${etiquetaMes(f.fecha)})`).join(", ")}` : "",
+                  ].filter(Boolean).map((t, i) => (i === 0 ? ` ${t.charAt(0).toUpperCase()}${t.slice(1)}` : ` y ${t}`)).join("")}
+                  {`: se pagan ${corte.diasTrabaja} de ${corte.diasHorario} días de lunes a sábado.`}
                 </div>
               )}
             </div>
