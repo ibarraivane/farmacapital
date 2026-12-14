@@ -1,7 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import SalidaCajaModal from "./SalidaCajaModal";
 import AjustesCorteModal from "./AjustesCorteModal";
-import PagoTicketModal from "../recepcion/PagoTicketModal";
 
 jest.mock("../../supabase", () => ({ supabase: { rpc: jest.fn() } }));
 jest.mock("../../ui", () => ({
@@ -40,26 +39,6 @@ test("salida de efectivo: pide proveedor y manda el pago", async () => {
     p_session_token: "tok", p_salida: { tipo: "pago_proveedor", monto: 120, proveedor: "Fanasa", concepto: null, categoria: null },
   }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
-});
-
-test("recibir: ligar el ticket a una salida previa", async () => {
-  const onClose = jest.fn();
-  // Monto ±$1 de la salida mock ($500) → sugiere y preselecciona salida_previa.
-  render(<PagoTicketModal ticket={{ id: 279, proveedor: "Nadro", total: 500.5 }} onClose={onClose} />);
-  await waitFor(() => expect(screen.getByText(/Ya hay una salida/)).toBeInTheDocument());
-  fireEvent.click(screen.getByText("Guardar"));
-  await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith("recepcion_registrar_pago", {
-    p_session_token: "tok", p_recepcion_id: 279, p_metodo: "salida_previa", p_monto: null, p_salida_id: 9,
-  }));
-});
-
-test("recibir: no deja crear otra salida si ya hay una del mismo proveedor y monto", async () => {
-  render(<PagoTicketModal ticket={{ id: 283, proveedor: "Nadro", total: 500 }} onClose={() => {}} />);
-  await waitFor(() => expect(screen.getByText(/Ya hay una salida/)).toBeInTheDocument());
-  const efectivo = screen.getByText("Efectivo de la caja, ahora").closest("label").querySelector("input");
-  expect(efectivo).toBeDisabled();
-  fireEvent.click(screen.getByText(/Sí fue otro pago distinto/));
-  expect(efectivo).not.toBeDisabled();
 });
 
 test("ajustes al corte: registrada → ajustada", async () => {

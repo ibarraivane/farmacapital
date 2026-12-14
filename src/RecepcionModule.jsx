@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import PagoTicketModal from "./modules/recepcion/PagoTicketModal";
 import { ScanLine, History, ArrowLeft, AlertTriangle, ShieldCheck } from "lucide-react";
 import { C_LIGHT, BRAND } from "./constants";
 import { supabase } from "./supabase";
@@ -238,7 +237,6 @@ export default function RecepcionModule({ ocultarMontos = false, puedeAutorizar 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [doc, setDoc] = useState(null);
-  const [pagoTicket, setPagoTicket] = useState(null);
   const [proveedores, setProveedores] = useState([]);
   const [productos, setProductos] = useState([]);
 
@@ -1079,10 +1077,6 @@ export default function RecepcionModule({ ocultarMontos = false, puedeAutorizar 
     }
     const estado = applied?.estado;
     const siguenPendientes = (applied?.sin_confirmar || 0) > 0 && estado === "borrador";
-    if (!siguenPendientes) {
-      const totalTicket = Number(applied?.total_ticket ?? doc?.total_ticket ?? String(totalTicket).replace(",", ".")) || null;
-      setPagoTicket({ id: applied?.id || doc.id, proveedor: applied?.proveedor || doc?.proveedor || proveedor, total: totalTicket });
-    }
     if (siguenPendientes) {
       showToast(`Lo confirmado se mandó a autorizar. Quedan ${applied.sin_confirmar} pendiente${applied.sin_confirmar === 1 ? "" : "s"} en Recibir.`, "warning");
       return;
@@ -1798,7 +1792,6 @@ export default function RecepcionModule({ ocultarMontos = false, puedeAutorizar 
           </div>
         </div>
       )}
-      <PagoTicketModal ticket={pagoTicket} onClose={() => setPagoTicket(null)} />
     </div>
   );
 }

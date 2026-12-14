@@ -76,7 +76,7 @@ import {
 } from "../../../lib/surtirPedidoOnline";
 import { desgloseCambioMN, sugerenciasPagoCliente } from "../../../utils/cambioCaja";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
-import { marcarMedicamentosRecetaFarmaCapitalSurtidos } from "../../../utils/recetaCitaSync";
+import { marcarMedicamentosRecetaFarmaCapitalSurtidos, marcarRecetasConsultorioSurtidas } from "../../../utils/recetaCitaSync";
 import { buildRecetaHtml, imprimirRecetaDirecto, recetaOptsDesdeFila } from "../../../utils/recetaPrint";
 import { formatTelefonoMx } from "../../../utils/telefonoMx";
 import { planSurtirReceta } from "../../../utils/recetaDisponibilidad";
@@ -1997,6 +1997,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     });
     const rxI = {
       receta: rxRow.folio || "",
+      recetaId: rxRow.id || null,
       medico: rxRow.medico_nombre || "",
       cedula: rxRow.medico_cedula || "",
       paciente: rxRow.paciente_nombre || "",
@@ -2661,17 +2662,31 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         if (uErr) console.warn("[POS] receta_origen:", uErr);
       }
 
-      if (ro === "medico_farmacapital") {
+      const recetaIds = [...new Set(cart.map((c) => c.rxI?.recetaId).filter((id) => id != null))];
+      if (recetaIds.length) {
+        setRecetasPorSurtir((prev) => prev.filter((r) => !recetaIds.includes(Number(r.id)) && !recetaIds.includes(r.id)));
+      }
+      if (ro === "medico_farmacapital" || recetaIds.length) {
         const fechaSv = hoyISOMexico();
         try {
-          await marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
-            p_session_token: tokRo,
-            fechaCitaLocal: fechaSv,
-            telefonoCliente: cli?.telefono,
-            clienteId: cli?.id ?? null,
-            pedidoId,
-            items: cart.filter((c) => !c.esCargo).map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
-          });
+          if (ro === "medico_farmacapital") {
+            await marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
+              p_session_token: tokRo,
+              fechaCitaLocal: fechaSv,
+              telefonoCliente: cli?.telefono,
+              clienteId: cli?.id ?? null,
+              pedidoId,
+              items: cart.filter((c) => !c.esCargo).map((c) => ({ producto_id: c.producto_id ?? c.id, qty: c.qty })),
+            });
+          }
+          if (recetaIds.length) {
+            await marcarRecetasConsultorioSurtidas(supabase, {
+              p_session_token: tokRo,
+              recetaIds,
+              pedidoId,
+            });
+            refrescarCitasPOS();
+          }
         } catch (e) {
           console.warn("[POS] sync receta-cita:", e);
         }

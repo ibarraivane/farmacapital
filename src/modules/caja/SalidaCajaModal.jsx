@@ -126,7 +126,7 @@ export default function SalidaCajaModal({ open, onClose, onGuardada }) {
 
         {form.tipo === "pago_proveedor" ? (
           <div style={{ fontSize: 11.5, color: C.textMid, background: C.blueDim, borderRadius: 8, padding: "8px 10px", lineHeight: 1.45 }}>
-            Cuando llegue la mercancía, al cerrar el ticket en Recibir elige «Ya se pagó con efectivo de la caja» para ligarlo.
+            Queda como salida de este turno. El corte la descuenta. Al recibir la mercancía no hace falta volver a decir cómo se pagó.
           </div>
         ) : null}
 

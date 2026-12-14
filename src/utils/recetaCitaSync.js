@@ -90,3 +90,22 @@ export async function marcarMedicamentosRecetaFarmaCapitalSurtidos(supabase, {
   }
   return { ok, citaId: match.id, recetaId: match.receta_id || null };
 }
+
+/** Al cobrar en mostrador, la receta deja de salir en la alerta del vendedor. */
+export async function marcarRecetasConsultorioSurtidas(supabase, { p_session_token, recetaIds, pedidoId }) {
+  const ids = [...new Set((recetaIds || []).map((id) => Number(id)).filter((n) => Number.isFinite(n) && n > 0))];
+  if (!p_session_token || !ids.length) return { ok: false, reason: "sin_receta" };
+  let ok = true;
+  for (const id of ids) {
+    const { error } = await supabase.rpc("empleado_marcar_receta_surtida", {
+      p_session_token,
+      p_receta_id: id,
+      p_pedido_id: pedidoId || null,
+    });
+    if (error) {
+      ok = false;
+      console.warn("[recetaCitaSync] marcar surtida:", error);
+    }
+  }
+  return { ok, ids };
+}
