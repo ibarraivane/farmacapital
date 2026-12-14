@@ -113,7 +113,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
           {c.cajero ? <span style={{ fontWeight: 600, color: C.textMid }}> · {c.cajero}</span> : null}
         </div>
         {detalle?.ventana ? (
-          <span style={{ fontSize: 12, color: C.textMid }}>{etiquetaVentana(detalle.ventana)}{c.turno ? ` · turno ${c.turno}` : ""}</span>
+          <span style={{ fontSize: 12, color: C.textMid }}>{etiquetaVentana(detalle.ventana)}</span>
         ) : null}
       </div>
 
@@ -134,7 +134,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
                 {res.cambio ? (
                   <div style={{ padding: "8px 10px", borderRadius: 8, background: "#fff7ed", border: "1px solid #fed7aa" }}>
                     Con las ventas como están hoy: <strong style={{ color: colorDif(res.recalculada) }}>{signo(res.recalculada)}</strong>
-                    <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>Se corrigió algo de este turno después del corte.</div>
+                    <div style={{ fontSize: 11, color: C.textMid, marginTop: 2 }}>Se corrigió algo de esta caja después del corte.</div>
                   </div>
                 ) : (
                   <div style={{ color: res.cuadra ? C.green : C.textMid, fontWeight: 700 }}>{res.cuadra ? "✓ Cuadra" : "El corte está al día con las ventas."}</div>
@@ -177,7 +177,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
             <div style={card}>
               {(detalle.salidas || []).length ? (
                 <div style={{ marginBottom: 10 }}>
-                  <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>Salidas de efectivo del turno</div>
+                  <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>Salidas de efectivo de la caja</div>
                   {detalle.salidas.map((s) => (
                     <div key={s.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, padding: "4px 0", borderTop: `1px solid ${C.border}` }}>
                       <span style={{ color: C.textMid, minWidth: 56 }}>{hora(s.created_at)}</span>
@@ -204,7 +204,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
               ) : null}
               {(detalle.devoluciones || []).length ? (
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>Devoluciones del turno</div>
+                  <div style={{ fontWeight: 800, fontSize: 13, marginBottom: 6 }}>Devoluciones de la caja</div>
                   {detalle.devoluciones.map((d) => (
                     <div key={d.id} style={{ display: "flex", gap: 8, fontSize: 12, padding: "4px 0", borderTop: `1px solid ${C.border}` }}>
                       <span style={{ color: C.textMid, minWidth: 56 }}>{hora(d.created_at)}</span>
@@ -218,7 +218,7 @@ export default function CorteDetalleVista({ corteId, usuario, onVolver }) {
           ) : null}
 
           <div style={card}>
-            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>Ventas y recargas de este turno</div>
+            <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 4 }}>Ventas y recargas de esta caja</div>
             <div style={{ fontSize: 12, color: C.textMid, marginBottom: 12, lineHeight: 1.45 }}>
               Usa ✏️ para cambiar método de pago, estado, vendedor o notas; también puedes cancelar o eliminar.
               Cada cambio vuelve a calcular este corte en automático.

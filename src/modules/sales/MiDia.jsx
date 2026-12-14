@@ -756,17 +756,11 @@ export default function MiDia({ usuario, setPage }) {
   }, [data, pctPuntos]);
 
   const saludo = saludoUsuario(usuario?.nombre);
-  const turnoLabel = (estadoTurno.cubreAmbos || jornada?.cubre_ambos)
-      ? "hoy cubres ambos turnos"
-      : estadoTurno.turno === "matutino"
-        ? (estadoTurno.fuente === "caja" || estadoTurno.fuente === "cobertura"
-          ? "caja matutina abierta"
-          : "turno matutino")
-        : estadoTurno.turno === "vespertino"
-          ? (estadoTurno.fuente === "caja" || estadoTurno.fuente === "cobertura"
-            ? "caja vespertina abierta"
-            : "turno vespertino")
-          : "abre caja para empezar tu turno";
+  // Sin turnos a la vista: solo si hay caja abierta o no. La etiqueta
+  // interna sigue sumando la meta del día como antes.
+  const turnoLabel = (estadoTurno.fuente === "caja" || estadoTurno.fuente === "cobertura")
+      ? "caja abierta"
+      : "abre caja para empezar";
 
   return (
     <div style={{ padding: 24, maxWidth: 1100, margin: "0 auto", background: C.bg, minHeight: "100dvh", fontFamily: "var(--fc-body)" }}>
@@ -821,7 +815,7 @@ export default function MiDia({ usuario, setPage }) {
                             : `Arrancando el turno. ${faltaDia}% para la meta.`}
           {jornada?.cubre_ambos && (
             <div style={{ fontSize: 12, opacity: 0.9, marginTop: 8 }}>
-              Hoy cubres ambos turnos: la meta suma matutino + vespertino. Al cortar uno, abre el siguiente.
+              Hoy abriste caja en la mañana y en la tarde, así que tu meta del día suma las dos.
             </div>
           )}
         </div>

@@ -310,7 +310,7 @@ export function snapshotFromHistorialRow(c) {
 function htmlVentas(snap) {
   const ventas = snap.ventas || [];
   if (!ventas.length) {
-    return '<p class="muted">Sin ventas en el turno</p>';
+    return '<p class="muted">Sin ventas en esta caja</p>';
   }
   return ventas.map((t) => {
     const items = t.items || [];
@@ -355,7 +355,7 @@ export function corteTicketHtml(snap) {
     .join("");
   const nLineas = (snap.ventas || []).reduce((a, t) => a + (t.items || []).length, 0);
   return `<!doctype html><html><head><meta charset="utf-8">
-    <title>Corte ${esc(snap.turno)} #${snap.corte_id ?? ""} — ${esc(fecha)}</title>
+    <title>Corte #${snap.corte_id ?? ""} — ${esc(fecha)}</title>
     <style>
       body{font-family:-apple-system,system-ui,sans-serif;font-size:12px;margin:18px;color:#111;max-width:720px}
       h1{font-size:16px;margin:0 0 2px} h2{font-size:13px;margin:16px 0 8px}
@@ -373,7 +373,7 @@ export function corteTicketHtml(snap) {
       @media print { body{margin:8px} }
     </style></head><body>
     <h1>FarmaCapital — Corte de caja</h1>
-    <div class="sub">Turno ${esc(snap.turno)} · corte #${snap.corte_id ?? "—"} · ${esc(fecha)}${snap.cajero ? ` · ${esc(snap.cajero)}` : ""}</div>
+    <div class="sub">Corte #${snap.corte_id ?? "—"} · ${esc(fecha)}${snap.cajero ? ` · ${esc(snap.cajero)}` : ""}</div>
     <div class="box">
       <div><span>Fondo inicial</span><span>${money(snap.fondo)}</span></div>
       <div><span>Ventas en efectivo (sistema)</span><span>${money(snap.sistema)}</span></div>
@@ -390,18 +390,18 @@ export function corteTicketHtml(snap) {
       ${parseFloat(snap.spei || 0) > 0 ? `<div><span>SPEI</span><span>${money(snap.spei)}</span></div>` : ""}
       ${met}
       <div class="dif"><span>Suma de tickets</span><span>${money(snap.suma_tickets)}</span></div>
-      <div><span>Total turno (contado − fondo + electrónicos)</span><span>${money(snap.total_general)}</span></div>
+      <div><span>Total del corte (contado − fondo + electrónicos)</span><span>${money(snap.total_general)}</span></div>
     </div>
     ${den ? `<h2>Billetes contados</h2><div class="box">${den}</div>` : ""}
     ${snap.notas ? `<p class="muted">Notas: ${esc(snap.notas)}</p>` : ""}
-    <h2>Ventas del turno · ${(snap.ventas || []).length} ticket(s) · ${nLineas} producto(s)</h2>
+    <h2>Ventas de la caja · ${(snap.ventas || []).length} ticket(s) · ${nLineas} producto(s)</h2>
     ${htmlVentas(snap)}
     <p style="margin-top:28px">Contó: ____________________ &nbsp;&nbsp; Recibió: ____________________</p>
     </body></html>`;
 }
 
 export function printCorteTicket(snap) {
-  return openThermalPrintWindow(corteTicketTermicoInner(snap), `Corte ${snap.turno || ""} #${snap.corte_id ?? ""}`);
+  return openThermalPrintWindow(corteTicketTermicoInner(snap), `Corte #${snap.corte_id ?? ""}`);
 }
 
 /** Hoja A4: el mismo detalle del PDF, por si alguna vez se imprime en laser. */
@@ -452,7 +452,7 @@ export function corteTicketTermicoInner(snap) {
     .join("");
   return `<div id="farmacapital-ticket" class="ticket">
     <div class="center ticket-brand-name">FarmaCapital</div>
-    <div class="center" style="font-size:11px;font-weight:900;margin-top:4px">CORTE ${(snap.turno || "").toUpperCase()}</div>
+    <div class="center" style="font-size:11px;font-weight:900;margin-top:4px">CORTE DE CAJA</div>
     <div class="center" style="font-size:9px;margin-top:3px">#${snap.corte_id ?? "—"} · ${esc(when)}</div>
     ${snap.cajero ? `<div class="center" style="font-size:9px">${esc(snap.cajero)}</div>` : ""}
     <hr class="separator-solid">
@@ -469,7 +469,7 @@ export function corteTicketTermicoInner(snap) {
     ${row80("MercadoPago", money(snap.mercadopago))}
     ${parseFloat(snap.spei || 0) > 0 ? row80("SPEI", money(snap.spei)) : ""}
     ${row80("Suma tickets", money(snap.suma_tickets))}
-    ${row80("Total turno", money(snap.total_general), true)}
+    ${row80("Total del corte", money(snap.total_general), true)}
     ${den ? `<hr class="separator"><div style="font-size:9px;font-weight:900;margin:4px 0">BILLETES</div>${den}` : ""}
     ${snap.notas ? `<hr class="separator"><div style="font-size:9px">Notas: ${esc(snap.notas)}</div>` : ""}
     <hr class="separator-solid">
@@ -524,7 +524,7 @@ export function corteTicketPdfBlob(snap) {
   const when = snap.generado_at
     ? new Date(snap.generado_at).toLocaleString("es-MX")
     : new Date().toLocaleString("es-MX");
-  doc.text(`Turno ${snap.turno || ""} · corte #${snap.corte_id ?? "—"} · ${when}`, M, y);
+  doc.text(`Corte #${snap.corte_id ?? "—"} · ${when}`, M, y);
   y += 5;
   if (snap.cajero) {
     doc.text(String(snap.cajero), M, y);
@@ -559,7 +559,7 @@ export function corteTicketPdfBlob(snap) {
   if (parseFloat(snap.spei || 0) > 0) line("SPEI", money(snap.spei));
   Object.entries(snap.por_metodo || {}).forEach(([k, v]) => line(`Tickets ${k}`, money(v)));
   line("Suma de tickets", money(snap.suma_tickets), true);
-  line("Total turno (contado − fondo + electrónicos)", money(snap.total_general));
+  line("Total del corte (contado − fondo + electrónicos)", money(snap.total_general));
 
   if ((snap.denominaciones || []).length) {
     y += 3;
@@ -594,7 +594,7 @@ export function corteTicketPdfBlob(snap) {
   if (!ventas.length) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
-    doc.text("Sin ventas en el turno", M, y);
+    doc.text("Sin ventas en esta caja", M, y);
     y += 6;
   } else {
     ventas.forEach((t) => {
