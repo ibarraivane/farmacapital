@@ -51,7 +51,7 @@ function detalleLinea(item, qty) {
  * - total, ahorro, puntos: ya calculados por el POS
  * - cliente: { nombre, puntos } o null
  */
-export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, puntos, cliente }) {
+export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, puntos, cliente, pago }) {
   const items = [];
   let subtotalNormal = 0;
   for (const item of cart || []) {
@@ -85,7 +85,30 @@ export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, p
     cliente: cliente
       ? { nombre: nombreCortoCliente(cliente.nombre), puntos: Math.max(0, Math.floor(Number(cliente.puntos) || 0)) }
       : null,
+    pago: resumenPago(pago, total),
   };
+}
+
+const METODOS = { efectivo: "Efectivo", tarjeta: "Tarjeta", mixto: "Efectivo y tarjeta", transferencia: "Transferencia", credito: "Crédito" };
+
+/**
+ * Lo que la vendedora va capturando al cobrar: método y, en efectivo, con cuánto paga.
+ * pago: { metodo, recibido, aCobrar } — recibido puede venir vacío mientras teclea.
+ */
+export function resumenPago(pago, total) {
+  if (!pago || !pago.metodo) return null;
+  const metodo = String(pago.metodo);
+  const aCobrar = centavos(pago.aCobrar != null ? pago.aCobrar : total);
+  const out = { metodo, etiqueta: METODOS[metodo] || "", aCobrar, recibido: null, cambio: null, falta: null };
+  const rec = Number(pago.recibido);
+  if ((metodo === "efectivo" || metodo === "mixto") && Number.isFinite(rec) && rec > 0) {
+    out.recibido = centavos(rec);
+    // En mixto el efectivo cubre solo su parte; el cambio lo calcula el POS.
+    const base = metodo === "mixto" && pago.parteEfectivo != null ? centavos(pago.parteEfectivo) : aCobrar;
+    if (rec >= base) out.cambio = centavos(rec - base);
+    else out.falta = centavos(base - rec);
+  }
+  return out;
 }
 
 /** Mensaje al terminar el cobro: la pantalla muestra el "gracias" con el cambio. */
@@ -108,7 +131,7 @@ export function snapshotVentaTerminada(ticket) {
  * (promos del día con su precio y el precio de la consulta).
  * promosFranja: salida de `promosParaFranja`.
  */
-export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible }) {
+export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible, medico, enConsulta }) {
   const promos = [];
   for (const f of promosFranja || []) {
     if (!f?.producto || !f.promo || f.sinStock) continue;
@@ -132,7 +155,97 @@ export function snapshotExtras({ promosFranja, precioConsulta, medicoDisponible 
     consulta: Number.isFinite(precio) && precio > 0
       ? { precio: centavos(precio), disponible: medicoDisponible !== false }
       : null,
+    medico: medico && medico.nombre
+      ? {
+          nombre: String(medico.nombre).trim(),
+          especialidad: String(medico.especialidad || "").trim(),
+          cedula: String(medico.cedula || "").trim(),
+        }
+      : null,
+    enConsulta: Boolean(enConsulta),
   };
+}
+
+/**
+ * Horario del médico (igual que src/utils/citasAgenda.js): lunes a viernes 15:00–22:30,
+ * sábado 08:00–15:00, domingo cerrado. Si cambia allá, cambia aquí.
+ */
+export const HORARIO_MEDICO = {
+  1: ["15:00", "22:30"],
+  2: ["15:00", "22:30"],
+  3: ["15:00", "22:30"],
+  4: ["15:00", "22:30"],
+  5: ["15:00", "22:30"],
+  6: ["08:00", "15:00"],
+};
+export const HORARIO_MEDICO_TEXTO = [
+  { dias: "Lunes a viernes", horas: "3:00 a 10:30 pm" },
+  { dias: "Sábado", horas: "8:00 am a 3:00 pm" },
+];
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+const aMin = (hhmm) => {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  return h * 60 + (m || 0);
+};
+const hora12 = (hhmm) => {
+  const [h, m] = String(hhmm).split(":").map(Number);
+  const suf = h >= 12 ? "pm" : "am";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m || 0).padStart(2, "0")} ${suf}`;
+};
+
+/** Día (0=dom) y minuto del día en la Ciudad de México. */
+export function relojMexico(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Mexico_City",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+  const wd = parts.find((p) => p.type === "weekday")?.value || "Sun";
+  const dia = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(wd);
+  const hh = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
+  const mm = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  return { dia: dia < 0 ? 0 : dia, minuto: hh * 60 + mm };
+}
+
+/**
+ * Estado del médico para el cliente:
+ *  - disponible: en horario y sin paciente
+ *  - en_consulta: en horario, atendiendo
+ *  - fuera: fuera de horario; `regresa` dice cuándo ("hoy a las 3:00 pm", "el lunes a las 3:00 pm")
+ */
+export function estadoMedico({ dia, minuto }, enConsulta) {
+  const hoy = HORARIO_MEDICO[dia];
+  if (hoy && minuto >= aMin(hoy[0]) && minuto < aMin(hoy[1])) {
+    return enConsulta
+      ? { estado: "en_consulta", texto: "Atendiendo a un paciente", detalle: "Pregunta en el mostrador por el siguiente turno." }
+      : { estado: "disponible", texto: "Disponible ahora", detalle: "Sin cita. Pregunta aquí en el mostrador." };
+  }
+  if (hoy && minuto < aMin(hoy[0])) {
+    return { estado: "fuera", texto: "Fuera de horario", detalle: `Llega hoy a las ${hora12(hoy[0])}.` };
+  }
+  for (let k = 1; k <= 7; k++) {
+    const d = (dia + k) % 7;
+    const h = HORARIO_MEDICO[d];
+    if (!h) continue;
+    const cuando = k === 1 ? "mañana" : `el ${DIAS[d]}`;
+    return { estado: "fuera", texto: "Fuera de horario", detalle: `Regresa ${cuando} a las ${hora12(h[0])}.` };
+  }
+  return { estado: "fuera", texto: "Fuera de horario", detalle: "" };
+}
+
+/** ¿Hay una consulta en curso hoy? (cita iniciada y sin terminar) */
+export function hayConsultaEnCurso(citas, hoyISO) {
+  return (citas || []).some((c) => {
+    if (!c || String(c.fecha || "").slice(0, 10) !== hoyISO) return false;
+    const est = String(c.estado || "").toLowerCase();
+    if (["completada", "cancelada", "no_asistio"].includes(est)) return false;
+    if (est === "en_consulta") return true;
+    return Boolean(c.confirmada_inicio_at) && !c.consulta_fin_at;
+  });
 }
 
 /** Clave estable para no reenviar lo mismo en cada render del POS. */
@@ -240,9 +353,10 @@ export function bannerVigenteParaPantalla(b, hoyISO) {
 }
 
 /**
- * Diapositivas cuando no hay venta.
+ * Lo que rota en la parte grande (izquierda).
  * Primero los banners de la zona "pantalla"; si no hay ninguno, los del carrusel de la tienda.
- * Después, una diapositiva por promo del día y una de la consulta.
+ * Después, una diapositiva por promo de mostrador del día.
+ * (El médico tiene su franja fija abajo; no entra en la rotación.)
  */
 export function armarDiapositivas({ banners, extras, hoyISO }) {
   const vigentes = (banners || []).filter((b) => bannerVigenteParaPantalla(b, hoyISO));
@@ -261,6 +375,5 @@ export function armarDiapositivas({ banners, extras, hoyISO }) {
   for (const p of extras?.promos || []) {
     out.push({ tipo: "promo", key: `promo-${p.productoId}`, promo: p });
   }
-  if (extras?.consulta) out.push({ tipo: "consulta", key: "consulta", consulta: extras.consulta });
   return out;
 }

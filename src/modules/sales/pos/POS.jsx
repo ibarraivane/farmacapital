@@ -38,7 +38,7 @@ import PosAtencionRapida from "./PosAtencionRapida";
 import { IconoAnaquel, IconoBlister, IconoBolsa, IconoBuscar, IconoCaja, IconoChevron, IconoPieza, filaIconoBtn } from "../../../components/pos/PosIconos";
 import { cobroLinea, pesoPublico } from "../../../utils/pesoPublico";
 import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, faltanteParaPromo, promosParaFranja, debeRecordarPromos } from "../../../lib/promoPaquetePos";
-import { crearEmisorPantalla, snapshotCarrito, snapshotVentaTerminada, snapshotExtras, firmaMensaje, RUTA_PANTALLA } from "../../../lib/pantallaCliente";
+import { crearEmisorPantalla, snapshotCarrito, snapshotVentaTerminada, snapshotExtras, firmaMensaje, hayConsultaEnCurso, RUTA_PANTALLA } from "../../../lib/pantallaCliente";
 import PosPromosHoy from "./PosPromosHoy";
 import PrecioOferta from "../../../components/PrecioOferta";
 import { precioLineaCajaPos, ordenarLotesFefo, resumenFefoMostrador } from "../../../lib/precioVentaExclusivo";
@@ -2455,39 +2455,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const ptsG  = Math.floor(sub/10);
   const total = sub;
 
-  // Pantalla del cliente (segundo monitor): se le manda el carrito, el cobro y las promos del día.
-  // Solo datos del ticket: nada de costos, lotes ni stock (ver src/lib/pantallaCliente.js).
-  const pantallaRef = useRef(null);
-  const pantallaFirmaRef = useRef({ estado: "", extras: "", tipo: "" });
-  useEffect(() => {
-    pantallaRef.current = crearEmisorPantalla();
-    return () => { pantallaRef.current?.cerrar(); pantallaRef.current = null; };
-  }, []);
-  const enviarPantalla = (msg, canal) => {
-    const firma = firmaMensaje(msg);
-    if (pantallaFirmaRef.current[canal] === firma) return;
-    pantallaFirmaRef.current[canal] = firma;
-    if (canal === "estado") pantallaFirmaRef.current.tipo = msg.tipo;
-    pantallaRef.current?.enviar(msg);
-  };
-  useEffect(() => {
-    if (!cart.length && pantallaFirmaRef.current.tipo === "venta_terminada") return; // deja ver el «gracias»
-    enviarPantalla(snapshotCarrito({ cart, desglose: desglosePromos, importeLinea: importeLineaNormal, total: sub, ahorro: ahorroPromos, puntos: ptsG, cliente: cli }), "estado");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, desglosePromos, sub, ahorroPromos, ptsG, cli]);
-  useEffect(() => {
-    if (ticket) enviarPantalla(snapshotVentaTerminada(ticket), "estado");
-    else if (!cart.length) pantallaFirmaRef.current.tipo = "";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticket]);
-  useEffect(() => {
-    enviarPantalla(snapshotExtras({ promosFranja: franjaPromos, precioConsulta: config?.precio_consulta }), "extras");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [franjaPromos, config?.precio_consulta]);
-  const abrirPantallaCliente = () => {
-    const w = window.open(RUTA_PANTALLA, "farmacapital-pantalla-cliente", "popup,width=1280,height=720");
-    if (!w) showToast("Chrome bloqueó la ventana. Permite ventanas emergentes para este sitio.", "warning");
-  };
   const saldoCredito = parseFloat(cli?.saldo_credito || 0);
   const creditoTope = Math.min(saldoCredito, total);
   const creditoNum = usarCredito && creditoTope > 0
@@ -2510,6 +2477,58 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       : pay === "mixto" && mixtoEfectivoParte != null && Number.isFinite(recibidoNum)
         ? Math.round(Math.max(0, recibidoNum - mixtoEfectivoParte) * 100) / 100
         : null;
+
+  // Pantalla del cliente (segundo monitor): se le manda el carrito, el cobro y las promos del día.
+  // Solo datos del ticket: nada de costos, lotes ni stock (ver src/lib/pantallaCliente.js).
+  const pantallaRef = useRef(null);
+  const pantallaFirmaRef = useRef({ estado: "", extras: "", tipo: "" });
+  useEffect(() => {
+    pantallaRef.current = crearEmisorPantalla();
+    return () => { pantallaRef.current?.cerrar(); pantallaRef.current = null; };
+  }, []);
+  const enviarPantalla = (msg, canal) => {
+    const firma = firmaMensaje(msg);
+    if (pantallaFirmaRef.current[canal] === firma) return;
+    pantallaFirmaRef.current[canal] = firma;
+    if (canal === "estado") pantallaFirmaRef.current.tipo = msg.tipo;
+    pantallaRef.current?.enviar(msg);
+  };
+  useEffect(() => {
+    if (!cart.length && pantallaFirmaRef.current.tipo === "venta_terminada") return; // deja ver el «gracias»
+    const pago = cart.length ? { metodo: pay, recibido: recibidoNum, aCobrar, parteEfectivo: mixtoEfectivoParte } : null;
+    enviarPantalla(snapshotCarrito({ cart, desglose: desglosePromos, importeLinea: importeLineaNormal, total: sub, ahorro: ahorroPromos, puntos: ptsG, cliente: cli, pago }), "estado");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, desglosePromos, sub, ahorroPromos, ptsG, cli, pay, recibidoNum, aCobrar, mixtoEfectivoParte]);
+  useEffect(() => {
+    if (ticket) enviarPantalla(snapshotVentaTerminada(ticket), "estado");
+    else if (!cart.length) pantallaFirmaRef.current.tipo = "";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticket]);
+  // Médico del consultorio para la franja de abajo (nombre, especialidad y cédula; nada de su pago).
+  const [medicoPantalla, setMedicoPantalla] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = async () => {
+      const tok = sessionStorage.getItem("farmacapital_session_token");
+      if (!tok) return;
+      const { data, error } = await supabase.rpc("empleado_listar_medicos_consultorio", { p_session_token: tok });
+      if (!vivo || error || !Array.isArray(data)) return;
+      const m = data.find((x) => x && x.activo !== false) || null;
+      setMedicoPantalla(m ? { nombre: m.nombre, especialidad: m.especialidad, cedula: m.cedula } : null);
+    };
+    cargar();
+    const t = setInterval(cargar, 15 * 60 * 1000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
+  const medicoEnConsulta = useMemo(() => hayConsultaEnCurso(citasVentana, hoyISOMexico()), [citasVentana]);
+  useEffect(() => {
+    enviarPantalla(snapshotExtras({ promosFranja: franjaPromos, precioConsulta: config?.precio_consulta, medico: medicoPantalla, enConsulta: medicoEnConsulta }), "extras");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [franjaPromos, config?.precio_consulta, medicoPantalla, medicoEnConsulta]);
+  const abrirPantallaCliente = () => {
+    const w = window.open(RUTA_PANTALLA, "farmacapital-pantalla-cliente", "popup,width=1280,height=720");
+    if (!w) showToast("Chrome bloqueó la ventana. Permite ventanas emergentes para este sitio.", "warning");
+  };
 
   const abrirModalRecetaVenta = (modo) => {
     if (!cart.length) return;

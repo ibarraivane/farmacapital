@@ -4,18 +4,21 @@ import { hoyISOMexico } from "../../lib/fecha";
 import {
   CLAVE_ESTADO,
   CLAVE_EXTRAS,
+  HORARIO_MEDICO_TEXTO,
   armarDiapositivas,
   escucharPantalla,
+  estadoMedico,
   formatoPesos,
   leerGuardado,
+  relojMexico,
 } from "../../lib/pantallaCliente";
 
 /**
  * Pantalla del cliente: /pantalla-cliente
- * Se abre en el segundo monitor, en el mismo Chrome donde está el POS.
- * - Con venta: promoción a la izquierda y «Tu compra» a la derecha.
- * - Al cobrar: «Gracias», total y cambio unos segundos.
- * - Sin venta: banners, videos y promos del día a pantalla completa.
+ * Se abre en el segundo monitor, en el mismo Chrome donde está el POS. Siempre dividida:
+ * - Izquierda, grande: videos, banners y promos del día, en rotación.
+ * - Abajo a la izquierda: el médico, su horario y si está disponible.
+ * - Derecha: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
  * No pide sesión: solo lee los banners públicos y lo que el POS de esta computadora le manda.
  */
 
@@ -184,16 +187,6 @@ function Diapositiva({ d, onTermina, compacta, unica }) {
       </div>
     );
   }
-  if (d.tipo === "consulta") {
-    return (
-      <div style={{ width: "100%", height: "100%", background: T.tinta, color: "#fff", display: "flex", flexDirection: "column", justifyContent: "center", padding: compacta ? 56 : 120, boxSizing: "border-box", gap: compacta ? 20 : 32 }}>
-        <div style={{ fontSize: compacta ? 18 : 26, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", color: T.azulClaro }}>Consultorio médico</div>
-        <div style={{ fontSize: compacta ? 60 : 104, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1.5 }}>Consulta médica general</div>
-        <div style={{ fontSize: compacta ? 30 : 44, color: "#DCE6F5" }}>Pregunta aquí en el mostrador.</div>
-        <div style={{ fontSize: compacta ? 56 : 96, fontWeight: 800 }}>{formatoPesos(d.consulta.precio)}</div>
-      </div>
-    );
-  }
   return null;
 }
 
@@ -217,6 +210,45 @@ function Carrusel({ diapositivas, compacta }) {
   );
 }
 
+function Fila({ izq, der, estilo }) {
+  return <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, ...estilo }}><div>{izq}</div><div style={{ whiteSpace: "nowrap" }}>{der}</div></div>;
+}
+
+function Bienvenida() {
+  return (
+    <div style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: 28 }}>
+      <div style={{ width: 96, height: 96, borderRadius: 48, background: "#EAF1FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={T.azul} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><path d="M3 6h18" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+      </div>
+      <div style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1, lineHeight: 1.1 }}>¡Bienvenido!</div>
+      <div style={{ fontSize: 24, color: T.gris, lineHeight: 1.4 }}>Aquí verás tus productos, el total y tu cambio mientras te cobramos.</div>
+      <div style={{ padding: "20px 24px", borderRadius: 16, background: "#EAF1FF", fontSize: 21, fontWeight: 600, color: T.azul, lineHeight: 1.35 }}>
+        Junta puntos FarmaCapital: dale tu teléfono a quien te atiende.
+      </div>
+    </div>
+  );
+}
+
+function Pago({ pago }) {
+  if (!pago) return null;
+  if (pago.recibido != null) {
+    return (
+      <div style={{ marginTop: 8, padding: "18px 22px", borderRadius: 16, background: pago.falta != null ? "#FFF4E5" : "#E6F6EE", display: "flex", flexDirection: "column", gap: 8 }}>
+        <Fila izq="Pagas con" der={formatoPesos(pago.recibido)} estilo={{ fontSize: 24, color: T.gris }} />
+        {pago.falta != null ? (
+          <Fila izq="Faltan" der={formatoPesos(pago.falta)} estilo={{ fontSize: 30, fontWeight: 800, color: "#9A4A00" }} />
+        ) : (
+          <Fila izq={<span style={{ fontWeight: 700, color: T.verdeOscuro }}>Tu cambio</span>} der={<span style={{ fontSize: 52, fontWeight: 800, letterSpacing: -1, color: T.verdeOscuro }}>{formatoPesos(pago.cambio)}</span>} estilo={{ fontSize: 26 }} />
+        )}
+      </div>
+    );
+  }
+  if (pago.etiqueta && pago.metodo !== "efectivo") {
+    return <div style={{ marginTop: 8, fontSize: 22, fontWeight: 600, color: T.gris }}>Pago con {pago.etiqueta.toLowerCase()}</div>;
+  }
+  return null;
+}
+
 function TuCompra({ estado }) {
   const items = estado?.items || [];
   const listaRef = useRef(null);
@@ -225,60 +257,48 @@ function TuCompra({ estado }) {
     const el = listaRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [items.length]);
+  if (!items.length) return <Bienvenida />;
   return (
-    <div style={{ width: 640, boxSizing: "border-box", padding: "44px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: 24, borderBottom: `1px solid ${T.borde}` }}>
-        <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5 }}>Tu compra</div>
-        {estado?.cliente?.nombre ? (
-          <div style={{ fontSize: 20, color: T.gris }}>
-            {estado.cliente.nombre} · {estado.cliente.puntos.toLocaleString("es-MX")} puntos acumulados
-          </div>
-        ) : null}
-      </div>
-      <div ref={listaRef} style={{ flex: "1 1 auto", overflow: "hidden", display: "flex", flexDirection: "column" }}>
+    <>
+      {estado?.cliente?.nombre ? (
+        <div style={{ fontSize: 20, color: T.gris, padding: "16px 0", borderBottom: `1px solid ${T.borde}` }}>
+          {estado.cliente.nombre} · {estado.cliente.puntos.toLocaleString("es-MX")} puntos acumulados
+        </div>
+      ) : null}
+      <div ref={listaRef} style={{ flex: "1 1 auto", overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 0 }}>
         {items.map((it) => (
           <div key={it.key} style={{ display: "flex", flexDirection: "column", gap: 6, padding: "18px 0", borderBottom: "1px solid #EEF1F5" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "baseline" }}>
-              <div style={{ fontSize: 21, fontWeight: 600, lineHeight: 1.25 }}>{it.nombre}</div>
-              <div style={{ fontSize: 21, fontWeight: 600, whiteSpace: "nowrap" }}>{formatoPesos(it.importe)}</div>
-            </div>
+            <Fila izq={it.nombre} der={formatoPesos(it.importe)} estilo={{ fontSize: 21, fontWeight: 600, lineHeight: 1.25 }} />
             <div style={{ fontSize: 18, color: T.grisClaro }}>
               {[it.detalle, it.cantidad > 1 ? `${it.cantidad} × ${formatoPesos(it.precioUnitario)}` : null].filter(Boolean).join(" · ")}
             </div>
-            {it.promo ? (
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 19, fontWeight: 600, color: T.azul }}>
-                <div>{it.promo.etiqueta}</div>
-                <div>{formatoPesos(-it.promo.ahorro)}</div>
-              </div>
-            ) : null}
+            {it.promo ? <Fila izq={it.promo.etiqueta} der={formatoPesos(-it.promo.ahorro)} estilo={{ fontSize: 19, fontWeight: 600, color: T.azul }} /> : null}
             {it.precioEspecial ? <div style={{ fontSize: 18, fontWeight: 600, color: T.azul }}>Precio especial</div> : null}
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 24, borderTop: `2px solid ${T.tinta}` }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 22, borderTop: `2px solid ${T.tinta}` }}>
         {estado?.ahorro > 0 ? (
           <>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 22, color: T.gris }}><div>Subtotal</div><div>{formatoPesos(estado.subtotal)}</div></div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 22, fontWeight: 600, color: T.azul }}><div>Descuentos</div><div>{formatoPesos(-estado.ahorro)}</div></div>
+            <Fila izq="Subtotal" der={formatoPesos(estado.subtotal)} estilo={{ fontSize: 22, color: T.gris }} />
+            <Fila izq="Descuentos" der={formatoPesos(-estado.ahorro)} estilo={{ fontSize: 22, fontWeight: 600, color: T.azul }} />
           </>
         ) : null}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 8 }}>
-          <div style={{ fontSize: 26, fontWeight: 700 }}>Total</div>
-          <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</div>
-        </div>
-        {estado?.cliente && estado?.puntos > 0 ? (
-          <div style={{ marginTop: 8, padding: "18px 22px", borderRadius: 16, background: "#EAF1FF", fontSize: 20, fontWeight: 600, color: T.azul }}>
+        <Fila izq={<span style={{ fontSize: 26, fontWeight: 700 }}>Total</span>} der={<span style={{ fontSize: 56, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</span>} />
+        <Pago pago={estado?.pago} />
+        {estado?.cliente && estado?.puntos > 0 && !estado?.pago?.recibido ? (
+          <div style={{ marginTop: 4, padding: "14px 20px", borderRadius: 14, background: "#EAF1FF", fontSize: 20, fontWeight: 600, color: T.azul }}>
             Con esta compra ganas {estado.puntos.toLocaleString("es-MX")} puntos
           </div>
         ) : null}
       </div>
-    </div>
+    </>
   );
 }
 
 function Gracias({ venta }) {
   return (
-    <div style={{ width: 640, boxSizing: "border-box", padding: "64px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", justifyContent: "center", gap: 28, height: "100%" }}>
+    <div style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: 26 }}>
       <div style={{ width: 88, height: 88, borderRadius: 44, background: "#E6F6EE", display: "flex", alignItems: "center", justifyContent: "center" }}>
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke={T.verde} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
       </div>
@@ -286,15 +306,10 @@ function Gracias({ venta }) {
         ¡Gracias{venta?.cliente?.nombre ? `, ${venta.cliente.nombre.split(" ")[0]}` : ""}!
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 14, fontSize: 26 }}>
-        <div style={{ display: "flex", justifyContent: "space-between" }}><div style={{ color: T.gris }}>Total</div><div style={{ fontWeight: 700 }}>{formatoPesos(venta?.total)}</div></div>
-        {venta?.recibido != null ? (
-          <div style={{ display: "flex", justifyContent: "space-between" }}><div style={{ color: T.gris }}>Pagaste</div><div style={{ fontWeight: 700 }}>{formatoPesos(venta.recibido)}</div></div>
-        ) : null}
+        <Fila izq={<span style={{ color: T.gris }}>Total</span>} der={<b>{formatoPesos(venta?.total)}</b>} />
+        {venta?.recibido != null ? <Fila izq={<span style={{ color: T.gris }}>Pagaste</span>} der={<b>{formatoPesos(venta.recibido)}</b>} /> : null}
         {venta?.cambio != null && venta.cambio > 0 ? (
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 6 }}>
-            <div style={{ fontWeight: 700 }}>Tu cambio</div>
-            <div style={{ fontSize: 56, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(venta.cambio)}</div>
-          </div>
+          <Fila izq={<b style={{ color: T.verdeOscuro }}>Tu cambio</b>} der={<span style={{ fontSize: 56, fontWeight: 800, letterSpacing: -1, color: T.verdeOscuro }}>{formatoPesos(venta.cambio)}</span>} estilo={{ marginTop: 6 }} />
         ) : null}
       </div>
       {venta?.ahorro > 0 ? <div style={{ fontSize: 22, fontWeight: 600, color: T.azul }}>Hoy ahorraste {formatoPesos(venta.ahorro)}</div> : null}
@@ -308,38 +323,64 @@ function Gracias({ venta }) {
   );
 }
 
-function TarjetaInferior({ extras }) {
-  const promo = extras?.promos?.[0];
-  const consulta = extras?.consulta;
-  const tarjetas = [];
-  if (consulta) {
-    tarjetas.push(
-      <div key="consulta" style={tarjetaS}>
-        <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", color: T.verdeOscuro }}>Consultorio médico</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: -0.5 }}>Consulta médica general</div>
-          <div style={{ fontSize: 22, color: T.gris }}>Pregunta aquí en el mostrador.</div>
+const COLOR_ESTADO = {
+  disponible: { punto: T.verde, texto: T.verdeOscuro, fondo: "#E6F6EE" },
+  en_consulta: { punto: "#E08A00", texto: "#9A4A00", fondo: "#FFF4E5" },
+  fuera: { punto: "#8A94A6", texto: T.gris, fondo: "#EEF1F5" },
+};
+
+function FranjaMedico({ extras, reloj }) {
+  const medico = extras?.medico;
+  const est = estadoMedico(reloj, extras?.enConsulta);
+  const c = COLOR_ESTADO[est.estado];
+  return (
+    <div style={{ height: 230, flexShrink: 0, background: "#FFFFFF", borderRadius: 24, padding: "30px 36px", boxSizing: "border-box", display: "flex", gap: 36, alignItems: "stretch" }}>
+      <div style={{ flex: "1 1 0", display: "flex", flexDirection: "column", justifyContent: "space-between", minWidth: 0 }}>
+        <div style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 10, padding: "8px 16px", borderRadius: 999, background: c.fondo, whiteSpace: "nowrap" }}>
+          <div style={{ width: 14, height: 14, borderRadius: 7, background: c.punto }} />
+          <div style={{ fontSize: 21, fontWeight: 700, color: c.texto }}>{est.texto}</div>
         </div>
-        <div style={{ fontSize: 26, fontWeight: 700 }}>Consulta {formatoPesos(consulta.precio)}</div>
-      </div>
-    );
-  }
-  if (promo) {
-    tarjetas.push(
-      <div key="promo" style={tarjetaS}>
-        <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", color: T.azul }}>Promoción de hoy</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ fontSize: 34, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.1 }}>{promo.nombre}</div>
-          <div style={{ fontSize: 22, color: T.gris }}>{promo.etiqueta}</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5, lineHeight: 1.1 }}>
+            {medico?.nombre || "Consulta médica general"}
+          </div>
+          <div style={{ fontSize: 20, color: T.gris }}>
+            {medico ? [medico.especialidad || "Medicina general", medico.cedula ? `Céd. Prof. ${medico.cedula}` : null].filter(Boolean).join(" · ") : "Médico general"}
+          </div>
         </div>
-        <div style={{ fontSize: 26, fontWeight: 700 }}>Ahorras {formatoPesos(promo.ahorro)}</div>
+        <div style={{ fontSize: 20, color: T.gris }}>{est.detalle}</div>
       </div>
-    );
-  }
-  if (!tarjetas.length) return null;
-  return <div style={{ display: "grid", gridTemplateColumns: `repeat(${tarjetas.length}, minmax(0, 1fr))`, gap: 28, height: 250 }}>{tarjetas}</div>;
+      <div style={{ width: 1, background: T.borde }} />
+      <div style={{ width: 250, flexShrink: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ fontSize: 18, fontWeight: 600, letterSpacing: 1.5, textTransform: "uppercase", color: T.grisClaro }}>Horario</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {HORARIO_MEDICO_TEXTO.map((h) => (
+            <div key={h.dias}>
+              <div style={{ fontSize: 19, color: T.gris }}>{h.dias}</div>
+              <div style={{ fontSize: 23, fontWeight: 700 }}>{h.horas}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 17, color: T.grisClaro }}>Domingo cerrado</div>
+      </div>
+      {extras?.consulta ? (
+        <>
+          <div style={{ width: 1, background: T.borde }} />
+          <div style={{ width: 150, flexShrink: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6 }}>
+            <div style={{ fontSize: 20, color: T.gris }}>Consulta</div>
+            <div style={{ fontSize: 48, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(extras.consulta.precio).replace(".00", "")}</div>
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
 }
-const tarjetaS = { background: "#FFFFFF", borderRadius: 24, padding: 34, boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-between" };
+
+function Reloj({ ahora }) {
+  const fecha = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", weekday: "long", day: "numeric", month: "long" }).format(ahora);
+  const hora = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "numeric", minute: "2-digit", hour12: true }).format(ahora);
+  return <div style={{ fontSize: 22, color: T.gris }}>{fecha.charAt(0).toUpperCase() + fecha.slice(1)} · {hora}</div>;
+}
 
 export default function PantallaCliente() {
   const escala = useEscala();
@@ -351,7 +392,7 @@ export default function PantallaCliente() {
     return g && Date.now() - (g.ts || 0) < 2 * 3600 * 1000 ? g : null;
   });
   const [extras, setExtras] = useState(() => leerGuardado(CLAVE_EXTRAS));
-  const [hoy, setHoy] = useState(() => hoyISOMexico());
+  const [ahora, setAhora] = useState(() => new Date());
   const [pantallaCompleta, setPantallaCompleta] = useState(() => Boolean(document.fullscreenElement));
 
   useEffect(() => {
@@ -359,7 +400,7 @@ export default function PantallaCliente() {
     const prev = { m: document.body.style.margin, o: document.body.style.overflow, b: document.body.style.background };
     document.body.style.margin = "0";
     document.body.style.overflow = "hidden";
-    document.body.style.background = T.tinta;
+    document.body.style.background = T.fondo;
     return () => { document.body.style.margin = prev.m; document.body.style.overflow = prev.o; document.body.style.background = prev.b; };
   }, []);
 
@@ -375,9 +416,9 @@ export default function PantallaCliente() {
     return () => clearTimeout(t);
   }, [estado]);
 
-  // Cambio de día (vigencia de banners y promos).
+  // Reloj: hora en pantalla, horario del médico y vigencia de banners.
   useEffect(() => {
-    const t = setInterval(() => setHoy(hoyISOMexico()), 60 * 1000);
+    const t = setInterval(() => setAhora(new Date()), 30 * 1000);
     return () => clearInterval(t);
   }, []);
 
@@ -387,9 +428,11 @@ export default function PantallaCliente() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
 
+  const hoy = hoyISOMexico(ahora);
   const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy }), [banners, extras, hoy]);
-  const conVenta = estado?.tipo === "carrito" && estado.items?.length > 0;
+  const reloj = relojMexico(ahora);
   const gracias = estado?.tipo === "venta_terminada";
+  const carrito = estado?.tipo === "carrito" ? estado : null;
 
   const entrarPantallaCompleta = () => {
     try { document.documentElement.requestFullscreen?.(); } catch (_) { /* noop */ }
@@ -398,7 +441,7 @@ export default function PantallaCliente() {
   return (
     <div
       onDoubleClick={entrarPantallaCompleta}
-      style={{ position: "fixed", inset: 0, background: T.tinta, overflow: "hidden", cursor: punteroVisible ? "default" : "none", fontFamily: "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}
+      style={{ position: "fixed", inset: 0, background: T.fondo, overflow: "hidden", cursor: punteroVisible ? "default" : "none", fontFamily: "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}
     >
       <div
         style={{
@@ -413,33 +456,29 @@ export default function PantallaCliente() {
           fontVariantNumeric: "tabular-nums",
           display: "flex",
           overflow: "hidden",
+          background: T.fondo,
         }}
       >
-        {conVenta || gracias ? (
-          <>
-            <div style={{ width: 1280, boxSizing: "border-box", padding: "40px 48px", background: T.fondo, display: "flex", flexDirection: "column", gap: 28 }}>
-              <Logo />
-              <div style={{ flex: "1 1 auto", borderRadius: 24, overflow: "hidden", minHeight: 0 }}>
-                <Carrusel diapositivas={diapositivas} compacta />
-              </div>
-              <TarjetaInferior extras={extras} />
-            </div>
-            {gracias ? <Gracias venta={estado} /> : <TuCompra estado={estado} />}
-          </>
-        ) : (
-          <div style={{ position: "relative", width: W, height: H }}>
-            <Carrusel diapositivas={diapositivas} />
-            <div style={{ position: "absolute", top: 36, left: 48, padding: "12px 20px", borderRadius: 16, background: "rgba(0,21,52,.72)" }}>
-              <Logo claro size={40} />
-            </div>
+        <div style={{ width: 1280, boxSizing: "border-box", padding: "36px 48px 40px", display: "flex", flexDirection: "column", gap: 24 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <Logo />
+            <Reloj ahora={ahora} />
           </div>
-        )}
+          <div style={{ flex: "1 1 auto", borderRadius: 24, overflow: "hidden", minHeight: 0 }}>
+            <Carrusel diapositivas={diapositivas} compacta />
+          </div>
+          <FranjaMedico extras={extras} reloj={reloj} />
+        </div>
+        <div style={{ width: 640, boxSizing: "border-box", padding: "40px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
+          <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5, paddingBottom: 18, borderBottom: `1px solid ${T.borde}` }}>Tu compra</div>
+          {gracias ? <Gracias venta={estado} /> : <TuCompra estado={carrito} />}
+        </div>
       </div>
       {!pantallaCompleta && punteroVisible ? (
         <button
           type="button"
           onClick={entrarPantallaCompleta}
-          style={{ position: "fixed", right: 24, bottom: 24, padding: "14px 22px", borderRadius: 12, border: 0, background: "#FFFFFF", color: T.tinta, fontSize: 16, fontWeight: 700, cursor: "pointer", boxShadow: "0 6px 20px rgba(0,0,0,.25)" }}
+          style={{ position: "fixed", right: 24, bottom: 24, padding: "14px 22px", borderRadius: 12, border: 0, background: T.tinta, color: "#FFFFFF", fontSize: 16, fontWeight: 700, cursor: "pointer", boxShadow: "0 6px 20px rgba(0,0,0,.25)" }}
         >
           Pantalla completa
         </button>

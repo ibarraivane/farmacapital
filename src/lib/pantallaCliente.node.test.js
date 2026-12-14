@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -89,12 +89,52 @@ describe("pantallaCliente", async () => {
     ];
     const extras = { promos: [{ productoId: "131", nombre: "Gelubrin" }], consulta: { precio: 80, disponible: true } };
     const d = armarDiapositivas({ banners, extras, hoyISO: "2026-12-13" });
-    assert.deepEqual(d.map((x) => x.key), ["banner-3", "banner-2", "promo-131", "consulta"]);
+    assert.deepEqual(d.map((x) => x.key), ["banner-3", "banner-2", "promo-131"]);
     assert.equal(d[1].tipo, "video");
     assert.equal(d[1].poster, "p.png");
 
     const soloHero = armarDiapositivas({ banners: [banners[0]], extras: null, hoyISO: "2026-12-13" });
     assert.deepEqual(soloHero.map((x) => x.key), ["banner-1"]);
+  });
+
+  it("pago: el cambio y lo que falta, en vivo mientras se teclea", () => {
+    assert.deepEqual(resumenPago({ metodo: "efectivo", recibido: 600, aCobrar: 593 }, 593), { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 593, recibido: 600, cambio: 7, falta: null });
+    assert.equal(resumenPago({ metodo: "efectivo", recibido: 500, aCobrar: 593 }, 593).falta, 93);
+    assert.equal(resumenPago({ metodo: "efectivo", recibido: "", aCobrar: 593 }, 593).recibido, null);
+    assert.equal(resumenPago({ metodo: "tarjeta", recibido: 600 }, 593).cambio, null);
+    assert.equal(resumenPago({ metodo: "mixto", recibido: 200, parteEfectivo: 193, aCobrar: 593 }, 593).cambio, 7);
+    assert.equal(resumenPago(null, 10), null);
+    const s = snapshotCarrito({ cart: [], desglose: new Map(), importeLinea, total: 0, ahorro: 0, puntos: 0, cliente: null, pago: { metodo: "tarjeta" } });
+    assert.equal(s.pago.etiqueta, "Tarjeta");
+  });
+
+  it("médico: disponible, atendiendo o fuera de horario", () => {
+    const L = 1, S = 6, D = 0;
+    assert.equal(estadoMedico({ dia: L, minuto: 16 * 60 }, false).estado, "disponible");
+    assert.equal(estadoMedico({ dia: L, minuto: 16 * 60 }, true).estado, "en_consulta");
+    assert.equal(estadoMedico({ dia: L, minuto: 10 * 60 }, false).detalle, "Llega hoy a las 3:00 pm.");
+    assert.equal(estadoMedico({ dia: L, minuto: 22 * 60 + 30 }, false).detalle, "Regresa mañana a las 3:00 pm.");
+    assert.equal(estadoMedico({ dia: S, minuto: 9 * 60 }, false).estado, "disponible");
+    assert.equal(estadoMedico({ dia: S, minuto: 15 * 60 }, false).detalle, "Regresa el lunes a las 3:00 pm.");
+    assert.equal(estadoMedico({ dia: D, minuto: 12 * 60 }, false).detalle, "Regresa mañana a las 3:00 pm.");
+    const r = relojMexico(new Date("2026-12-14T22:00:00Z")); // lunes 16:00 CDMX
+    assert.deepEqual(r, { dia: 1, minuto: 16 * 60 });
+  });
+
+  it("consulta en curso: iniciada hoy y sin terminar", () => {
+    const hoy = "2026-12-14";
+    assert.equal(hayConsultaEnCurso([{ fecha: hoy, estado: "confirmada", confirmada_inicio_at: "x" }], hoy), true);
+    assert.equal(hayConsultaEnCurso([{ fecha: hoy, estado: "confirmada", confirmada_inicio_at: "x", consulta_fin_at: "y" }], hoy), false);
+    assert.equal(hayConsultaEnCurso([{ fecha: hoy, estado: "completada", confirmada_inicio_at: "x" }], hoy), false);
+    assert.equal(hayConsultaEnCurso([{ fecha: "2026-12-13", estado: "confirmada", confirmada_inicio_at: "x" }], hoy), false);
+    assert.equal(hayConsultaEnCurso([], hoy), false);
+  });
+
+  it("extras lleva al médico sin datos de más", () => {
+    const e = snapshotExtras({ promosFranja: [], precioConsulta: 80, medico: { nombre: "Andrik Rodrigo Pérez Chávez", especialidad: "Medicina general", cedula: "12902081", porcentaje: 0, modelo_pago: "salario" }, enConsulta: true });
+    assert.deepEqual(e.medico, { nombre: "Andrik Rodrigo Pérez Chávez", especialidad: "Medicina general", cedula: "12902081" });
+    assert.equal(e.enConsulta, true);
+    assert.ok(!JSON.stringify(e).includes("salario"));
   });
 
   it("utilidades", () => {
