@@ -7,6 +7,7 @@ import {
   etiquetaGrupo,
   SIN_PRINCIPIO,
   subtituloResultado,
+  sugerenciasPorCaducar,
   textoContenido,
 } from "./recetaBuscador";
 import { aplicarChip, chipActivo, filasDesdeReceta } from "./indicacionesRapidas";
@@ -87,6 +88,18 @@ describe("indicaciones rápidas", () => {
 });
 
 describe("recetaBuscador v2 (caducidad y grupos)", () => {
+  test("la línea toma a lo más 3 medicamentos que vencen en 90 días", () => {
+    const out = sugerenciasPorCaducar([
+      { id: 1, nombre: "Crema Nivea", forma_farmaceutica: "Crema", existencia: 2, caducidad_proxima: "2027-03-01", dias_para_vencer: 40 },
+      { id: 2, nombre: "Exbufen apixabán", forma_farmaceutica: "Tabletas", requiere_receta: true, existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+      { id: 3, nombre: "Aliren jarabe 60 mL", forma_farmaceutica: "Jarabe", existencia: 1, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+      { id: 4, nombre: "Viejo", forma_farmaceutica: "Tabletas", existencia: 1, caducidad_proxima: "2027-06-01", dias_para_vencer: 170 },
+      { id: 5, nombre: "Sin stock", forma_farmaceutica: "Tabletas", existencia: 0, caducidad_proxima: "2027-02-01", dias_para_vencer: 20 },
+    ]);
+    expect(out.map((x) => x.etiqueta)).toEqual(["Exbufen apixabán", "Aliren jarabe"]);
+    expect(out[0].mes).toBe("feb");
+  });
+
   test("USAR PRIMERO ≤180 días, normal >180, sin fecha en ámbar", () => {
     const a = etiquetaCaducidad({ caducidad_proxima: "2026-12-31", dias_para_vencer: 27 });
     expect(a.tipo).toBe("usar_primero");

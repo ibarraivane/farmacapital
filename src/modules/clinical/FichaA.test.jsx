@@ -33,14 +33,15 @@ beforeEach(() => {
 });
 
 describe("Buscador A", () => {
-  it("muestra el grupo, la etiqueta USAR PRIMERO y la caducidad faltante; elegir devuelve el producto", async () => {
+  it("muestra el grupo y la caducidad en chico, sin el sello de usar primero", async () => {
     const onElegir = jest.fn();
     render(
       <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} />
     );
     fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "naproxeno" } });
     await waitFor(() => expect(screen.getByText("Alliviax")).toBeInTheDocument());
-    expect(screen.getByText(/USAR PRIMERO/)).toBeInTheDocument();
+    expect(screen.queryByText(/USAR PRIMERO/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Vence ene 2027/)).toBeInTheDocument();
     expect(screen.getByText("Sin fecha de caducidad")).toBeInTheDocument();
     expect(screen.getByText("Contenido sin capturar")).toBeInTheDocument();
     expect(screen.getByText(/No está aquí/)).toBeInTheDocument();
@@ -61,6 +62,28 @@ describe("Buscador A", () => {
     await waitFor(() => expect(screen.getByText("Recetar de todos modos")).toBeInTheDocument());
     fireEvent.click(screen.getByText("Recetar de todos modos"));
     expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 9 }), { alergiaConfirmada: true });
+  });
+});
+
+describe("línea por caducar", () => {
+  const porCaducar = [
+    { id: 20513, nombre: "Exbufen apixabán", marca: "Exbufen", forma_farmaceutica: "Tabletas", requiere_receta: true, existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+    { id: 935, nombre: "Keraffler ketotifeno", marca: "Loeffler", principio_activo: "Ketotifeno", forma_farmaceutica: "Solución", existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+    { id: 20393, nombre: "Aliren jarabe 60 mL", marca: "Aliren", forma_farmaceutica: "Jarabe", existencia: 1, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
+  ];
+
+  it("se ve vacía la búsqueda y desaparece al escribir", async () => {
+    const onElegir = jest.fn();
+    render(
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} porCaducar={porCaducar} />
+    );
+    expect(screen.getByTestId("por-caducar")).toHaveTextContent("Por caducar");
+    expect(screen.getByTestId("por-caducar")).toHaveTextContent("Exbufen apixabán");
+    expect(screen.getByTestId("por-caducar")).toHaveTextContent("feb");
+    fireEvent.click(screen.getByRole("button", { name: "Exbufen apixabán" }));
+    expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 20513 }), { alergiaConfirmada: false });
+    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "a" } });
+    expect(screen.queryByTestId("por-caducar")).not.toBeInTheDocument();
   });
 });
 
