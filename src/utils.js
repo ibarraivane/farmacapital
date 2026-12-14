@@ -137,6 +137,10 @@ export const primerNombre = (nombre) => {
   return s.split(/\s+/)[0];
 };
 
+/** Nombre del perfil para mostrar. La clave interna "doctora" se queda igual
+ *  (permisos y base); en pantalla se lee «médico». */
+export const etiquetaRol = (rol) => (rol === "doctora" ? "médico" : rol || "");
+
 /** "Hola Juan" para barras laterales / cabeceras; sin nombre → "Hola". */
 export const saludoUsuario = (nombre) => {
   const p = primerNombre(nombre);

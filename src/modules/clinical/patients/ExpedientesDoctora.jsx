@@ -194,7 +194,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
       ) : !filtrados.length ? (
         <Box style={{ padding: 28, textAlign: "center", color: C.textMid }}>
           {pacientes.length === 0
-            ? "Aún no hay pacientes con consulta registrada. Aparecen aquí cuando la doctora termina una consulta o guarda diagnóstico en la ficha clínica."
+            ? "Aún no hay pacientes con consulta registrada. Aparecen aquí cuando el médico termina una consulta o guarda diagnóstico en la ficha clínica."
             : "Ningún paciente coincide con la búsqueda."}
         </Box>
       ) : (

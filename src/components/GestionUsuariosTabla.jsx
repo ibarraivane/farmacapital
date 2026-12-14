@@ -1,3 +1,4 @@
+import { etiquetaRol } from "../utils";
 import { C_LIGHT } from "../constants";
 import { Box, Tag, Btn, Modal } from "../ui";
 
@@ -58,7 +59,7 @@ export default function GestionUsuariosTabla({
           <>
             <div style={{ display: "grid", gap: 14, marginBottom: 18 }}>
               {campoDetalle("Acceso", etiquetaAcceso(detalleUsuario), C)}
-              {campoDetalle("Perfil", <Tag col={rolColor(detalleUsuario.rol, C)} sm>{detalleUsuario.rol}</Tag>, C)}
+              {campoDetalle("Perfil", <Tag col={rolColor(detalleUsuario.rol, C)} sm>{etiquetaRol(detalleUsuario.rol)}</Tag>, C)}
               {campoDetalle("Estado", <Tag col={detalleUsuario.activo ? C.green : C.red} sm>{detalleUsuario.activo ? "Activo" : "Inactivo"}</Tag>, C)}
               {campoDetalle("Notas", detalleUsuario.notas?.trim() || "Sin notas.", C)}
             </div>
@@ -85,7 +86,7 @@ export default function GestionUsuariosTabla({
                 <tr key={u.id}>
                   <td data-label="Nombre" data-primary style={{ padding: "10px 14px", color: C.text, fontWeight: 700, fontSize: 13 }}>{u.nombre}</td>
                   <td data-label="Acceso" style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{etiquetaAcceso(u)}</td>
-                  <td data-label="Perfil" style={{ padding: "10px 14px" }}><Tag col={rolColor(u.rol, C)} sm>{u.rol}</Tag></td>
+                  <td data-label="Perfil" style={{ padding: "10px 14px" }}><Tag col={rolColor(u.rol, C)} sm>{etiquetaRol(u.rol)}</Tag></td>
                   <td data-label="Notas" style={{ padding: "10px 14px", whiteSpace: "nowrap", width: 1 }}>
                     {String(u.notas || "").trim() ? (
                       <button

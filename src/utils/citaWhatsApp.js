@@ -40,7 +40,7 @@ export function buildCitaConfirmacionMessage({ nombre, fecha, hora, motivo, cita
     (folio ? `🔖 Folio: ${folio}\n` : "") +
     `🗓 Fecha: ${fechaTxt || fecha}\n` +
     `🕐 Hora: ${hora}\n` +
-    `👩‍⚕️ Médico general\n` +
+    `🩺 Médico general\n` +
     `📍 ${FARMACIA_FISCAL.direccion_comercial}\n` +
     `🗺 ${FARMACIA_FISCAL.maps_url}\n\n` +
     motivoLine +

@@ -3,7 +3,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import useSidebarBadges from "./hooks/useSidebarBadges";
 import { supabase, isSupabaseLocalMisconfigured } from "./supabase";
 import { C as _C, C_LIGHT, BRAND, NEG, NAV_ADMIN, NAV_VENDEDOR, NAV_DOCTORA, NAV_ITEMS, ADMIN_NAV_SECTIONS } from "./constants";
-import { $, dC, cC, abc, aCol, nCol, hashPwd, hashPwdLegacy, generateSalt, primerNombre, saludoUsuario, normalizarSesionLoginResp, getSessionToken, setSessionToken, writeAdminUser, readAdminUser, clearEmpleadoSession, esErrorSesionEmpleado, onSesionEmpleadoInvalida, telefonoMxValido, normalizarTelefonoMxGuardar } from "./utils";
+import { $, dC, cC, abc, aCol, nCol, hashPwd, hashPwdLegacy, generateSalt, primerNombre, saludoUsuario, etiquetaRol, normalizarSesionLoginResp, getSessionToken, setSessionToken, writeAdminUser, readAdminUser, clearEmpleadoSession, esErrorSesionEmpleado, onSesionEmpleadoInvalida, telefonoMxValido, normalizarTelefonoMxGuardar } from "./utils";
 import { validarPasswordTienda, PASSWORD_RULES_TEXT, PASSWORD_MIN_LENGTH } from "./utils/passwordPolicy";
 import { Logo, Box, Tag, Btn, Inp, KPI, KPI_ROW, Modal, NotificacionesToast, showToast, ToastProvider, ConfirmDialog, SkeletonTable, SkeletonKPIs, SkeletonCard, Paginador, GlobalHoverStyles } from "./ui";
 import { sincronizarVentasPendientes, contarVentasPendientes } from "./utils/offlineQueue";
@@ -110,7 +110,7 @@ function ModuleSkeleton() {
 }
 // ═══════════════════════════════════════════════════════════════
 // FARMACAPITAL — Sistema Admin v2
-// Login por perfil · Admin · Vendedor · Doctora
+// Login por perfil · Admin · Vendedor · Médico
 // Conectado a Supabase + Tienda en línea
 // ═══════════════════════════════════════════════════════════════
 
@@ -490,7 +490,7 @@ function AdminNavSidebar({active,setActive,negocio,setNegocio,usuario,onLogout,a
         </div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{color:C.text,fontWeight:700,fontSize:12,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{saludoUsuario(usuario.nombre)}</div>
-          <Tag col={rolColor} sm>{usuario.rol}</Tag>
+          <Tag col={rolColor} sm>{etiquetaRol(usuario.rol)}</Tag>
         </div>
       </div>
 
@@ -1696,7 +1696,7 @@ function GestionUsuarios({ showConfirm }){
           <select value={form.rol} onChange={e=>setForm(p=>({...p,rol:e.target.value}))}
             style={{width:"100%",background:C.bg,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,padding:"9px 13px",fontSize:13,outline:"none"}}>
             <option value="vendedor">🏪 Vendedor — POS + cobros</option>
-            <option value="doctora">👩‍⚕️ Doctora — Consultorio</option>
+            <option value="doctora">🩺 Médico — Consultorio</option>
             <option value="admin">👑 Admin — Acceso total</option>
           </select>
         </div>
@@ -1745,7 +1745,7 @@ function GestionUsuarios({ showConfirm }){
           <select value={editForm.rol} onChange={e=>setEditForm(p=>({...p,rol:e.target.value}))}
             style={{width:"100%",background:C.bg,border:`1px solid ${C.border}`,borderRadius:8,color:C.text,padding:"9px 13px",fontSize:13,outline:"none"}}>
             <option value="vendedor">🏪 Vendedor — POS + cobros</option>
-            <option value="doctora">👩‍⚕️ Doctora — Consultorio</option>
+            <option value="doctora">🩺 Médico — Consultorio</option>
             <option value="admin">👑 Admin — Acceso total</option>
           </select>
         </div>
@@ -1794,7 +1794,7 @@ function GestionUsuarios({ showConfirm }){
             <>
               <div style={{marginBottom:14, padding:"10px 12px", background:C.bg, border:`1px solid ${C.border}`, borderRadius:8}}>
                 <div style={{color:C.textMid, fontSize:11, fontWeight:700, letterSpacing:0.6, textTransform:"uppercase", marginBottom:4}}>
-                  Rol: {modulosModal.rol}
+                  Rol: {etiquetaRol(modulosModal.rol)}
                 </div>
                 <div style={{color:C.textDim, fontSize:12}}>
                   {tieneCustom

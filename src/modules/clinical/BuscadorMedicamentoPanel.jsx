@@ -472,7 +472,7 @@ export default function BuscadorMedicamentoPanel({
                   </div>
                   {sugeridaId != null && (
                     <p style={{ fontSize: 11, color: C.textMid, marginTop: 12 }}>
-                      La primera tarjeta es solo una sugerencia (lo que vence antes y hay en existencia). La elección siempre es de la doctora.
+                      La primera tarjeta es solo una sugerencia (lo que vence antes y hay en existencia). La elección siempre es del médico.
                     </p>
                   )}
                 </div>
