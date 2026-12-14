@@ -8,7 +8,7 @@ import { GRID_STACK_2COL } from "../../constants/layout";
 import { supabase } from "../../supabase";
 import { showToast } from "../../ui";
 import { fetchProductosConsumiblesConsultorio } from "../../utils/consumiblesConsultorio";
-import { citaPagoOk, citaEstaPagada, labelEstadoPagoCita } from "../../utils/consultaConstants";
+import { citaPagoOk, citaEstaPagada, labelEstadoPagoCita, CONSULTA_PRECIO_DEFAULT } from "../../utils/consultaConstants";
 import OnboardingTour from "../../components/OnboardingTour";
 import { CitaFichaModal } from "./CitaFichaDoctora";
 import { hoyISOMexico } from "../../lib/fecha";
@@ -480,6 +480,38 @@ function Procedimientos({ readOnly }) {
 
   useEffect(() => { fetchProcs(); }, [fetchProcs]);
 
+  const [precioConsulta, setPrecioConsulta] = useState(String(CONSULTA_PRECIO_DEFAULT));
+  const [guardandoConsulta, setGuardandoConsulta] = useState(false);
+  useEffect(() => {
+    if (readOnly) return;
+    supabase.from("configuracion").select("valor").eq("clave", "precio_consulta").maybeSingle()
+      .then(({ data }) => {
+        if (data?.valor != null && String(data.valor).trim() !== "") setPrecioConsulta(String(data.valor));
+      });
+  }, [readOnly]);
+
+  const guardarPrecioConsulta = async () => {
+    const n = parseFloat(precioConsulta);
+    if (!Number.isFinite(n) || n < 0) {
+      showToast("Escribe un precio de consulta válido.", "warning");
+      return;
+    }
+    setGuardandoConsulta(true);
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    const { data, error } = await supabase.rpc("empleado_upsert_configuracion", {
+      p_session_token: tok,
+      p_clave: "precio_consulta",
+      p_valor: String(n),
+    });
+    setGuardandoConsulta(false);
+    if (error || data?.success === false) {
+      showToast("No se pudo guardar el precio de la consulta.", "error");
+      return;
+    }
+    setPrecioConsulta(String(n));
+    showToast("Precio de la consulta guardado. Caja cobra este monto.", "success");
+  };
+
   const toggleActivo = async (p) => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
     await supabase.rpc("admin_toggle_procedimiento_medico", {
@@ -491,9 +523,33 @@ function Procedimientos({ readOnly }) {
   return (
     <div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
-        <div style={{color:C.textMid,fontSize:12}}>{procs.length} procedimientos</div>
+        <div style={{color:C.textMid,fontSize:12,lineHeight:1.4,maxWidth:520}}>
+          {procs.length} procedimientos. Este precio es el que se cobra en caja.
+        </div>
         {!readOnly && <button style={btnPrimary} onClick={()=>setModal({})}>➕ Nuevo procedimiento</button>}
       </div>
+      {!readOnly && (
+        <div style={{display:"flex",alignItems:"flex-end",gap:10,flexWrap:"wrap",marginBottom:16,padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,background:C.card}}>
+          <div>
+            <label style={mkLabelStyle(C)}>PRECIO DE LA CONSULTA</label>
+            <input
+              className="farmacapital-field-input"
+              type="number"
+              min="0"
+              step="1"
+              value={precioConsulta}
+              onChange={(e) => setPrecioConsulta(e.target.value)}
+              style={{...mkInputStyle(C), width:140}}
+            />
+          </div>
+          <button type="button" style={btnPrimary} disabled={guardandoConsulta} onClick={guardarPrecioConsulta}>
+            {guardandoConsulta ? "Guardando…" : "Guardar consulta"}
+          </button>
+          <span style={{color:C.textMid,fontSize:11,lineHeight:1.4,maxWidth:360}}>
+            Lo cobra caja al pasar la consulta. Los procedimientos de abajo se cobran aparte.
+          </span>
+        </div>
+      )}
       {loading ? <div style={{color:C.textMid,textAlign:"center",padding:40}}>Cargando…</div> : (
         <div style={{overflowX:"auto",borderRadius:12,border:`1px solid ${C.border}`}}>
           <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>

@@ -87,7 +87,7 @@ export const NAV_ITEMS = [
   // ══ OPERACIONES ═══════════════════════════
   {id:"caja",       icon: Wallet,          label:"Corte de Caja"},
   {id:"cons",       icon: Stethoscope,     label:"Consultorio"},
-  {id:"config_cons",icon: SlidersHorizontal,label:"Metas y Precios"},
+  {id:"config_cons",icon: SlidersHorizontal,label:"Metas"},
   {id:"cli",        icon: Users,           label:"Clientes & Puntos"},
   // ══ EQUIPO ════════════════════════════════
   {id:"rrhh",       icon: UserCog,         label:"RR.HH."},

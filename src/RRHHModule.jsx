@@ -810,7 +810,7 @@ export default function RRHHModule() {
       <h2 style={{margin:"0 0 8px",color:C.text,fontSize:16,fontWeight:800}}>💰 Comisiones por ventas</h2>
       <p style={{margin:0,color:C.textMid,fontSize:13,lineHeight:1.45}}>
         Los bonos están apagados: ahora solo se paga salario base. Enciéndelos en{" "}
-        <strong>Metas y Precios → Bonos</strong> cuando el equipo esté listo.
+        <strong>Metas → Bonos</strong> cuando el equipo esté listo.
       </p>
     </div>
     )}

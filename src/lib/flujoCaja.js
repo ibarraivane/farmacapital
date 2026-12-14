@@ -22,7 +22,7 @@ export function textoOrigenPiso(bundle) {
     ? saldo.toLocaleString("es-MX", { style: "currency", currency: "MXN" })
     : "";
   if (b.origen_piso === "config") {
-    return `Piso ${fecha}${semilla ? ` · semilla ${semilla}` : ""} (override en Metas y Precios). Entró = cortes. Nómina se teclea.`;
+    return `Piso ${fecha}${semilla ? ` · semilla ${semilla}` : ""} (override en Metas). Entró = cortes. Nómina se teclea.`;
   }
   return `Piso ${fecha}${semilla ? ` · semilla ${semilla}` : ""} (primera apertura con fondo). Entró = cortes. Nómina se teclea: RRHH no tiene filas.`;
 }

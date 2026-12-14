@@ -584,7 +584,7 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
           </p>
           {typeof setPage === "function" ? (
             <Btn ol col={BRAND.primary} onClick={() => irAjustesFinanzas(setPage)}>
-              Ajuste opcional en Metas y Precios
+              Ajuste opcional en Metas
             </Btn>
           ) : null}
         </Box>
@@ -612,7 +612,7 @@ export default function FlujoCajaTab({ usuario, setPage, showConfirm, demoBundle
         <span>{leyenda}</span>
         <Fold title="ⓘ Cómo se calcula">
           Lo que entra sale de los cortes de caja. El punto de partida es la primera apertura con fondo
-          {bundle.origen_piso === "config" ? " (o el ajuste que pusiste en Metas y Precios)" : ""}.
+          {bundle.origen_piso === "config" ? " (o el ajuste que pusiste en Metas)" : ""}.
           {bundle.recortado_por_fondo ? " El período se recorta al día de esa apertura." : ""}
           {" "}Las compras de Recibir y los gastos fijos (sueldos, suscripciones) se registran solos.
         </Fold>

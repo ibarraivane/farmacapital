@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Award, Banknote, CircleDollarSign, HeartPulse, Hourglass, SlidersHorizontal, Stethoscope, Syringe, TrendingUp, UserRound } from "lucide-react";
+import { Award, Banknote, HeartPulse, Hourglass, SlidersHorizontal, Stethoscope, Syringe, TrendingUp, UserRound } from "lucide-react";
 import { C_LIGHT } from "./constants";
 import { DashboardTabsRail } from "./DashboardModule";
 import { SegmentedNav } from "./components/SegmentedNav";
@@ -61,15 +61,14 @@ export default function DashboardTabsPreview() {
       </div>
 
       <div style={{ marginTop: 36 }}>
-        <PageHero Icon={SlidersHorizontal} style={{ marginBottom: 16 }}>Metas y Precios</PageHero>
+        <PageHero Icon={SlidersHorizontal} style={{ marginBottom: 16 }}>Metas</PageHero>
         <SegmentedNav
           size="md"
           activation="auto"
-          ariaLabel="Secciones de metas y precios"
+          ariaLabel="Secciones de metas"
           value={metasTab}
           onChange={setMetasTab}
           items={[
-            { id: "servicios", label: "Precios de servicios", Icon: CircleDollarSign },
             { id: "ventas", label: "Metas de ventas", Icon: TrendingUp },
             { id: "bonos", label: "Bonos por desempeño", Icon: Award },
             { id: "cons", label: "Metas del consultorio", Icon: Stethoscope },

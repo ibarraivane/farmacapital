@@ -16,7 +16,7 @@
 export const MODULOS_BLOQUEADOS_VENDEDOR = [
   "dash",         // Dashboard con datos sensibles del negocio
   "rrhh",         // RR.HH. / nómina
-  "config_cons",  // Metas y Precios
+  "config_cons",  // Metas
   "promo",        // Promociones
   "fact",         // Facturación CFDI
   "banners",      // Banners de la tienda online

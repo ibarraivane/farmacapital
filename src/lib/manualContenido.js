@@ -394,7 +394,7 @@ export const TEMAS = [
     titulo: "Consultorio (configuración)",
     resumen: "Armado del consultorio. La doctora usa Agenda médica y Expedientes.",
     pasos: [
-      "Consultorio para configuración. Metas y precios de consulta están en Metas y Precios.",
+      "Consultorio → Procedimientos para el precio de la consulta y de cada procedimiento. Las metas están en Metas.",
       "No confundir con Recibir mercancía.",
     ],
   },
@@ -405,7 +405,7 @@ export const TEMAS = [
     titulo: "Metas y precios (consulta)",
     resumen: "Honorarios y metas del consultorio. No es el PVP de farmacia.",
     pasos: [
-      "Metas y Precios.",
+      "Metas.",
       "Ahí se define lo que se cobra por consulta, no el [[pvp]] del anaquel.",
     ],
   },
