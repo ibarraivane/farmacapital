@@ -49,28 +49,45 @@ export function festivoMedico(iso) {
 /**
  * $12,000 es un mes en el que pasa todos sus días (lunes a sábado).
  * Si un festivo cae en ese horario, el corte de ese mes no es el salario completo.
+ * Con `desde` (fecha de ingreso), los días antes de que entrara tampoco cuentan.
+ * El valor de cada día es salario / días de lunes a sábado del mes completo.
  */
-export function salarioMedicoDelMes({ salarioMensual, mes } = {}) {
+export function salarioMedicoDelMes({ salarioMensual, mes, desde } = {}) {
   const ym = String(mes || "").slice(0, 7);
   const [y, m] = ym.split("-").map(Number);
   const completo = round2(Math.max(0, Number(salarioMensual) || 0));
   if (!y || !m) {
-    return { salario: completo, completo, horario: 0, trabaja: 0, noPasa: [], esCompleto: true };
+    return { salario: completo, completo, horario: 0, trabaja: 0, noPasa: [], antesIngreso: 0, ingreso: null, esCompleto: true };
   }
+  const ingreso = /^\d{4}-\d{2}-\d{2}/.test(String(desde || "")) ? String(desde).slice(0, 10) : null;
   const ultimo = new Date(Date.UTC(y, m, 0, 12)).getUTCDate();
   const delMes = festivosMedicoAnio(y).filter((f) => f.fecha.startsWith(ym));
   let horario = 0;
+  let antesIngreso = 0;
   const noPasa = [];
   for (let d = 1; d <= ultimo; d += 1) {
     const fecha = isoUtc(y, m, d);
     if (dowUtc(fecha) === 0) continue;
     horario += 1;
+    if (ingreso && fecha < ingreso) {
+      antesIngreso += 1;
+      continue;
+    }
     const fest = delMes.find((f) => f.fecha === fecha);
     if (fest) noPasa.push(fest);
   }
-  const trabaja = horario - noPasa.length;
+  const trabaja = horario - antesIngreso - noPasa.length;
   const salario = horario > 0 ? round2((completo * trabaja) / horario) : 0;
-  return { salario, completo, horario, trabaja, noPasa, esCompleto: noPasa.length === 0 };
+  return {
+    salario,
+    completo,
+    horario,
+    trabaja,
+    noPasa,
+    antesIngreso,
+    ingreso: antesIngreso > 0 ? ingreso : null,
+    esCompleto: trabaja === horario,
+  };
 }
 
 function round2(n) {
@@ -78,10 +95,10 @@ function round2(n) {
 }
 
 /**
- * @param {{ salario?: number, precioConsulta?: number, mes?: string, dias?: { fecha: string, consultas?: number, monto?: number }[] }} input
+ * @param {{ salario?: number, precioConsulta?: number, mes?: string, fechaIngreso?: string, dias?: { fecha: string, consultas?: number, monto?: number }[] }} input
  */
-export function resumenCorteMensual({ salario, precioConsulta, mes, dias } = {}) {
-  const delMes = mes ? salarioMedicoDelMes({ salarioMensual: salario, mes }) : null;
+export function resumenCorteMensual({ salario, precioConsulta, mes, dias, fechaIngreso } = {}) {
+  const delMes = mes ? salarioMedicoDelMes({ salarioMensual: salario, mes, desde: fechaIngreso }) : null;
   const base = delMes ? delMes.salario : round2(Math.max(0, Number(salario) || 0));
   const precio = Number(precioConsulta) > 0 ? round2(precioConsulta) : 80;
   let acumulado = 0;
@@ -117,6 +134,8 @@ export function resumenCorteMensual({ salario, precioConsulta, mes, dias } = {})
     diasHorario: delMes ? delMes.horario : 0,
     diasTrabaja: delMes ? delMes.trabaja : 0,
     noPasa: delMes ? delMes.noPasa : [],
+    ingreso: delMes ? delMes.ingreso : null,
+    diasAntesIngreso: delMes ? delMes.antesIngreso : 0,
     esCompleto: delMes ? delMes.esCompleto : true,
   };
 }
