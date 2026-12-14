@@ -100,7 +100,7 @@ export default function AjustesCorteModal({ corte, onClose, onCambio }) {
   const colorDif = (d) => (Math.abs(d) < 0.5 ? C.green : d > 0 ? C.amber : C.red);
 
   return (
-    <Modal open={Boolean(corte)} onClose={onClose} title={`Ajustar corte · ${corte.cajero || ""} ${corte.turno || ""}`}>
+    <Modal open={Boolean(corte)} onClose={onClose} title={`Ajustar corte · ${corte.cajero || ""}`}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: "min(480px, 88vw)" }}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
           <span>Diferencia registrada <strong style={{ color: colorDif(registrada) }}>{fmt(registrada)}</strong></span>
