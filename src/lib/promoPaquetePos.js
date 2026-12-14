@@ -33,6 +33,8 @@ export function indexarPromosPos(respuesta) {
       precioUnitarioPromo: centavos(p.precio_unitario_promo ?? paquete / piezas),
       precioRegular: centavos(p.precio_regular),
       max: Math.max(1, parseInt(p.max_paquetes_por_ticket, 10) || 1),
+      // false = aplica en mostrador pero no se anuncia en la pantalla del cliente.
+      anunciar: p.anunciar !== false,
     });
   }
   return m;

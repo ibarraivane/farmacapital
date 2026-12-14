@@ -21,16 +21,24 @@ Siempre dividida en tres partes:
 Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le paga al médico.
 
 ## Pantalla vertical (32", 1080×1920)
-Si la pantalla está de pie (más alta que ancha), la página cambia sola al diseño vertical. Se puede forzar con `?modo=vertical` o `?modo=horizontal`.
+Si la pantalla está de pie (más alta que ancha), la página cambia sola al diseño vertical. Se puede forzar con `?modo=vertical` o `?modo=horizontal`. Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
 
-De arriba abajo:
-1. **Logo y hora.**
-2. **Video**: los banners de la zona «🖥 Pantalla del cliente». Ocupa todo el ancho; recomendado **cuadrado 1080×1080**, MP4 H.264, 10–15 s, sin audio. Arriba y abajo se recorta un poco: los textos van al centro.
-3. **Miércoles de promos**: las promos de mostrador de hoy; los días sin promo anuncia las del próximo día que tenga («Este miércoles 16 de diciembre»), con `empleado_promos_pos_proximas`.
-4. **Tu compra** (solo mientras se cobra): últimas 4 líneas, cantidad × precio, importe, descuento por línea, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
-5. **Consultorio**: verde (disponible), ámbar (atendiendo) o gris (cerrado). «Dr.» + primer nombre y apellidos, especialidad, consulta y horario. **Sin cédula.**
+**Estados**
+- **Sin venta:** los anuncios ocupan toda la pantalla, menos la barra del médico de abajo (100 px). Encima, el logo oficial y la hora.
+- **Cobrando** (al escanear el primer producto): los anuncios se comprimen y entra desde abajo «Tu compra» (420 px): últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+- **Gracias:** «¡Gracias por tu visita!» durante **8 s**, con total, lo que pagó, cambio y ahorro. «Ganaste X puntos» **solo** si el cliente está registrado con teléfono; si no, invita a registrarse. Después regresa sola a «sin venta».
 
-Al cobrar sale la animación **«¡Gracias por tu visita!»** (palomita que se dibuja, total, lo que pagó, su cambio, lo que ahorró y sus puntos) durante 10 s, y se desvanece.
+**Barra del médico** (siempre abajo): verde disponible, ámbar atendiendo, gris cerrado; «Dr.» + nombre y consulta $80. Sin cédula.
+
+**Rotación de anuncios** (15 s cada uno; patente/genérico 14 s):
+1. Miércoles de promos: **solo el día de la promo**. Salen las promos de mostrador de hoy, menos las marcadas `promos_pos_paquete.anunciar = false` (Ketorolaco).
+2. Consulta médica: precio de la consulta, horario y médico. **Nunca «Sin cita».**
+3. Servicios: precios de `pantalla_servicios_publicos()` (presión, glucometría, oximetría, inyección, nebulización, certificado).
+4. Patente y genéricos.
+5. Medicamentos por pedido.
+6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente» (video **cuadrado 1080×1080**, MP4 H.264, 10–15 s, sin audio).
+
+**Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
 
 ## Cómo funciona
 - El POS y la pantalla son **dos ventanas del mismo Chrome**, en la misma computadora y con la misma cuenta de Chrome. Se comunican dentro de la computadora (`BroadcastChannel`), así que la venta se sigue viendo aunque se caiga el internet.
@@ -46,10 +54,10 @@ Al cobrar sale la animación **«¡Gracias por tu visita!»** (palomita que se d
 Crear un acceso directo en la carpeta de inicio (`Win + R` → `shell:startup`) con este destino:
 
 ```
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --app=https://www.farmacapital.mx/pantalla-cliente --start-fullscreen
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --app=https://www.farmacapital.mx/pantalla-cliente --start-fullscreen --autoplay-policy=no-user-gesture-required
 ```
 
-Chrome recuerda en qué monitor quedó la ventana. No usar `--user-data-dir` ni una ventana de incógnito: la pantalla tiene que estar en el mismo perfil de Chrome que el POS, o no recibe la venta.
+Chrome recuerda en qué monitor quedó la ventana. `--autoplay-policy=no-user-gesture-required` deja que la música suene sin tocar la pantalla; sin esa opción empieza al primer clic. No usar `--user-data-dir` ni una ventana de incógnito: la pantalla tiene que estar en el mismo perfil de Chrome que el POS, o no recibe la venta.
 
 ## Cambiar lo que se ve
 Admin → **Banners** → «+ Nuevo banner» → Zona: **🖥 Pantalla del cliente (mostrador)**.

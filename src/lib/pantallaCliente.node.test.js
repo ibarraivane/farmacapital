@@ -39,7 +39,7 @@ describe("pantallaCliente", async () => {
     assert.equal(s.ahorro, 15);
     assert.equal(s.total, 596);
     assert.equal(s.puntos, 59);
-    assert.deepEqual(s.cliente, { nombre: "María G.", puntos: 1240 });
+    assert.deepEqual(s.cliente, { nombre: "María G.", puntos: 1240, registrado: true });
 
     const json = JSON.stringify(s);
     for (const prohibido of ["costo", "lote", "5512345678", "telefono"]) {
@@ -54,14 +54,26 @@ describe("pantallaCliente", async () => {
     assert.equal(s.cliente, null);
   });
 
-  it("venta terminada lleva cambio y puntos solo con cliente", () => {
+  it("venta terminada: puntos solo con cliente registrado con teléfono", () => {
     const sin = snapshotVentaTerminada({ total: 120, recibido: 200, cambio: 80, ptsG: 12 });
     assert.equal(sin.cambio, 80);
     assert.equal(sin.puntos, 0);
-    const con = snapshotVentaTerminada({ total: 120, ptsG: 12, cli: { nombre: "Juan Pérez" } });
+    const con = snapshotVentaTerminada({ total: 120, ptsG: 12, cli: { nombre: "Juan Pérez", telefono: "55 1234 5678" } });
     assert.equal(con.puntos, 12);
     assert.equal(con.recibido, null);
-    assert.deepEqual(con.cliente, { nombre: "Juan P." });
+    assert.deepEqual(con.cliente, { nombre: "Juan P.", registrado: true });
+    assert.equal(JSON.stringify(con).includes("5678"), false);
+    const sinTel = snapshotVentaTerminada({ total: 120, ptsG: 12, cli: { nombre: "Juan Pérez" } });
+    assert.equal(sinTel.puntos, 0);
+    assert.deepEqual(sinTel.cliente, { nombre: "Juan P.", registrado: false });
+  });
+
+  it("la promo que no se anuncia llega marcada", () => {
+    const m = indexarPromosPos({ promos: [{ promo_id: 2, producto_id: 934, etiqueta: "2da al 50%", piezas: 2, precio_paquete: 27, precio_regular: 36, anunciar: false }] });
+    assert.equal(m.get("934").anunciar, false);
+    const franja = promosParaFranja(m, [{ id: 934, nombre: "Ketorolaco" }], [], new Map(), () => 9);
+    const e = snapshotExtras({ promosFranja: franja });
+    assert.equal(e.promos[0].anunciar, false);
   });
 
   it("extras: promos con stock y consulta", () => {
