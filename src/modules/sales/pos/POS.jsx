@@ -38,6 +38,7 @@ import PosAtencionRapida from "./PosAtencionRapida";
 import { IconoAnaquel, IconoBlister, IconoBolsa, IconoBuscar, IconoCaja, IconoChevron, IconoPieza, filaIconoBtn } from "../../../components/pos/PosIconos";
 import { cobroLinea, pesoPublico } from "../../../utils/pesoPublico";
 import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, faltanteParaPromo, promosParaFranja, debeRecordarPromos } from "../../../lib/promoPaquetePos";
+import { crearEmisorPantalla, snapshotCarrito, snapshotVentaTerminada, snapshotExtras, firmaMensaje, RUTA_PANTALLA } from "../../../lib/pantallaCliente";
 import PosPromosHoy from "./PosPromosHoy";
 import PrecioOferta from "../../../components/PrecioOferta";
 import { precioLineaCajaPos, ordenarLotesFefo, resumenFefoMostrador } from "../../../lib/precioVentaExclusivo";
@@ -2453,6 +2454,40 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   }
   const ptsG  = Math.floor(sub/10);
   const total = sub;
+
+  // Pantalla del cliente (segundo monitor): se le manda el carrito, el cobro y las promos del día.
+  // Solo datos del ticket: nada de costos, lotes ni stock (ver src/lib/pantallaCliente.js).
+  const pantallaRef = useRef(null);
+  const pantallaFirmaRef = useRef({ estado: "", extras: "", tipo: "" });
+  useEffect(() => {
+    pantallaRef.current = crearEmisorPantalla();
+    return () => { pantallaRef.current?.cerrar(); pantallaRef.current = null; };
+  }, []);
+  const enviarPantalla = (msg, canal) => {
+    const firma = firmaMensaje(msg);
+    if (pantallaFirmaRef.current[canal] === firma) return;
+    pantallaFirmaRef.current[canal] = firma;
+    if (canal === "estado") pantallaFirmaRef.current.tipo = msg.tipo;
+    pantallaRef.current?.enviar(msg);
+  };
+  useEffect(() => {
+    if (!cart.length && pantallaFirmaRef.current.tipo === "venta_terminada") return; // deja ver el «gracias»
+    enviarPantalla(snapshotCarrito({ cart, desglose: desglosePromos, importeLinea: importeLineaNormal, total: sub, ahorro: ahorroPromos, puntos: ptsG, cliente: cli }), "estado");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart, desglosePromos, sub, ahorroPromos, ptsG, cli]);
+  useEffect(() => {
+    if (ticket) enviarPantalla(snapshotVentaTerminada(ticket), "estado");
+    else if (!cart.length) pantallaFirmaRef.current.tipo = "";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticket]);
+  useEffect(() => {
+    enviarPantalla(snapshotExtras({ promosFranja: franjaPromos, precioConsulta: config?.precio_consulta }), "extras");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [franjaPromos, config?.precio_consulta]);
+  const abrirPantallaCliente = () => {
+    const w = window.open(RUTA_PANTALLA, "farmacapital-pantalla-cliente", "popup,width=1280,height=720");
+    if (!w) showToast("Chrome bloqueó la ventana. Permite ventanas emergentes para este sitio.", "warning");
+  };
   const saldoCredito = parseFloat(cli?.saldo_credito || 0);
   const creditoTope = Math.min(saldoCredito, total);
   const creditoNum = usarCredito && creditoTope > 0
@@ -3863,6 +3898,19 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             whiteSpace:"nowrap",
             flexShrink:0,
           }}>⊞ Cerrar turno</button>
+          {!isMobilePos && (
+            <button type="button" onClick={abrirPantallaCliente} title="Abre la pantalla del cliente para el segundo monitor" style={{
+              padding:"6px 12px",
+              borderRadius:8,
+              border:`1px solid ${C.border}`,
+              background:"#fff",color:C.text,
+              fontSize: isNarrow ? 11 : 12,
+              fontWeight:700,
+              cursor:"pointer",
+              whiteSpace:"nowrap",
+              flexShrink:0,
+            }}>🖥 Pantalla cliente</button>
+          )}
         </div>
       </div>
       </div>

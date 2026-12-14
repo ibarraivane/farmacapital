@@ -880,7 +880,7 @@ function BannersAdmin(){
                 <div style={{fontWeight:800,color:C.text,fontSize:14}}>{(b.titulo&&String(b.titulo).trim())?b.titulo:"(Sin título)"}</div>
                 <div style={{color:C.textMid,fontSize:12,marginTop:2}}>{b.subtitulo} · {b.descripcion?.slice(0,60)}{b.descripcion?.length>60?"…":""}</div>
                 <div style={{color:C.textDim,fontSize:11,marginTop:4}}>
-                  {(b.slot==="strip"?"▤ Franja":b.slot==="tile"?"▦ Mosaico":b.slot==="popup"?"◉ Popup":"▶ Carrusel")} · Orden: {b.orden} · {b.pagina} · {b.cta}{b.video_url?" · ▶ Video":""}
+                  {(b.slot==="strip"?"▤ Franja":b.slot==="tile"?"▦ Mosaico":b.slot==="popup"?"◉ Popup":b.slot==="pantalla"?"🖥 Pantalla del cliente":b.slot==="semana"?"▣ Esta semana":"▶ Carrusel")} · Orden: {b.orden} · {b.pagina} · {b.cta}{b.video_url?" · ▶ Video":""}
                 </div>
               </div>
               <div style={{display:"flex",gap:8,flexShrink:0}}>
@@ -1107,6 +1107,7 @@ function BannersAdmin(){
                 <option value="tile">▦ Mosaico (bajo la barra de búsqueda)</option>
                 <option value="popup">◉ Popup de bienvenida (al entrar)</option>
                 <option value="semana">▣ Esta semana (plantillas, sin carrusel)</option>
+                <option value="pantalla">🖥 Pantalla del cliente (mostrador)</option>
               </select>
             </div>
             <div><label style={{color:C.textMid,fontSize:11,fontWeight:700,display:"block",marginBottom:3}}>COLOR DE FONDO (CSS gradient)</label><input style={inpS} value={form.bg||""} onChange={e=>setForm(p=>({...p,bg:e.target.value}))} placeholder="linear-gradient(...)"/></div>

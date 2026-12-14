@@ -102,6 +102,7 @@ export function bannersEstaSemana(banners, productosPorId, hoy = hoyISOMexico())
     .filter((b) => {
       const plantilla = plantillaBanner(b.plantilla);
       const slot = String(b.slot || "").toLowerCase();
+      if (slot === "pantalla") return false; // solo para /pantalla-cliente
       const esSemana = slot === "semana" || plantilla !== "imagen_propia";
       return esSemana && bannerVisibleEnTienda(b, productosPorId, hoy);
     })
