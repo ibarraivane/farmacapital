@@ -48,7 +48,7 @@ export const TEMAS = [
     pasos: [
       "El Manual está en el menú (libro). El botón ? flotante no es este Manual.",
       "Arriba escribe lo que no te queda claro: caducidad, corte, receta, lote…",
-      "Solo ves los temas de TU perfil. La vendedora no ve Reabasto ni costos; la doctora no ve el POS.",
+      "Solo ves los temas de TU perfil. La vendedora no ve Reabasto ni costos; el médico no ve el POS.",
       "En el glosario toca una palabra. Abajo dice en qué temas aparece.",
       "Si ya entendiste, «Abrir módulo» te lleva a esa pantalla.",
     ],
@@ -396,7 +396,7 @@ export const TEMAS = [
     moduloId: "cons",
     roles: ["admin", "gerente"],
     titulo: "Consultorio",
-    resumen: "Precios de consulta y procedimientos, médicos y corte del mes. La doctora atiende; no edita precios.",
+    resumen: "Precios de consulta y procedimientos, médicos y corte del mes. El médico atiende; no edita precios.",
     pasos: [
       "Consultorio → Procedimientos: el precio de la consulta y el de cada procedimiento. Ese es el que cobra caja.",
       "Consultorio → Médicos: ficha de Andrik, cédula y salario de un mes completo (lunes a sábado).",
@@ -459,7 +459,7 @@ export const TEMAS = [
       "Recetas: paciente, diagnóstico y medicamentos del catálogo. Si no está, Otro.",
       "A la izquierda, Por caducar lista lo que vence en los próximos 3 meses. No tapa la búsqueda.",
       "Revisar abre la hoja carta. Imprimir la deja en farmacia como pendiente de surtir.",
-      "En el perfil de la doctora el médico es Andrik y la firma ya está. No se cambia.",
+      "En el perfil del médico, el nombre es Andrik y la firma ya está. No se cambia.",
       "Los controlados no salen en esta receta: piden receta especial en el POS.",
       "Limpiar borra el borrador de la pantalla. No borra una receta ya impresa.",
     ],
@@ -579,7 +579,7 @@ export const TEMAS = [
     titulo: "Usuarios",
     resumen: "Altas, rol y módulos. El Manual se muestra a todos los perfiles.",
     pasos: [
-      "Usuarios → crea vendedor, doctora o admin.",
+      "Usuarios → crea vendedor, médico o admin.",
       "🔧 Módulos: no habilites Dashboard ni costos a un vendedor.",
       "El Manual no se quita: todos pueden consultarlo.",
     ],

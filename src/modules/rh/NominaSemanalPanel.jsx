@@ -1,3 +1,4 @@
+import { etiquetaRol } from "../../utils";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../supabase";
 import { parseRpcJsonObject } from "../../utils/rpcJson";
@@ -250,7 +251,7 @@ export default function NominaSemanalPanel({ empleados, S, C, isMobile }) {
       "╚══════════════════════════════════════════╝",
       "",
       `Empleado : ${selEmp.nombre}`,
-      `Rol      : ${selEmp.rol}`,
+      `Rol      : ${etiquetaRol(selEmp.rol)}`,
       `Turno    : ${selEmp.turno}`,
       `Periodo  : ${inicio}  →  ${fin}  (pago viernes)`,
       "",

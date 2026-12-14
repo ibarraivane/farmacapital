@@ -534,8 +534,8 @@ export default function ConfigConsultorioModule() {
           </Box>
 
           <Box style={{ padding: 20, marginBottom: 16 }}>
-            <SectionTitle sub="Bono mensual de la doctora/o según % de meta mensual de consultas cumplida.">
-              BONO DOCTORA
+            <SectionTitle sub="Bono mensual del médico según % de meta mensual de consultas cumplida.">
+              BONO MÉDICO
             </SectionTitle>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,220px),1fr))", gap: 14 }}>
               {keysInTab("cons").filter((k) => FIELDS[k].grupo === "bono_doctora").map((k) => (
@@ -555,7 +555,7 @@ export default function ConfigConsultorioModule() {
               CATEGORÍAS DE CONSUMIBLES EN CONSULTORIO
             </div>
             <p style={{ color: C.textMid, fontSize: 12, marginBottom: 10, lineHeight: 1.45 }}>
-              Productos asignados a estas categorías aparecen como consumibles en la ficha de la doctora (gasas, jeringas, guantes, curación).
+              Productos asignados a estas categorías aparecen como consumibles en la ficha del médico (gasas, jeringas, guantes, curación).
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {CATEGORIAS_CONSUMIBLE_CONSULTORIO_SUGERIDAS.map((c) => (

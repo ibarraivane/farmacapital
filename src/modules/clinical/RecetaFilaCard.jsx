@@ -79,7 +79,7 @@ export default function RecetaFilaCard({ row, alergias, puedeEditar, readOnly, c
         <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: ROJO_BG, border: `2px solid ${ROJO}` }}>
           <div style={{ color: ROJO, fontSize: 12, fontWeight: 800 }}>{alerta.mensaje}</div>
           {row.alergia_confirmada ? (
-            <div style={{ marginTop: 4, fontSize: 11, color: ROJO, fontWeight: 700 }}>Confirmada por la doctora: se receta de todos modos.</div>
+            <div style={{ marginTop: 4, fontSize: 11, color: ROJO, fontWeight: 700 }}>Confirmada por el médico: se receta de todos modos.</div>
           ) : (
             puedeEditar && (
               <button

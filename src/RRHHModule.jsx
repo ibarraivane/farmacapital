@@ -1,3 +1,4 @@
+import { etiquetaRol } from "./utils";
 import { useState, useEffect, useRef } from 'react';
 import { UserCog } from "lucide-react";
 import { PageHero } from "./components/AdminChrome";
@@ -481,7 +482,7 @@ export default function RRHHModule() {
                   </div>
                   <div>
                     <div style={{ ...S.label, marginBottom:2 }}>Rol</div>
-                    <span style={{ background:rolColor(emp.rol)+'22', color:rolColor(emp.rol), padding:'3px 10px', borderRadius:20, fontSize:11, fontWeight:700, textTransform:'capitalize', display:'inline-block' }}>{emp.rol}</span>
+                    <span style={{ background:rolColor(emp.rol)+'22', color:rolColor(emp.rol), padding:'3px 10px', borderRadius:20, fontSize:11, fontWeight:700, textTransform:'capitalize', display:'inline-block' }}>{etiquetaRol(emp.rol)}</span>
                   </div>
                   <div>
                     <div style={{ ...S.label, marginBottom:2 }}>Turno</div>
@@ -570,7 +571,7 @@ export default function RRHHModule() {
                     <td style={{ ...S.td, fontWeight:700 }}>{emp.nombre}</td>
                     <td style={{ ...S.td, color:C.textMid }}>{emp.telefono || '—'}</td>
                     <td style={S.td}>
-                      <span style={{ background:rolColor(emp.rol)+'22', color:rolColor(emp.rol), padding:'3px 10px', borderRadius:20, fontSize:11, fontWeight:700, textTransform:'capitalize' }}>{emp.rol}</span>
+                      <span style={{ background:rolColor(emp.rol)+'22', color:rolColor(emp.rol), padding:'3px 10px', borderRadius:20, fontSize:11, fontWeight:700, textTransform:'capitalize' }}>{etiquetaRol(emp.rol)}</span>
                     </td>
                     <td style={S.td}>
                       <TurnoSelect
@@ -659,7 +660,7 @@ export default function RRHHModule() {
             <div><label style={S.label}>Rol *</label>
               <select style={S.select} value={form.rol} onChange={e=>setForm({...form,rol:e.target.value})}>
                 <option value="vendedor">Vendedor</option>
-                <option value="doctora">Doctora / Doctor</option>
+                <option value="doctora">Médico</option>
                 <option value="farmaceutico">Farmacéutico</option>
                 <option value="admin">Administrador</option>
               </select></div>
