@@ -71,9 +71,27 @@ function ProcedimientoModal({initial, onClose, onSaved }) {
   const set = (k,v) => setForm(f=>({...f,[k]:v}));
   useEffect(() => {
     let vivo = true;
-    fetchProductosConsumiblesConsultorio(supabase).then((r) => { if (vivo) setProds(r || []); });
+    (async () => {
+      let lista = (await fetchProductosConsumiblesConsultorio(supabase)) || [];
+      // Insumos ya guardados en la plantilla que no son de las categorías de consumibles:
+      // se buscan por id para mostrar su nombre (y no "Producto #id").
+      const ids = new Set(lista.map((x) => Number(x.id)));
+      const faltan = parsePlantilla(initial?.plantilla_consumibles)
+        .map((x) => x.producto_id)
+        .filter((id) => !ids.has(id));
+      if (faltan.length) {
+        const { data } = await supabase
+          .from("productos")
+          .select("id,nombre,stock,precio,categoria")
+          .in("id", faltan);
+        if (data?.length) {
+          lista = [...lista, ...data].sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+        }
+      }
+      if (vivo) setProds(lista);
+    })();
     return () => { vivo = false; };
-  }, []);
+  }, [initial]);
   const nombreProd = (id) => prods.find((x) => Number(x.id) === Number(id))?.nombre || `Producto #${id}`;
   const handleSave = async () => {
     if (!form.nombre.trim()||!form.precio) { showToast("Nombre y precio son requeridos.", "warning"); return; }
