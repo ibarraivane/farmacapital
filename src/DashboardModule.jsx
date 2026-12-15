@@ -1366,7 +1366,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
         onEditarMetas={() => goToPage("config_cons")}
       />
 
-      {finanzas && <UtilidadDiaPanel finanzas={finanzas} incluirEspeciales={incluirEspeciales} hoy={hoyYmdMx} />}
+      {finanzas && <UtilidadDiaPanel finanzas={finanzas} hoy={hoyYmdMx} />}
 
       <div style={{display:"grid",gridTemplateColumns:GRID_RESP_2COL,gap:20,marginBottom:24}}>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:20,minWidth:0}}>
