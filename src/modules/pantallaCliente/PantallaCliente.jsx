@@ -424,7 +424,7 @@ const ANIM_CSS = `
 .fcpv-stage { container-type: size; }
 /* --u = 1/100 del ancho de diseño (10.8 px a pantalla completa). En la pantalla base, con menos
    alto, todo se reduce en proporción y queda centrado. */
-.fcpv-pieza { --u: min(1cqw, calc(100cqh / 168.5)); }
+.fcpv-pieza { --u: min(1cqw, calc(100cqh / 142)); }
 .fcpv-pieza { position: absolute; inset: 0; overflow: hidden; animation: fcpFade .75s ease both; }
 .fcpv-safe { position: absolute; top: 9%; bottom: 6%; left: 50%; width: calc(85.6 * var(--u)); transform: translateX(-50%); display: flex; flex-direction: column; justify-content: center; }
 .fcpv-kicker { font-size: calc(2.9 * var(--u)); font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
