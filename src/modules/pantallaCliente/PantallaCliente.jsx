@@ -585,7 +585,21 @@ function promosAnunciables(extras) {
 }
 
 /** Compañías y recibos que de verdad se cobran en POS → Servicios (lib/pagoServicio). */
-const COMPANIAS_RECARGA = CATALOGO_SERVICIOS.filter((s) => s.categoria === "recarga" && s.id !== "movilidad-cdmx").map((s) => s.proveedor);
+const COMPANIAS_RECARGA = CATALOGO_SERVICIOS.filter((s) => s.categoria === "recarga" && s.id !== "movilidad-cdmx");
+
+/**
+ * Logos oficiales de las marcas: solo archivos que entregue la farmacia (de Mercado Pago, del proveedor
+ * de recargas o de cada empresa), en public/pantalla/logos/<id>.png. Se agregan aquí al subirlos.
+ * Sin archivo, se escribe el nombre.
+ * ids: telcel, movistar, att, unefon, movilidad-cdmx, metro, metrobus, tren-ligero, cablebus,
+ *      cfe, telmex, izzi, totalplay, sky, gas.
+ */
+const LOGOS_MARCAS = new Set([]);
+
+function MarcaLogo({ id, nombre, alto }) {
+  if (!LOGOS_MARCAS.has(id)) return <>{nombre}</>;
+  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ height: alto, width: "auto", maxWidth: "88%", objectFit: "contain", display: "block" }} />;
+}
 const HAY_MOVILIDAD = CATALOGO_SERVICIOS.some((s) => s.id === "movilidad-cdmx");
 const proveedorDe = (id) => CATALOGO_SERVICIOS.find((s) => s.id === id)?.proveedor || "";
 
@@ -634,7 +648,7 @@ function PiezaRecargas() {
             </div>
           </div>
           <div className="fcpv-companias a3">
-            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c}>{c}</div>)}
+            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(6.5 * var(--u))" /></div>)}
           </div>
         </div>
         <div className="fcpv-insignias a4">
@@ -657,13 +671,15 @@ function PiezaTransporte() {
         <div className="sub a2">Tarjeta de Movilidad Integrada de la CDMX</div>
         <div className="fcpv-tarjeta pop">
           <div className="chipt" />
-          <div className="nom"><small>Movilidad Integrada</small>Ciudad de México</div>
+          <div className="nom">{LOGOS_MARCAS.has("movilidad-cdmx") ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(7 * var(--u))" /> : <><small>Movilidad Integrada</small>Ciudad de México</>}</div>
           <div className="ondas" aria-hidden="true"><i /><i /><i /></div>
         </div>
         <div className="fcpv-ruta a3" aria-hidden="true">
           <div className="linea"><b /></div>
           <div className="paradas">
-            {["Metro", "Metrobús", "Tren Ligero", "Cablebús"].map((x) => <div className="parada" key={x}><i /><span>{x}</span></div>)}
+            {[["metro", "Metro"], ["metrobus", "Metrobús"], ["tren-ligero", "Tren Ligero"], ["cablebus", "Cablebús"]].map(([id, x]) => (
+              <div className="parada" key={id}><i /><span><MarcaLogo id={id} nombre={x} alto="calc(4.5 * var(--u))" /></span></div>
+            ))}
           </div>
           <svg className="bus" viewBox="0 0 48 28">
             <rect x="2" y="2" width="44" height="20" rx="5" fill="#ffffff" />
@@ -696,7 +712,11 @@ function PiezaPagos() {
               <div className="ico"><Icono nombre={r.ico} /></div>
               <div>
                 <div className="n">{r.n}</div>
-                <div className="p">{r.texto || r.ids.map(proveedorDe).filter(Boolean).join(" · ")}</div>
+                <div className="p" style={{ display: "flex", alignItems: "center", gap: "calc(1.4 * var(--u))", flexWrap: "wrap" }}>
+                  {r.texto || r.ids.filter(proveedorDe).map((id, k) => (
+                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(3.2 * var(--u))" /></React.Fragment>
+                  ))}
+                </div>
               </div>
             </div>
           ))}
