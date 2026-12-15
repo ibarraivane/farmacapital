@@ -895,13 +895,13 @@ function PiezaServicios({ servicios }) {
  */
 // ---------- Temporada navideña ----------
 /** Copos fijos (posición, tamaño, duración y retraso) para que la nevada no cambie en cada render. */
-const COPOS = Array.from({ length: 42 }, (_, k) => {
+const COPOS = Array.from({ length: 52 }, (_, k) => {
   const r = (n) => ((Math.sin(k * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
-  return { x: r(1) * 100, tam: 5 + r(2) * 11, dur: 9 + r(3) * 10, ret: -r(4) * 18, vaiven: 10 + r(5) * 26, op: 0.55 + r(6) * 0.4 };
+  return { x: r(1) * 100, tam: 7 + r(2) * 12, dur: 9 + r(3) * 10, ret: -r(4) * 18, vaiven: 10 + r(5) * 26, op: 0.55 + r(6) * 0.4 };
 });
 
 /** Nieve que cae sobre lo que tenga abajo. Se lee en fondos oscuros y claros (copo blanco con sombra azul). */
-function Nevada({ cuantos = 42, z = 30 }) {
+function Nevada({ cuantos = 52, z = 30 }) {
   return (
     <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: z }}>
       {COPOS.slice(0, cuantos).map((c, k) => (
@@ -1337,7 +1337,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         {navidad ? <Nevada /> : null}
       </div>
       {navidad ? (
-        <div style={{ position: "absolute", zIndex: 45, left: 0, right: 0, top: altoAnuncios - 16, pointerEvents: "none", transition: `top .7s ${curva}`, opacity: protector ? 0 : 1 }}>
+        <div style={{ position: "absolute", zIndex: 45, left: 0, right: 0, top: altoAnuncios - 50, pointerEvents: "none", transition: `top .7s ${curva}`, opacity: protector ? 0 : 1 }}>
           <Guirnalda />
         </div>
       ) : null}
