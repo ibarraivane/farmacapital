@@ -327,3 +327,75 @@ export function variacionPct(actual, anterior) {
   if (a <= 0) return null;
   return ((n(actual) - a) / a) * 100;
 }
+
+// ---------------------------------------------------------------- ventas contra gastos
+
+/** Venta al mes (y al día) para ganar `ganancia` además de cubrir gastos. */
+export function ventaParaGanar({ fijosMes, contribucion, ganancia = 0 }) {
+  if (!(n(contribucion) > 0)) return { mes: null, dia: null };
+  const mes = (n(fijosMes) + n(ganancia)) / n(contribucion);
+  return { mes: Math.round(mes), dia: Math.round(mes / DIAS_MES_PROM) };
+}
+
+const MESES_CORTOS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function etiquetaYmd(ymd, grano) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (grano === "mes") return `${MESES_CORTOS[m - 1]} ${String(y).slice(2)}`;
+  return `${d} ${MESES_CORTOS[m - 1]}`;
+}
+
+/**
+ * Serie para la gráfica de ventas contra gastos.
+ * gastos = costo de lo vendido + gastos fijos + comisión de terminal + ISR.
+ * Por día los gastos fijos se prorratean (la nómina se paga el viernes, pero
+ * se gasta toda la semana); por semana y mes se usan los gastos registrados
+ * cuando hay, o el prorrateo si el periodo no tiene ninguno.
+ * `equilibrio` es la venta que cubre los gastos en ese periodo.
+ */
+export function serieVentasGastos(idx, { grano = "dia", hoy, incluirEspeciales = false, fijosMes = 0, pctTerminal = 0, tasaIsr = 0.015, eqDia = null, puntos = 30, desdeMin = null } = {}) {
+  const buckets = [];
+  if (grano === "dia") {
+    for (let k = puntos - 1; k >= 0; k -= 1) { const d = sumarDias(hoy, -k); buckets.push([d, d]); }
+  } else if (grano === "semana") {
+    const l = lunesDe(hoy);
+    for (let k = puntos - 1; k >= 0; k -= 1) {
+      const ini = sumarDias(l, -7 * k);
+      const fin = sumarDias(ini, 6);
+      buckets.push([ini, fin < hoy ? fin : hoy]);
+    }
+  } else {
+    let ini = inicioMes(hoy);
+    const lista = [];
+    for (let k = 0; k < puntos; k += 1) {
+      const fin = sumarDias(inicioMes(sumarDias(ini, 32)), -1);
+      lista.unshift([ini, fin < hoy ? fin : hoy]);
+      ini = inicioMes(sumarDias(ini, -1));
+    }
+    buckets.push(...lista);
+  }
+  return buckets
+    .filter(([ini, fin]) => !desdeMin || fin >= desdeMin)
+    .map(([ini0, fin]) => {
+      const ini = desdeMin && ini0 < desdeMin ? desdeMin : ini0;
+      let ventas = 0, costo = 0, gastosReg = 0, tarjeta = 0, dias = 0;
+      for (const d of rangoYmd(ini, fin)) {
+        dias += 1;
+        const r = idx?.[d];
+        if (!r) continue;
+        ventas += ventaDia(r, incluirEspeciales);
+        costo += costoDia(r, incluirEspeciales);
+        gastosReg += n(r.gastos);
+        tarjeta += n(r.tarjeta) - (incluirEspeciales ? 0 : n(r.tarjetaEsp));
+      }
+      const fijosProrr = (n(fijosMes) / DIAS_MES_PROM) * dias;
+      const fijos = grano === "dia" || gastosReg <= 0 ? fijosProrr : gastosReg;
+      const gastos = costo + fijos + tarjeta * (n(pctTerminal) / 100) + ventas * n(tasaIsr);
+      return {
+        desde: ini, hasta: fin, label: etiquetaYmd(ini, grano), dias,
+        ventas: r2(ventas), gastos: r2(gastos), costo: r2(costo), fijos: r2(fijos),
+        ganancia: r2(ventas - gastos),
+        equilibrio: eqDia != null ? r2(n(eqDia) * dias) : null,
+      };
+    });
+}

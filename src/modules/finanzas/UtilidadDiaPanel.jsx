@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { C_LIGHT } from "../../constants";
+import VentasGastosChart from "./VentasGastosChart";
 import {
   indexarDias, inicioMes, sumarDias, mismoDiaMesAnterior,
   gastosFijosMes, resumenPeriodo, repartoDelDia, puntoEquilibrio,
-  ventaDia, costoDia, DIAS_MES_PROM,
+  ventaDia, costoDia, DIAS_MES_PROM, ventaParaGanar,
 } from "../../lib/finanzasDia";
 
 const fmt = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-MX")}`;
@@ -46,7 +47,9 @@ const DESTINOS = [
   { id: "personal", label: "Uso personal / casa" },
 ];
 
-export default function UtilidadDiaPanel({ finanzas, hoy, onMarcarVenta, onMarcarProducto, onClasificarRetiro }) {
+const METAS_GANANCIA = [10000, 20000, 30000];
+
+export default function UtilidadDiaPanel({ finanzas, hoy, incluirEspeciales = false, onMarcarVenta, onMarcarProducto, onClasificarRetiro }) {
   const [ocupado, setOcupado] = useState(null);
   const [aviso, setAviso] = useState(null);
   const accion = async (clave, fn) => {
@@ -100,7 +103,10 @@ export default function UtilidadDiaPanel({ finanzas, hoy, onMarcarVenta, onMarca
       if (d >= ini && d <= hoy) { espVentas += r.ventasEsp; espCosto += r.costoEsp; }
     }
 
+    const objetivos = METAS_GANANCIA.map((ganancia) => ({ ganancia, ...ventaParaGanar({ fijosMes, contribucion: eq.contribucion, ganancia }) }));
+
     return {
+      idx, objetivos,
       fijosMes, fijosRegistrados, sinSueldo, fijosDia, mes, mesBase, mesAntAlDia, hoyDia,
       margen, eq, promDiaMes, espVentas, espCosto, espHoyVentas, espHoyCosto, pctTerminal,
       retirosLista: (Array.isArray(finanzas.retiros) ? finanzas.retiros : []).filter((r) => r.fecha >= ini),
@@ -122,6 +128,12 @@ export default function UtilidadDiaPanel({ finanzas, hoy, onMarcarVenta, onMarca
       <div style={{ ...titulo, marginBottom: 12 }}>
         UTILIDAD Y PUNTO DE EQUILIBRIO · LOS PEDIDOS ESPECIALES CUENTAN EN LA UTILIDAD, NO EN EL EQUILIBRIO
       </div>
+
+      <VentasGastosChart
+        idx={calc.idx} hoy={hoy} desdeMin={String(finanzas.desde || "").slice(0, 10) || null}
+        incluirEspeciales={incluirEspeciales} fijosMes={calc.fijosMes} pctTerminal={calc.pctTerminal}
+        tasaIsr={mes.tasaIsr} eqDia={eq.dia}
+      />
 
       {sinSueldo.length > 0 && (
         <div style={{ background: "#fef3c7", border: "1px solid #fcd34d", borderRadius: 10, padding: "8px 12px", marginBottom: 12, fontSize: 12, color: "#92400e", lineHeight: 1.5 }}>
@@ -168,6 +180,13 @@ export default function UtilidadDiaPanel({ finanzas, hoy, onMarcarVenta, onMarca
             value={fmt(Math.abs(promDiaMes - (eq.dia || 0)))}
             col={avanceEq >= 1 ? C.green : C.red} bold
           />
+          <div style={{ marginTop: 8, borderTop: `1px solid ${C.border}`, paddingTop: 6 }}>
+            <div style={{ fontSize: 11, color: C.textMid, marginBottom: 2 }}>Para ganar además de cubrir gastos:</div>
+            {calc.objetivos.map((o) => (
+              <Fila key={o.ganancia} label={`${fmt(o.ganancia)} al mes`} value={o.dia ? `${fmt(o.dia)} / día` : "—"}
+                col={promDiaMes >= (o.dia || Infinity) ? C.green : C.text} />
+            ))}
+          </div>
         </div>
 
         <div style={card}>

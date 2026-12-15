@@ -4,6 +4,7 @@ import {
   sumarDias, diaSemanaIso, lunesDe, mismoDiaMesAnterior, indexarDias, ventaDia,
   quitarEspecialesDeSerie, gastosFijosMes, tasaResico, isrResicoMes, resumenPeriodo,
   repartoDelDia, puntoEquilibrio, fraccionDelDia, pesosSemana, ritmoAlMomento, variacionPct,
+  ventaParaGanar, serieVentasGastos,
 } from "./finanzasDia.js";
 
 test("fechas en día civil", () => {
@@ -136,4 +137,25 @@ test("comisión de terminal y retiros por destino", () => {
   assert.equal(total.retirosCompra, 12000);
   assert.equal(total.retirosSinClasificar, 5500);
   assert.equal(total.retirosPersonal, 0);
+});
+
+test("venta para ganar y serie de ventas contra gastos", () => {
+  assert.deepEqual(ventaParaGanar({ fijosMes: 28966, contribucion: 0.2936 }), { mes: 98658, dia: 3245 });
+  assert.equal(ventaParaGanar({ fijosMes: 28966, contribucion: 0.2936, ganancia: 10000 }).dia, 4366);
+  const idx = indexarDias([
+    { dia: "2026-12-14", ventas: 3000, costo: 2000, tarjeta: 1000 },
+    { dia: "2026-12-15", ventas: 1000, costo: 700, gastos: 3000 },
+  ]);
+  const dia = serieVentasGastos(idx, { grano: "dia", hoy: "2026-12-15", fijosMes: 3040, pctTerminal: 3.5, tasaIsr: 0.01, eqDia: 100, puntos: 2 });
+  assert.equal(dia.length, 2);
+  // 2000 costo + 100 fijos + 35 terminal + 30 ISR
+  assert.equal(dia[0].gastos, 2165);
+  assert.equal(dia[1].fijos, 100); // por día se prorratea aunque haya gasto registrado
+  assert.equal(dia[0].equilibrio, 100);
+  const sem = serieVentasGastos(idx, { grano: "semana", hoy: "2026-12-15", fijosMes: 3040, puntos: 2, desdeMin: "2026-12-08" });
+  assert.equal(sem[sem.length - 1].desde, "2026-12-14");
+  assert.equal(sem[sem.length - 1].fijos, 3000); // la semana usa lo registrado
+  const mes = serieVentasGastos(idx, { grano: "mes", hoy: "2026-12-15", puntos: 3, desdeMin: "2026-11-01" });
+  assert.deepEqual(mes.map((x) => x.label), ["nov 26", "dic 26"]);
+  assert.equal(mes[1].dias, 15);
 });

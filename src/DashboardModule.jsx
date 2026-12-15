@@ -1367,7 +1367,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
       />
 
       {finanzas && <UtilidadDiaPanel
-          finanzas={finanzas} hoy={hoyYmdMx}
+          finanzas={finanzas} hoy={hoyYmdMx} incluirEspeciales={incluirEspeciales}
           onMarcarVenta={marcarVentaEspecial} onMarcarProducto={marcarProductoEspecial} onClasificarRetiro={clasificarRetiro}
         />}
 

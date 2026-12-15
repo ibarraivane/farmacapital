@@ -6,8 +6,8 @@ import { inicioMes, sumarDias } from "../../lib/finanzasDia";
 
 /**
  * Datos de utilidad, especiales y ritmo para el Dashboard
- * (RPC admin_dashboard_finanzas, solo lectura). Trae desde el día 1 del mes
- * anterior para poder comparar "mismo punto del mes pasado".
+ * (RPC admin_dashboard_finanzas, solo lectura). Trae seis meses para la
+ * gráfica de ventas contra gastos y el comparativo con el mes pasado.
  * Si el RPC aún no existe en la base, regresa `finanzas: null` y el
  * Dashboard sigue como antes.
  */
@@ -22,7 +22,9 @@ export default function useFinanzasDashboard({ activo = true, recargarKey = 0 } 
     setLoading(true);
     try {
       const hoy = hoyISOMexico();
-      const desde = inicioMes(sumarDias(inicioMes(hoy), -1));
+      // Seis meses atrás: alcanza para la gráfica por mes y el comparativo.
+      let desde = inicioMes(hoy);
+      for (let k = 0; k < 6; k += 1) desde = inicioMes(sumarDias(desde, -1));
       const { data, error: err } = await supabase.rpc("admin_dashboard_finanzas", {
         p_session_token: tok,
         p_desde: desde,
