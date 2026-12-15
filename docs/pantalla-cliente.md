@@ -21,24 +21,28 @@ Siempre dividida en tres partes:
 Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le paga al médico.
 
 ## Pantalla vertical (32", 1080×1920)
-Si la pantalla está de pie (más alta que ancha), la página cambia sola al diseño vertical. Se puede forzar con `?modo=vertical` o `?modo=horizontal`. Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
+La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana esté acostada; el diseño horizontal anterior solo con `?modo=horizontal`. Nunca usa los banners de la tienda: solo los de la zona «🖥 Pantalla del cliente». Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
 
-**Estados**
-- **Sin venta:** los anuncios ocupan toda la pantalla, menos la barra del médico de abajo (100 px). Encima, el logo oficial y la hora.
-- **Cobrando** (al escanear el primer producto): los anuncios se comprimen y entra desde abajo «Tu compra» (420 px): últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
-- **Gracias:** «¡Gracias por tu visita!» durante **8 s**, con total, lo que pagó, cambio y ahorro. «Ganaste X puntos» **solo** si el cliente está registrado con teléfono; si no, invita a registrarse. Después regresa sola a «sin venta».
+**Dos modos**
+- **Base (la normal):** la publicidad grande arriba y, pegados abajo:
+  - «Miércoles de promos» (172 px), **todos los días**: el miércoles dice «Hoy»; los demás días, «Este miércoles 16 de diciembre» con los descuentos de esa semana.
+  - «Tu compra» (420 px), solo mientras se cobra: últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+  - El médico (240 px): estado, nombre, consulta y horario.
+  Sin venta, la publicidad baja hasta el médico (sin hueco).
+- **Protector:** a los **2 minutos** sin escanear (y sin cuenta abierta), la publicidad pasa a **pantalla completa**. En cuanto escanean algo, regresa la base.
+- **Gracias:** al cobrar, «¡Gracias por tu visita!» en verde durante **8 s**: arriba la palomita y el gracias; abajo, más chico, total, pagaste, cambio y ahorro. Puntos solo con cliente registrado con teléfono.
 
-**Barra del médico** (siempre abajo): verde disponible, ámbar atendiendo, gris cerrado; «Dr.» + nombre y consulta $80. Sin cédula.
-
-**Rotación de anuncios** (15 s cada uno; patente/genérico 14 s):
-1. Miércoles de promos: **solo el día de la promo**. Salen las promos de mostrador de hoy, menos las marcadas `promos_pos_paquete.anunciar = false` (Ketorolaco).
-2. Consulta médica: precio de la consulta, horario y médico. **Nunca «Sin cita».**
-3. Servicios: precios de `pantalla_servicios_publicos()` (presión, glucometría, oximetría, inyección, nebulización, certificado).
-4. Patente y genéricos.
-5. Medicamentos por pedido.
-6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente» (video **cuadrado 1080×1080**, MP4 H.264, 10–15 s, sin audio).
+**Rotación de anuncios** (16–18 s cada uno, animados):
+1. Consulta médica: precio, médico, horario. **Nunca «Sin cita».**
+2. Recargas de celular: las compañías de `CATALOGO_SERVICIOS` (Telcel, Movistar, AT&T, Unefon), «Sin cargo extra».
+3. Transporte público: Tarjeta de Movilidad Integrada CDMX (Metro, Metrobús, Tren Ligero, Cablebús).
+4. Pago de servicios: luz (CFE), teléfono (Telmex), internet y TV (Izzi, Totalplay), TV de paga (Sky), agua y gas.
+5. Procedimientos: precios de `pantalla_servicios_publicos()`, «entre otros».
+6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente».
 
 **Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
+
+**Demostración:** `?demo=1` recorre base sin venta → protector (a los 8 s) → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño).
 
 ## Cómo funciona
 - El POS y la pantalla son **dos ventanas del mismo Chrome**, en la misma computadora y con la misma cuenta de Chrome. Se comunican dentro de la computadora (`BroadcastChannel`), así que la venta se sigue viendo aunque se caiga el internet.
