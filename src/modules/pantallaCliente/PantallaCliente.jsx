@@ -450,19 +450,27 @@ const ANIM_CSS = `
 .fcpv-promo .legal b { color: #fff; }
 .fcpv-promo .cond { margin-top: 1.6cqw; color: #9fb4d6; font-size: 2.1cqw; }
 
-.fcpv-doctor { background: linear-gradient(160deg, #f7fbff 0%, #e8f1ff 56%, #dfeaff 100%); color: #001534; }
-.fcpv-doctor .forma { position: absolute; width: 70%; aspect-ratio: 1; border-radius: 50%; right: -29%; top: 10%; background: linear-gradient(145deg, #0d65eb, #054abc); box-shadow: 0 0 0 5cqw #0d65eb12; }
-.fcpv-doctor .forma::after { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 29cqw; font-weight: 300; opacity: .13; }
-.fcpv-doctor .fcpv-kicker { color: #054ABC; }
-.fcpv-doctor .etq { font-size: 3.4cqw; font-weight: 900; margin-top: 3%; }
-.fcpv-doctor .precio { font-size: 18cqw; font-weight: 900; letter-spacing: -.085em; line-height: .85; color: #001534; margin-top: 2%; }
-.fcpv-doctor .tarjetas { display: grid; grid-template-columns: 1.05fr .95fr; gap: 3cqw; margin-top: 6.5%; position: relative; }
-.fcpv-doctor .tarjeta { background: #fff; border-radius: 3.2cqw; padding: 3.8cqw; box-shadow: 0 1.7cqw 5cqw #0015340f; }
-.fcpv-doctor .lab { font-size: 1.9cqw; text-transform: uppercase; letter-spacing: .11em; color: #728198; font-weight: 900; }
-.fcpv-doctor .dia { font-size: 2.3cqw; color: #4a5a72; font-weight: 700; margin-top: 2cqw; }
-.fcpv-doctor .val { font-size: 3.6cqw; font-weight: 900; margin-top: .3cqw; line-height: 1.15; white-space: nowrap; }
-.fcpv-doctor .nomdr { font-size: 3.8cqw; font-weight: 900; letter-spacing: -.03em; margin-top: .75cqw; }
-.fcpv-doctor .cta { margin-top: 3.2cqw; font-size: 2.8cqw; color: #054ABC; font-weight: 900; }
+.fcpv-consulta { background: radial-gradient(circle at 88% 10%, #e3edff 0 30%, transparent 31%), linear-gradient(180deg, #ffffff 0%, #f2f6ff 100%); color: #001534; }
+.fcpv-consulta .esteto { position: absolute; right: 3%; top: 7%; width: 38%; }
+.fcpv-consulta .esteto path, .fcpv-consulta .esteto circle { fill: none; stroke: #0d65eb; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 700; stroke-dashoffset: 700; animation: fcpTrazo 1.8s .3s ease-out forwards; }
+.fcpv-consulta .esteto .punta { fill: #0d65eb; stroke: none; animation: fcpFade .4s 1.6s both; }
+.fcpv-consulta .chip { display: inline-flex; align-items: center; gap: 1.4cqw; width: max-content; border-radius: 99px; padding: 1.2cqw 2.4cqw; background: #e9fbf3; color: #008347; font-size: 2.6cqw; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.fcpv-consulta .chip i { width: 1.6cqw; height: 1.6cqw; border-radius: 50%; background: #02A158; display: block; animation: fcpLatido 2s ease-in-out infinite; }
+.fcpv-consulta .titulo { font-size: 11cqw; line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: 4cqw; }
+.fcpv-consulta .precio-fila { display: flex; align-items: flex-end; gap: 2.6cqw; margin-top: 5cqw; }
+.fcpv-consulta .precio { font-size: 24cqw; line-height: .8; font-weight: 900; letter-spacing: -.08em; color: #054ABC; }
+.fcpv-consulta .por { font-size: 3.4cqw; line-height: 1.1; color: #4a5a72; font-weight: 800; margin-bottom: 2cqw; }
+.fcpv-consulta .medico { display: flex; align-items: center; gap: 3cqw; margin-top: 7cqw; padding: 3.2cqw 3.6cqw; background: #fff; border-radius: 3.4cqw; box-shadow: 0 1.6cqw 5cqw #0015340f; }
+.fcpv-consulta .avatar { width: 11cqw; height: 11cqw; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: linear-gradient(145deg, #0d65eb, #054abc); color: #fff; font-size: 4cqw; font-weight: 900; letter-spacing: -.02em; }
+.fcpv-consulta .nom { font-size: 4.4cqw; font-weight: 900; letter-spacing: -.03em; }
+.fcpv-consulta .esp { font-size: 2.8cqw; color: #5b6b82; font-weight: 700; margin-top: .4cqw; }
+.fcpv-consulta .horario { display: grid; gap: 1.6cqw; margin-top: 2.4cqw; }
+.fcpv-consulta .fila { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; background: #fff; border-radius: 2.6cqw; padding: 2.6cqw 3.6cqw; box-shadow: 0 1cqw 3cqw #0015340a; }
+.fcpv-consulta .fila .d { display: flex; align-items: center; gap: 1.6cqw; font-size: 3cqw; color: #4a5a72; font-weight: 700; }
+.fcpv-consulta .fila .h { font-size: 4cqw; font-weight: 900; white-space: nowrap; }
+.fcpv-consulta .cta { margin-top: 4.6cqw; display: flex; align-items: center; justify-content: space-between; background: #054ABC; color: #fff; border-radius: 99px; padding: 3.2cqw 4.6cqw; font-size: 3.6cqw; font-weight: 900; }
+.fcpv-consulta .cta b { display: inline-block; animation: fcpEmpuja 1.2s ease-in-out infinite alternate; }
+@keyframes fcpEmpuja { to { transform: translateX(1.4cqw); } }
 
 .fcpv-servicios { background: linear-gradient(160deg, #001534 0%, #001f4c 100%); color: #fff; }
 .fcpv-servicios .fcpv-kicker { color: #7fdab2; }
@@ -471,18 +479,6 @@ const ANIM_CSS = `
 .fcpv-servicio .n { font-size: 3.6cqw; font-weight: 800; } .fcpv-servicio .p { font-size: 4.6cqw; font-weight: 900; color: #62e5ab; }
 .fcpv-servicios .pie { margin-top: 4cqw; font-size: 2.6cqw; color: #c9d6ea; }
 .fcpv-servicios .pulso { position: absolute; left: 0; right: 0; bottom: 13%; height: .45cqw; background: linear-gradient(90deg, transparent, #02a158, #0e63e8, transparent); animation: fcpPulse 4s linear infinite; }
-
-.fcpv-generico { background: #fff; color: #001534; }
-.fcpv-generico .split { position: absolute; inset: 0; background: linear-gradient(90deg, #eef4ff 0 50%, #f2fbf7 50% 100%); }
-.fcpv-generico .linea { position: absolute; top: 17%; bottom: 14%; left: 50%; width: 1px; background: #ccd9e8; }
-.fcpv-generico .fcpv-safe { text-align: center; } .fcpv-generico .fcpv-kicker { color: #66758a; }
-.fcpv-generico .dos { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8%; align-items: center; }
-.fcpv-generico .pal { font-size: 8.4cqw; font-weight: 900; letter-spacing: -.065em; line-height: .92; }
-.fcpv-generico .pal.izq { color: #054ABC; } .fcpv-generico .pal.der { color: #02A158; }
-.fcpv-generico .capsula { width: 14cqw; height: 6.4cqw; border: 1.2cqw solid #001534; border-radius: 99px; margin: 6.5cqw auto 0; transform: rotate(-18deg); position: relative; overflow: hidden; }
-.fcpv-generico .capsula::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 50%; background: #02A158; }
-.fcpv-generico .desc { font-size: 3cqw; font-weight: 760; max-width: 76%; margin: 7% auto 0; line-height: 1.3; }
-.fcpv-generico .fcpv-pill { margin: 5% auto 0; background: #001534; color: #fff; }
 
 .fcpv-pedido { background: radial-gradient(circle at 82% 18%, #075acb 0%, #003278 32%, #001534 69%); color: #fff; }
 .fcpv-pedido .fcpv-kicker { color: #79e2b5; }
@@ -542,31 +538,53 @@ function PiezaPromo({ promos, hoy }) {
   );
 }
 
+function iniciales(nombre) {
+  const partes = String(nombre || "").replace(/^Dr\.?\s*/i, "").trim().split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] || "") + (partes[1]?.[0] || "")).toUpperCase() || "+";
+}
+
 function PiezaConsulta({ extras }) {
   const medico = extras?.medico;
+  const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "";
   return (
-    <div className="fcpv-pieza fcpv-doctor">
-      <div className="forma" />
+    <div className="fcpv-pieza fcpv-consulta">
+      <svg className="esteto" viewBox="0 0 200 250" aria-hidden="true">
+        <circle className="punta" cx="40" cy="14" r="8" />
+        <circle className="punta" cx="104" cy="14" r="8" />
+        <path d="M40 22 C40 78, 56 104, 72 116" />
+        <path d="M104 22 C104 78, 88 104, 72 116" />
+        <path d="M72 116 C72 186, 112 222, 150 210 C182 200, 186 162, 166 148" />
+        <circle cx="160" cy="128" r="22" />
+        <circle cx="160" cy="128" r="9" />
+      </svg>
       <div className="fcpv-safe">
-        <div className="fcpv-kicker a1">Ya tenemos consultorio</div>
-        <div className="etq a1">CONSULTA MÉDICA</div>
-        <div className="precio a2">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</div>
-        <div className="tarjetas a4">
-          <div className="tarjeta">
-            <div className="lab">Horario</div>
-            {HORARIO_MEDICO_TEXTO.map((h) => (
-              <React.Fragment key={h.dias}>
-                <div className="dia">{h.dias}</div>
-                <div className="val">{h.horas.replace(" a ", " – ")}</div>
-              </React.Fragment>
-            ))}
-          </div>
-          <div className="tarjeta">
-            <div className="lab">{medico?.especialidad || "Medicina general"}</div>
-            <div className="nomdr">{medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "Médico general"}</div>
-            <div className="cta">Pregunta en mostrador →</div>
-          </div>
+        <div className="chip a1"><i />Consultorio médico</div>
+        <div className="titulo a2">CONSULTA<br />MÉDICA</div>
+        <div className="precio-fila a2">
+          <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
+          <span className="por">por<br />consulta</span>
         </div>
+        {nombre ? (
+          <div className="medico a3">
+            <div className="avatar">{iniciales(nombre)}</div>
+            <div>
+              <div className="nom">{nombre}</div>
+              <div className="esp">{medico?.especialidad || "Medicina general"}</div>
+            </div>
+          </div>
+        ) : null}
+        <div className="horario a4">
+          {HORARIO_MEDICO_TEXTO.map((h) => (
+            <div className="fila" key={h.dias}>
+              <span className="d">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#054ABC" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                {h.dias}
+              </span>
+              <span className="h">{h.horas.replace(" a ", " – ")}</span>
+            </div>
+          ))}
+        </div>
+        <div className="cta a4"><span>Pregunta en mostrador</span><b>→</b></div>
       </div>
     </div>
   );
@@ -584,22 +602,7 @@ function PiezaServicios({ servicios }) {
             <div className="fcpv-servicio" key={s.nombre}><span className="n">{s.nombre}</span><b className="p">{sinCentavos(s.precio)}</b></div>
           ))}
         </div>
-        <div className="pie a4">Pregunta condiciones y disponibilidad en mostrador.</div>
-      </div>
-    </div>
-  );
-}
-
-function PiezaGenerico() {
-  return (
-    <div className="fcpv-pieza fcpv-generico">
-      <div className="split" /><div className="linea" />
-      <div className="fcpv-safe">
-        <div className="fcpv-kicker a1">Opciones para tu compra</div>
-        <div className="dos a2"><div className="pal izq">PATENTE</div><div className="pal der">GENÉRICO</div></div>
-        <div className="capsula pop" />
-        <div className="desc a3">Tenemos medicamentos de patente y genéricos. Pregunta por opciones en mostrador.</div>
-        <div className="fcpv-pill a4">PREGUNTA EN MOSTRADOR</div>
+        <div className="pie a4"><b style={{ color: "#FFFFFF" }}>Entre otros servicios.</b> Pregunta en mostrador.</div>
       </div>
     </div>
   );
@@ -624,19 +627,17 @@ function PiezaPedido() {
 }
 
 /**
- * Rotación: las piezas de la casa (promos solo el día que hay, consulta, servicios, patente/genérico,
- * por pedido) y después los videos e imágenes que se suban en Admin → Banners → Pantalla del cliente.
+ * Rotación: las piezas de la casa (promos solo el día que hay, consulta, servicios, por pedido) y después los videos e imágenes que se suban en Admin → Banners → Pantalla del cliente.
  */
-function EscenaAnuncios({ extras, hoy, servicios, banners }) {
+function EscenaAnuncios({ extras, hoy, servicios, banners, onTema }) {
   const lista = useMemo(() => {
     const out = [];
     const promos = promosAnunciables(extras);
-    if (promos.length) out.push({ key: "p-promo", dur: DUR_PIEZA, pieza: () => <PiezaPromo promos={promos} hoy={hoy} /> });
-    out.push({ key: "p-consulta", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
-    if (servicios?.length) out.push({ key: "p-servicios", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
-    out.push({ key: "p-generico", dur: 14000, pieza: () => <PiezaGenerico /> });
-    out.push({ key: "p-pedido", dur: DUR_PIEZA, pieza: () => <PiezaPedido /> });
-    for (const d of banners || []) out.push({ key: `b-${d.key}`, banner: d });
+    if (promos.length) out.push({ key: "p-promo", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaPromo promos={promos} hoy={hoy} /> });
+    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
+    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
+    out.push({ key: "p-pedido", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaPedido /> });
+    for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
   }, [extras, hoy, servicios, banners]);
 
@@ -649,6 +650,8 @@ function EscenaAnuncios({ extras, hoy, servicios, banners }) {
     const t = setTimeout(siguiente, actual.dur);
     return () => clearTimeout(t);
   }, [actual, siguiente]);
+  const tema = actual?.tema || "oscuro";
+  useEffect(() => { onTema?.(tema); }, [tema, onTema]);
 
   if (!actual) return null;
   return (
@@ -825,13 +828,15 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
   // Reposo: anuncios en todo lo alto (menos la barra del médico). Cobrando: se comprimen y entra la cuenta.
   const altoAnuncios = conCuenta ? VH - 100 - 420 : VH - 100;
+  // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
+  const [tema, setTema] = useState("oscuro");
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
       <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: "height .65s cubic-bezier(.2,.8,.2,1)" }}>
-        <EscenaAnuncios extras={extras} hoy={hoy} servicios={servicios} banners={diapositivas} />
+        <EscenaAnuncios extras={extras} hoy={hoy} servicios={servicios} banners={diapositivas} onTema={setTema} />
       </div>
-      <div style={{ position: "absolute", zIndex: 50, top: conCuenta ? 28 : 40, left: 44, background: T.tinta, borderRadius: 14, padding: conCuenta ? "10px 16px" : "12px 20px", transition: "all .45s ease", boxShadow: "0 8px 22px #00153418" }}>
-        <LogoOficial claro alto={conCuenta ? 46 : 58} />
+      <div style={{ position: "absolute", zIndex: 50, top: conCuenta ? 30 : 44, left: 44, transition: "top .45s ease", filter: tema === "video" ? "drop-shadow(0 2px 10px rgba(0,0,0,.45))" : "none" }}>
+        <LogoOficial claro={tema !== "claro"} alto={conCuenta ? 52 : 68} />
       </div>
       <div style={{ position: "absolute", zIndex: 50, top: conCuenta ? 36 : 48, right: 44, background: "#ffffffeb", borderRadius: 99, padding: "9px 18px", color: "#5a6779", fontWeight: 700, fontSize: conCuenta ? 20 : 23, transition: "all .45s ease" }}>
         <Reloj ahora={ahora} corto estilo={{ fontSize: "inherit", color: "inherit" }} />
@@ -928,11 +933,50 @@ function campanita() {
   } catch (_) { /* sin sonido */ }
 }
 
+const DEMO_EXTRAS = {
+  tipo: "extras",
+  promos: [],
+  consulta: { precio: 80, disponible: true },
+  medico: { nombre: "Andrik Rodrigo Pérez Chávez", especialidad: "Medicina general" },
+  enConsulta: false,
+};
+const DEMO_CARRITO = {
+  tipo: "carrito",
+  items: [
+    { key: "d1", nombre: "Ungüento vaporizante 50 g", cantidad: 1, precioUnitario: 89, importe: 89, importeNormal: 89 },
+    { key: "d2", nombre: "Paracetamol 500 mg · 20 tab", cantidad: 2, precioUnitario: 38, importe: 76, importeNormal: 76 },
+    { key: "d3", nombre: "Gelubrin", cantidad: 2, precioUnitario: 35, importe: 55, importeNormal: 70, promo: { etiqueta: "2 por $55", ahorro: 15 } },
+    { key: "d4", nombre: "Suero oral 625 ml", cantidad: 1, precioUnitario: 44, importe: 44, importeNormal: 44 },
+  ],
+  ahorro: 15,
+  total: 264,
+  puntos: 26,
+  cliente: null,
+  pago: { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
+};
+const DEMO_VENTA = { tipo: "venta_terminada", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
+
+/** ?demo=1: recorre sin venta → cobrando → gracias con una venta de ejemplo, sin el POS. */
+function useDemo() {
+  const activo = useMemo(() => {
+    try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch (_) { return false; }
+  }, []);
+  const [paso, setPaso] = useState(0);
+  useEffect(() => {
+    if (!activo) return undefined;
+    const t = setTimeout(() => setPaso((x) => (x + 1) % 3), [16000, 14000, SEG_GRACIAS][paso]);
+    return () => clearTimeout(t);
+  }, [activo, paso]);
+  if (!activo) return null;
+  return { estado: paso === 1 ? DEMO_CARRITO : paso === 2 ? DEMO_VENTA : null };
+}
+
 export default function PantallaCliente() {
   const vertical = useVertical();
   const escala = useEscala(vertical ? VW : W, vertical ? VH : H);
   const banners = useBanners();
   const servicios = useServicios();
+  const demo = useDemo();
   const punteroVisible = usePantallaKiosco();
   const [estado, setEstado] = useState(() => {
     const g = leerGuardado(CLAVE_ESTADO);
@@ -980,8 +1024,10 @@ export default function PantallaCliente() {
   // En vertical las promos van en su propia pieza; los banners no las repiten.
   const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: true }), [banners, extras, hoy, vertical]);
   const reloj = relojMexico(ahora);
-  const gracias = estado?.tipo === "venta_terminada";
-  const carrito = estado?.tipo === "carrito" ? estado : null;
+  const estadoV = demo ? demo.estado : estado;
+  const extrasV = demo && !extras?.medico ? DEMO_EXTRAS : extras;
+  const gracias = estadoV?.tipo === "venta_terminada";
+  const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
   useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo");
 
   const entrarPantallaCompleta = () => {
@@ -1010,13 +1056,13 @@ export default function PantallaCliente() {
         >
           <PantallaVertical
             diapositivas={diapositivas}
-            extras={extras}
+            extras={extrasV}
             reloj={reloj}
             ahora={ahora}
             hoy={hoy}
             carrito={carrito}
             gracias={gracias}
-            venta={estado}
+            venta={estadoV}
             servicios={servicios}
           />
         </div>
@@ -1045,13 +1091,13 @@ export default function PantallaCliente() {
           <div style={{ flex: "1 1 auto", borderRadius: 24, overflow: "hidden", minHeight: 0 }}>
             <Carrusel diapositivas={diapositivas} compacta />
           </div>
-          <FranjaMedico extras={extras} reloj={reloj} />
+          <FranjaMedico extras={extrasV} reloj={reloj} />
         </div>
         <div style={{ width: 640, boxSizing: "border-box", padding: "40px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
           <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5, paddingBottom: 18, borderBottom: `1px solid ${T.borde}` }}>Tu compra</div>
-          {gracias ? <Gracias venta={estado} /> : <TuCompra estado={carrito} />}
+          {gracias ? <Gracias venta={estadoV} /> : <TuCompra estado={carrito} />}
         </div>
-        {gracias ? <GraciasV venta={estado} /> : null}
+        {gracias ? <GraciasV venta={estadoV} /> : null}
       </div>
       )}
       {!pantallaCompleta && punteroVisible ? (
