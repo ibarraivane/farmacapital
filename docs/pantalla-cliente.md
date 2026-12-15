@@ -25,7 +25,7 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 
 **Dos modos**
 - **Base (la normal):** la publicidad grande arriba y, pegados abajo:
-  - «Miércoles de promos» (172 px), solo los días con promo.
+  - «Miércoles de promos» (172 px), **todos los días**: el miércoles dice «Hoy»; los demás días, «Este miércoles 16 de diciembre» con los descuentos de esa semana.
   - «Tu compra» (420 px), solo mientras se cobra: últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
   - El médico (240 px): estado, nombre, consulta y horario.
   Sin venta, la publicidad baja hasta el médico (sin hueco).

@@ -7,6 +7,7 @@ import {
   CLAVE_EXTRAS,
   HORARIO_MEDICO_TEXTO,
   armarDiapositivas,
+  cuandoPromos,
   escucharPantalla,
   estadoMedico,
   formatoPesos,
@@ -956,20 +957,37 @@ function MedicoBase({ extras, reloj }) {
   );
 }
 
-/** Franja «Miércoles de promos» de la pantalla base, solo el día que hay promos. */
-function FranjaPromosV({ promos }) {
+/**
+ * Descuentos de la semana para la franja: los de hoy (el miércoles) o, los demás días,
+ * los del próximo día con promo («Este miércoles 16 de diciembre»). Sin los marcados «no anunciar».
+ */
+function franjaDeLaSemana(extras, hoyISO) {
+  const hoy = promosAnunciables(extras);
+  if (hoy.length) return { cuando: "Hoy", promos: hoy };
+  const p = extras?.proximas;
+  const prox = (p?.promos || []).filter((x) => x.anunciar !== false).slice(0, 3);
+  if (prox.length) return { cuando: cuandoPromos(p.fecha, hoyISO) || "Próximamente", promos: prox };
+  return null;
+}
+
+/** Franja «Miércoles de promos» de la pantalla base: siempre que haya descuentos de la semana. */
+function FranjaPromosV({ datos }) {
+  const promos = datos?.promos;
   if (!promos?.length) return null;
   return (
     <div style={{ height: 172, flexShrink: 0, boxSizing: "border-box", padding: "18px 40px", background: "#EAF1FF", display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
         <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1.5, textTransform: "uppercase", color: T.azul }}>Miércoles de promos</div>
-        <div style={{ fontSize: 18, color: T.gris }}>Hoy · solo en mostrador · Consulte a su médico</div>
+        <div style={{ fontSize: 18, color: T.gris }}>{datos.cuando} · solo en mostrador · Consulte a su médico</div>
       </div>
       <div style={{ flex: "1 1 auto", display: "grid", gridTemplateColumns: `repeat(${promos.length}, minmax(0, 1fr))`, gap: 16 }}>
         {promos.map((p) => (
           <div key={p.productoId} style={{ background: "#FFFFFF", borderRadius: 16, padding: "12px 20px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 4, minWidth: 0 }}>
             <div style={{ fontSize: 20, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.nombre}</div>
-            <div style={{ fontSize: 30, fontWeight: 800, color: T.azul, whiteSpace: "nowrap" }}>{(p.etiqueta || "").replace(/^2da\b/i, "2ª")}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
+              <div style={{ fontSize: 30, fontWeight: 800, color: T.azul, whiteSpace: "nowrap" }}>{(p.etiqueta || "").replace(/^2da\b/i, "2ª")}</div>
+              {p.ahorro > 0 ? <div style={{ fontSize: 16, fontWeight: 700, color: "#008347", whiteSpace: "nowrap" }}>ahorras {sinCentavos(p.ahorro)}</div> : null}
+            </div>
           </div>
         ))}
       </div>
@@ -1052,11 +1070,11 @@ function LogoOficial({ claro = false, alto = 44 }) {
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
-function PantallaVertical({ diapositivas, extras, reloj, ahora, carrito, gracias, venta, servicios, reposo }) {
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo }) {
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
   const protector = reposo && !conCuenta && !gracias;
-  const promosHoy = promosAnunciables(extras);
-  const altoAbajo = (promosHoy.length ? 172 : 0) + (conCuenta ? 420 : 0) + 240;
+  const franja = franjaDeLaSemana(extras, hoy);
+  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + 240;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
@@ -1073,7 +1091,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, carrito, gracias
         <Reloj ahora={ahora} corto estilo={{ fontSize: "inherit", color: "inherit" }} />
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: altoAbajo, zIndex: 40, display: "flex", flexDirection: "column", overflow: "hidden", transform: protector ? `translateY(${altoAbajo + 40}px)` : "none", transition: `transform .7s ${curva}, height .7s ${curva}` }}>
-        <FranjaPromosV promos={promosHoy} />
+        <FranjaPromosV datos={franja} />
         <div style={{ height: conCuenta ? 420 : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
           {carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
         </div>
@@ -1173,6 +1191,14 @@ const DEMO_EXTRAS = {
   consulta: { precio: 80, disponible: true },
   medico: { nombre: "Andrik Rodrigo Pérez Chávez", especialidad: "Medicina general" },
   enConsulta: false,
+  proximas: {
+    fecha: "2026-12-16",
+    esHoy: false,
+    promos: [
+      { productoId: "131", nombre: "Gelubrin", etiqueta: "2 por $55", ahorro: 15, anunciar: true },
+      { productoId: "485", nombre: "Tarmin 2 mg/12", etiqueta: "2 por $20", ahorro: 12, anunciar: true },
+    ],
+  },
 };
 const DEMO_CARRITO = {
   tipo: "carrito",
@@ -1305,6 +1331,7 @@ export default function PantallaCliente() {
             extras={extrasV}
             reloj={reloj}
             ahora={ahora}
+            hoy={hoy}
             carrito={carrito}
             gracias={gracias}
             venta={estadoV}
