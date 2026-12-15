@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -212,5 +212,15 @@ describe("pantallaCliente", async () => {
   it("el gracias dice quién atendió, con nombre corto", () => {
     assert.equal(snapshotVentaTerminada({ total: 10 }, { atendio: "Raquel" }).atendio, "Raquel");
     assert.equal(snapshotVentaTerminada({ total: 10 }).atendio, "");
+  });
+
+  it("la temporada navideña va del 1 de diciembre al 6 de enero", () => {
+    assert.equal(esTemporadaNavidad("2026-12-01"), true);
+    assert.equal(esTemporadaNavidad("2026-12-31"), true);
+    assert.equal(esTemporadaNavidad("2027-01-06"), true);
+    assert.equal(esTemporadaNavidad("2027-01-07"), false);
+    assert.equal(esTemporadaNavidad("2026-11-30"), false);
+    assert.equal(esTemporadaNavidad("2026-07-15", "navidad"), true);
+    assert.equal(esTemporadaNavidad("2026-12-15", "normal"), false);
   });
 });

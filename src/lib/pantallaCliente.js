@@ -460,3 +460,18 @@ export function armarDiapositivas({ banners, extras, hoyISO, conPromos = true, s
   }
   return out;
 }
+
+
+/**
+ * Temporada navideña de la pantalla: del 1 de diciembre al 6 de enero (Reyes), por fecha de México.
+ * `forzado` = "navidad" | "normal" (de ?tema=) gana sobre la fecha.
+ */
+export function esTemporadaNavidad(hoyISO, forzado) {
+  if (forzado === "navidad") return true;
+  if (forzado === "normal") return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(hoyISO || ""));
+  if (!m) return false;
+  const mes = Number(m[2]);
+  const dia = Number(m[3]);
+  return mes === 12 || (mes === 1 && dia <= 6);
+}

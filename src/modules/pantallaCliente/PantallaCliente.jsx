@@ -14,6 +14,7 @@ import {
   leerGuardado,
   nombreMedicoPantalla,
   relojMexico,
+  esTemporadaNavidad,
 } from "../../lib/pantallaCliente";
 
 /**
@@ -55,6 +56,15 @@ const REFRESCO_BANNERS = 10 * 60 * 1000;
 /** Logo oficial de la marca (archivo de /public/brand, nunca redibujado). */
 function Logo({ claro = false, size = 44 }) {
   return <LogoOficial claro={claro} alto={size} />;
+}
+
+function temaForzado() {
+  try {
+    const t = new URLSearchParams(window.location.search).get("tema");
+    return t === "navidad" || t === "normal" ? t : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function modoForzado() {
@@ -613,6 +623,30 @@ const ANIM_CSS = `
 .fcpv-pagos2 .ticket i.corta { width: 60%; }
 .fcpv-pagos2 .sello { position: absolute; left: 50%; top: 52%; margin: calc(-4 * var(--u)) 0 0 calc(-10 * var(--u)); width: calc(20 * var(--u)); text-align: center; border: calc(.7 * var(--u)) solid #0b8a4a; color: #0b8a4a; border-radius: calc(1.6 * var(--u)); font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: .06em; padding: calc(1 * var(--u)) 0; background: #ffffffcc; animation: fcpSello 6s 1.2s ease-out infinite both; }
 
+
+/* ---------- Navidad ---------- */
+@keyframes fcpCae { from { transform: translateY(-6vh); } to { transform: translateY(var(--caida, 2000px)); } }
+@keyframes fcpVaiven { 0%, 100% { transform: translateX(calc(var(--vaiven) * -1)); } 50% { transform: translateX(var(--vaiven)); } }
+@keyframes fcpFoco { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor) brightness(1.15); } 50% { opacity: .45; filter: none; } }
+@keyframes fcpCruzEntra { from { opacity: 0; transform: scale(.2) rotate(-40deg); } to { opacity: 1; transform: none; } }
+@keyframes fcpBrilla { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.5) drop-shadow(0 0 8px #ffd54f); } }
+@keyframes fcpEstrella { 0%, 100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.12); } }
+.fcp-copo { position: absolute; top: -30px; animation-name: fcpCae; animation-timing-function: linear; animation-iteration-count: infinite; --caida: 2000px; }
+.fcp-copo i { display: block; border-radius: 50%; background: #ffffff; box-shadow: 0 0 6px rgba(20,60,120,.35); animation: fcpVaiven ease-in-out infinite; }
+.fcp-foco { animation: fcpFoco 1.8s ease-in-out infinite; }
+.fcpv-navidad { background: radial-gradient(circle at 50% 30%, #17407f 0%, #0b1f4d 55%, #06122e 100%); color: #ffffff; text-align: center; }
+.fcpv-navidad .fcpv-safe { align-items: center; }
+.fcpv-navidad .fcpv-kicker { color: #9fe3bd; }
+.fcpv-navidad .arbol { display: flex; flex-direction: column; align-items: center; gap: calc(.6 * var(--u)); margin-top: calc(4 * var(--u)); }
+.fcpv-navidad .arbol .fila { display: flex; gap: calc(.6 * var(--u)); }
+.fcpv-navidad .arbol .cruz { width: calc(7.2 * var(--u)); height: calc(7.2 * var(--u)); animation: fcpCruzEntra .5s cubic-bezier(.2,.8,.2,1) both; }
+.fcpv-navidad .arbol .cruz.adorno { animation: fcpCruzEntra .5s cubic-bezier(.2,.8,.2,1) both, fcpBrilla 2s ease-in-out infinite; }
+.fcpv-navidad .arbol .estrella { width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin-bottom: calc(-.4 * var(--u)); animation: fcpEstrella 3s ease-in-out infinite; filter: drop-shadow(0 0 calc(2 * var(--u)) #ffc83d); }
+.fcpv-navidad .arbol .tronco { width: calc(6 * var(--u)); height: calc(4 * var(--u)); border-radius: calc(.8 * var(--u)); background: #8d5a3b; }
+.fcpv-navidad .titulo { font-size: calc(11 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.05em; margin-top: calc(5 * var(--u)); }
+.fcpv-navidad .sub { font-size: calc(3.6 * var(--u)); font-weight: 700; margin-top: calc(3 * var(--u)); color: #dbe7ff; }
+.fcpv-navidad .firma { font-size: calc(3 * var(--u)); font-weight: 800; margin-top: calc(2.4 * var(--u)); color: #9fe3bd; }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -859,9 +893,101 @@ function PiezaServicios({ servicios }) {
  * Rotación: consulta, recargas de celular, transporte, pagos de servicios y procedimientos;
  * después los videos e imágenes que se suban en Admin → Banners → Pantalla del cliente.
  */
-function EscenaAnuncios({ extras, servicios, banners, onTema }) {
+// ---------- Temporada navideña ----------
+/** Copos fijos (posición, tamaño, duración y retraso) para que la nevada no cambie en cada render. */
+const COPOS = Array.from({ length: 42 }, (_, k) => {
+  const r = (n) => ((Math.sin(k * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
+  return { x: r(1) * 100, tam: 5 + r(2) * 11, dur: 9 + r(3) * 10, ret: -r(4) * 18, vaiven: 10 + r(5) * 26, op: 0.55 + r(6) * 0.4 };
+});
+
+/** Nieve que cae sobre lo que tenga abajo. Se lee en fondos oscuros y claros (copo blanco con sombra azul). */
+function Nevada({ cuantos = 42, z = 30 }) {
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: z }}>
+      {COPOS.slice(0, cuantos).map((c, k) => (
+        <div key={k} className="fcp-copo" style={{ left: `${c.x}%`, animationDuration: `${c.dur}s`, animationDelay: `${c.ret}s` }}>
+          <i style={{ width: c.tam, height: c.tam, opacity: c.op, "--vaiven": `${c.vaiven}px`, animationDuration: `${2.6 + (k % 5) * 0.5}s` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const COLORES_FOCO = ["#E53935", "#FFC107", "#1E88E5", "#43A047", "#F06292"];
+
+/** Serie de foquitos colgando de un cable, con parpadeo alternado. */
+function Guirnalda({ ancho = VW, colgados = 3, alto = 54 }) {
+  const tramo = ancho / colgados;
+  const caida = alto * 0.42;
+  const puntos = [];
+  let d = "M0 6";
+  for (let c = 0; c < colgados; c++) {
+    const x0 = c * tramo;
+    d += ` Q ${x0 + tramo / 2} ${6 + caida * 2} ${x0 + tramo} 6`;
+    for (let j = 1; j <= 7; j++) {
+      const t = j / 8;
+      const x = x0 + tramo * t;
+      const y = 6 + 2 * (1 - t) * t * caida * 2;
+      puntos.push({ x, y, k: puntos.length });
+    }
+  }
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={d} fill="none" stroke="#1d3b2a" strokeWidth="3" />
+      {puntos.map((p) => {
+        const color = COLORES_FOCO[p.k % COLORES_FOCO.length];
+        return (
+          <g key={p.k} transform={`translate(${p.x} ${p.y}) rotate(${(p.k % 2 ? 8 : -8)})`}>
+            <rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2b4a37" />
+            <ellipse cx="0" cy="17" rx="7.5" ry="11" fill={color} className="fcp-foco" style={{ animationDelay: `${(p.k % 4) * 0.45}s`, color }} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const CRUZ_PATH = "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z";
+
+/** Pieza «¡Felices fiestas!»: un árbol hecho con las cruces de la marca. */
+function PiezaNavidad() {
+  const filas = [1, 2, 3, 4, 5, 6];
+  const ADORNOS = ["#E53935", "#FFC107", "#FFFFFF", "#F06292"];
+  let n = 0;
+  return (
+    <div className="fcpv-pieza fcpv-navidad">
+      <Nevada cuantos={30} z={1} />
+      <div className="fcpv-safe" style={{ position: "relative", zIndex: 2 }}>
+        <div className="fcpv-kicker a1">Temporada navideña</div>
+        <div className="arbol pop">
+          <svg className="estrella" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" fill="#FFC83D" /></svg>
+          {filas.map((cuantas) => (
+            <div className="fila" key={cuantas}>
+              {Array.from({ length: cuantas }, (_, j) => {
+                const k = n++;
+                const adorno = (k * 7) % 5 === 2;
+                return (
+                  <svg key={j} viewBox="0 0 24 24" aria-hidden="true" className={adorno ? "cruz adorno" : "cruz"} style={{ animationDelay: `${0.15 + k * 0.06}s, ${(k % 5) * 0.4}s` }}>
+                    <path d={CRUZ_PATH} fill={adorno ? ADORNOS[k % ADORNOS.length] : k % 3 ? "#2FBF71" : "#1F9D57"} />
+                  </svg>
+                );
+              })}
+            </div>
+          ))}
+          <div className="tronco" />
+        </div>
+        <div className="titulo a3">¡FELICES<br />FIESTAS!</div>
+        <div className="sub a4">Gracias por dejarnos cuidarte este año.</div>
+        <div className="firma a5">Te desea la familia FarmaCapital</div>
+      </div>
+    </div>
+  );
+}
+
+function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
   const lista = useMemo(() => {
     const out = [];
+    if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
     out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas /> });
     if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte /> });
@@ -869,7 +995,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema }) {
     if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
-  }, [extras, servicios, banners]);
+  }, [extras, servicios, banners, navidad]);
 
   const [i, setI] = useState(0);
   const n = lista.length;
@@ -1120,7 +1246,7 @@ const CRUCES = [
  * abajo y más chico, el dinero (total, pagaste, cambio, ahorro). Los puntos solo si el cliente
  * está registrado con teléfono. Dura SEG_GRACIAS y se desvanece.
  */
-function GraciasVerde({ venta, vertical }) {
+function GraciasVerde({ venta, vertical, navidad = false }) {
   const nombre = venta?.cliente?.nombre ? venta.cliente.nombre.split(" ")[0] : "";
   const atendio = String(venta?.atendio || "").trim();
   const registrado = Boolean(venta?.cliente?.registrado);
@@ -1132,7 +1258,9 @@ function GraciasVerde({ venta, vertical }) {
   );
   return (
     <div className="fcp-anim" style={{ position: "absolute", inset: 0, zIndex: 70, background: T.verdeOscuro, color: "#FFFFFF", overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center", boxSizing: "border-box", padding: vertical ? "150px 80px 80px" : "60px 80px 40px", animation: `fcpEntra .5s cubic-bezier(.2,.8,.2,1) both, ${salir}` }}>
-      {CRUCES.map(([x, d, dur, tam], k) => (
+      {navidad ? <Nevada cuantos={36} z={0} /> : null}
+      {navidad ? <div style={{ position: "absolute", top: 0, left: 0, right: 0 }}><Guirnalda alto={60} /></div> : null}
+      {!navidad && CRUCES.map(([x, d, dur, tam], k) => (
         <svg key={k} width={tam} height={tam} viewBox="0 0 24 24" aria-hidden="true" style={{ position: "absolute", left: `${x}%`, bottom: -60, opacity: 0, animation: `fcpSubeCruz ${dur}s linear ${d}s infinite` }}>
           <path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="#FFFFFF" />
         </svg>
@@ -1145,13 +1273,13 @@ function GraciasVerde({ venta, vertical }) {
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16, animation: "fcpAparece .6s ease-out 1s both" }}>
           {atendio ? (
             <>
-              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>¡Gracias por tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>{navidad ? `¡Gracias${nombre ? `, ${nombre}` : ""}, y felices fiestas!` : `¡Gracias por tu visita${nombre ? `, ${nombre}` : ""}!`}</div>
               <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
             </>
           ) : (
             <>
               <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
-              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>{navidad ? "¡Felices fiestas! Aquí estamos para cuidarte." : "Que te mejores pronto. Aquí estamos para cuidarte."}</div>
             </>
           )}
         </div>
@@ -1193,7 +1321,7 @@ function LogoOficial({ claro = false, alto = 44 }) {
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
-function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo }) {
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo, navidad }) {
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
   const protector = reposo && !conCuenta && !gracias;
   const franja = franjaDeLaSemana(extras, hoy);
@@ -1205,8 +1333,14 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
       <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: `height .7s ${curva}` }}>
-        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} />
+        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} />
+        {navidad ? <Nevada /> : null}
       </div>
+      {navidad ? (
+        <div style={{ position: "absolute", zIndex: 45, left: 0, right: 0, top: altoAnuncios - 16, pointerEvents: "none", transition: `top .7s ${curva}`, opacity: protector ? 0 : 1 }}>
+          <Guirnalda />
+        </div>
+      ) : null}
       <div style={{ position: "absolute", zIndex: 50, top: protector ? 44 : 32, left: 44, transition: "top .45s ease", filter: tema === "video" ? "drop-shadow(0 2px 10px rgba(0,0,0,.45))" : "none" }}>
         <LogoOficial claro={tema !== "claro"} alto={protector ? 68 : 56} />
       </div>
@@ -1220,7 +1354,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         </div>
         <MedicoBase extras={extras} reloj={reloj} />
       </div>
-      {gracias ? <GraciasVerde venta={venta} vertical /> : null}
+      {gracias ? <GraciasVerde venta={venta} vertical navidad={navidad} /> : null}
     </div>
   );
 }
@@ -1256,14 +1390,16 @@ const VOLUMEN_MUSICA = { reposo: 0.16, cobro: 0.055, gracias: 0.08 };
  * Música de marca: baja durante el cobro y sube en reposo. ?musica=0 la apaga.
  * Chrome solo deja sonar sin un clic si el acceso directo lleva --autoplay-policy=no-user-gesture-required.
  */
-function useMusica(modo) {
+const MUSICA = { normal: "/pantalla/farmacapital_brand_bed.mp3", navidad: "/pantalla/farmacapital_navidad_tarareo.mp3" };
+
+function useMusica(modo, navidad = false) {
   const audioRef = useRef(null);
   const activa = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get("musica") !== "0"; } catch (_) { return true; }
   }, []);
   useEffect(() => {
     if (!activa) return undefined;
-    const a = new Audio("/pantalla/farmacapital_brand_bed.mp3");
+    const a = new Audio(navidad ? MUSICA.navidad : MUSICA.normal);
     a.loop = true;
     a.volume = VOLUMEN_MUSICA.reposo;
     audioRef.current = a;
@@ -1277,7 +1413,7 @@ function useMusica(modo) {
       a.pause();
       audioRef.current = null;
     };
-  }, [activa]);
+  }, [activa, navidad]);
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
@@ -1431,7 +1567,9 @@ export default function PantallaCliente() {
   const extrasV = demo && !extras?.medico ? DEMO_EXTRAS : extras;
   const gracias = estadoV?.tipo === "venta_terminada";
   const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
-  useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo");
+  // Navidad: sola del 1 de diciembre al 6 de enero; ?tema=navidad o ?tema=normal para forzarla.
+  const navidad = useMemo(() => esTemporadaNavidad(hoy, temaForzado()), [hoy]);
+  useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo", navidad);
 
   // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
   const [reposo, setReposo] = useState(false);
@@ -1480,6 +1618,7 @@ export default function PantallaCliente() {
             venta={estadoV}
             servicios={servicios}
             reposo={reposo}
+            navidad={navidad}
           />
         </div>
       ) : (
