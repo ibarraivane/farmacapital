@@ -110,12 +110,18 @@ describe("pantallaCliente", async () => {
   });
 
   it("pago: el cambio y lo que falta, en vivo mientras se teclea", () => {
-    assert.deepEqual(resumenPago({ metodo: "efectivo", recibido: 600, aCobrar: 593 }, 593), { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 593, recibido: 600, cambio: 7, falta: null });
+    assert.deepEqual(resumenPago({ metodo: "efectivo", recibido: 600, aCobrar: 593 }, 593), { metodo: "efectivo", tipo: "efectivo", etiqueta: "Efectivo", aCobrar: 593, recibido: 600, cambio: 7, falta: null });
     assert.equal(resumenPago({ metodo: "efectivo", recibido: 500, aCobrar: 593 }, 593).falta, 93);
     assert.equal(resumenPago({ metodo: "efectivo", recibido: "", aCobrar: 593 }, 593).recibido, null);
     assert.equal(resumenPago({ metodo: "tarjeta", recibido: 600 }, 593).cambio, null);
     assert.equal(resumenPago({ metodo: "mixto", recibido: 200, parteEfectivo: 193, aCobrar: 593 }, 593).cambio, 7);
     assert.equal(resumenPago(null, 10), null);
+    assert.equal(resumenPago({ metodo: "bbva_terminal" }, 100).tipo, "tarjeta");
+    assert.equal(resumenPago({ metodo: "bbva_terminal" }, 100).etiqueta, "Tarjeta");
+    assert.equal(resumenPago({ metodo: "spei" }, 100).tipo, "transferencia");
+    const mx = resumenPago({ metodo: "mixto", parteEfectivo: 200, aCobrar: 593 }, 593);
+    assert.equal(mx.parteEfectivo, 200);
+    assert.equal(mx.parteTarjeta, 393);
     const s = snapshotCarrito({ cart: [], desglose: new Map(), importeLinea, total: 0, ahorro: 0, puntos: 0, cliente: null, pago: { metodo: "tarjeta" } });
     assert.equal(s.pago.etiqueta, "Tarjeta");
   });

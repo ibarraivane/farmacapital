@@ -108,6 +108,13 @@ export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, p
 }
 
 const METODOS = { efectivo: "Efectivo", tarjeta: "Tarjeta", mixto: "Efectivo y tarjeta", transferencia: "Transferencia", credito: "Crédito" };
+/** Cómo se presenta cada método del POS en la pantalla (las terminales cuentan como tarjeta, SPEI como transferencia). */
+const TIPO_PAGO = {
+  efectivo: "efectivo",
+  tarjeta: "tarjeta", mercadopago: "tarjeta", bbva_terminal: "tarjeta",
+  spei: "transferencia", spei_mp: "transferencia", transferencia: "transferencia",
+  mixto: "mixto", credito: "credito",
+};
 
 /**
  * Lo que la vendedora va capturando al cobrar: método y, en efectivo, con cuánto paga.
@@ -117,7 +124,12 @@ export function resumenPago(pago, total) {
   if (!pago || !pago.metodo) return null;
   const metodo = String(pago.metodo);
   const aCobrar = centavos(pago.aCobrar != null ? pago.aCobrar : total);
-  const out = { metodo, etiqueta: METODOS[metodo] || "", aCobrar, recibido: null, cambio: null, falta: null };
+  const tipo = TIPO_PAGO[metodo] || "otro";
+  const out = { metodo, tipo, etiqueta: METODOS[metodo] || METODOS[tipo] || "", aCobrar, recibido: null, cambio: null, falta: null };
+  if (tipo === "mixto" && pago.parteEfectivo != null && Number.isFinite(Number(pago.parteEfectivo))) {
+    out.parteEfectivo = centavos(Math.min(Number(pago.parteEfectivo), aCobrar));
+    out.parteTarjeta = centavos(Math.max(0, aCobrar - out.parteEfectivo));
+  }
   const rec = Number(pago.recibido);
   if ((metodo === "efectivo" || metodo === "mixto") && Number.isFinite(rec) && rec > 0) {
     out.recibido = centavos(rec);

@@ -912,6 +912,67 @@ function FotoMini({ src }) {
   );
 }
 
+const ICONOS_PAGO = {
+  efectivo: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9.5v5M18 9.5v5" /></>,
+  tarjeta: <><rect x="2" y="5" width="20" height="14" rx="2.5" /><path d="M2 10h20M6 15h4" /></>,
+  transferencia: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
+  mixto: <><rect x="2" y="7" width="13" height="10" rx="2" /><rect x="9" y="4" width="13" height="10" rx="2" fill="#ffffff" /><path d="M9 8h13" /></>,
+  credito: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+};
+
+const TEXTO_PAGO = {
+  efectivo: { titulo: "Pago en efectivo" },
+  tarjeta: { titulo: "Pago con tarjeta", sub: "Sigue las indicaciones de la terminal" },
+  transferencia: { titulo: "Pago por transferencia", sub: "Muéstranos tu comprobante" },
+  mixto: { titulo: "Efectivo y tarjeta" },
+  credito: { titulo: "Cargo a crédito" },
+};
+
+/** Recuadro del método de pago: cambia de color e indicación según lo que eligió la vendedora. */
+function PanelPago({ pago }) {
+  const tipo = TEXTO_PAGO[pago.tipo] ? pago.tipo : (pago.metodo === "efectivo" ? "efectivo" : "tarjeta");
+  const txt = TEXTO_PAGO[tipo];
+  const tarjeta = tipo === "tarjeta" || tipo === "transferencia";
+  const fondo = tarjeta ? "#EAF1FF" : "#FFFFFF";
+  const color = tarjeta ? T.azul : T.tinta;
+  const efectivoVisible = (tipo === "efectivo" || tipo === "mixto") && pago.recibido != null;
+  return (
+    <div key={tipo} className="fcp-anim" style={{ border: `2px solid ${tarjeta ? "#C9DAFB" : T.borde}`, background: fondo, borderRadius: 20, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 8, animation: "fcpAparece .35s ease-out both" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: tarjeta ? T.azul : "#E7F7EE", display: "grid", placeItems: "center" }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={tarjeta ? "#FFFFFF" : "#0B7A3E"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONOS_PAGO[tipo]}</svg>
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1.1 }}>{txt.titulo}</div>
+          {txt.sub ? <div style={{ fontSize: 16, color: T.gris, marginTop: 3 }}>{txt.sub}</div> : null}
+          {tipo === "efectivo" && pago.recibido != null ? (
+            <div style={{ fontSize: 17, marginTop: 3 }}><span style={{ color: T.gris }}>Pagas con </span><b>{formatoPesos(pago.recibido)}</b></div>
+          ) : null}
+        </div>
+      </div>
+      {tipo === "mixto" && pago.parteEfectivo != null ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: T.gris }}>Efectivo</span><b>{formatoPesos(pago.parteEfectivo)}</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: T.gris }}>Tarjeta</span><b>{formatoPesos(pago.parteTarjeta)}</b></div>
+        </div>
+      ) : null}
+      {efectivoVisible ? (
+        pago.falta != null ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#FFF4E5", color: "#9A4A00", borderRadius: 14, padding: "8px 16px" }}>
+            <div style={{ fontSize: 21, fontWeight: 600 }}>Faltan</div>
+            <div style={{ fontSize: 38, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.falta)}</div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T.verdeOscuro, color: "#FFFFFF", borderRadius: 14, padding: "8px 16px" }}>
+            <div style={{ fontSize: 21, fontWeight: 600 }}>Tu cambio</div>
+            <div style={{ fontSize: 42, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.cambio)}</div>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
   const visibles = items.slice(-maxLineas);
@@ -954,27 +1015,7 @@ function CobroV({ estado, alto = 420, maxLineas = 4 }) {
           <Fila izq={<span style={{ fontSize: 24, fontWeight: 700 }}>Total</span>} der={<span style={{ fontSize: 56, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</span>} />
         </div>
         {pago ? (
-          <div style={{ border: `2px solid ${T.borde}`, borderRadius: 20, padding: "16px 22px", display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div style={{ fontSize: 22, fontWeight: 700 }}>{pago.etiqueta || "Pago"}</div>
-              {pago.recibido != null ? (
-                <div style={{ fontSize: 18, whiteSpace: "nowrap" }}><span style={{ color: T.gris }}>Pagas con </span><b>{formatoPesos(pago.recibido)}</b></div>
-              ) : null}
-            </div>
-            {pago.recibido != null ? (
-              pago.falta != null ? (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#FFF4E5", color: "#9A4A00", borderRadius: 14, padding: "10px 18px" }}>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>Faltan</div>
-                  <div style={{ fontSize: 40, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.falta)}</div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T.verdeOscuro, color: "#FFFFFF", borderRadius: 14, padding: "10px 18px" }}>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>Tu cambio</div>
-                  <div style={{ fontSize: 44, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.cambio)}</div>
-                </div>
-              )
-            ) : null}
-          </div>
+          <PanelPago pago={pago} />
         ) : estado?.cliente && estado?.puntos > 0 ? (
           <div style={{ padding: "14px 20px", borderRadius: 16, background: "#EAF1FF", fontSize: 19, fontWeight: 600, color: T.azul }}>
             {estado.cliente.nombre}: con esta compra ganas {estado.puntos.toLocaleString("es-MX")} puntos
@@ -1295,7 +1336,7 @@ const DEMO_CARRITO = {
   total: 264,
   puntos: 26,
   cliente: null,
-  pago: { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
+  pago: { metodo: "efectivo", tipo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
 };
 const DEMO_VENTA = { tipo: "venta_terminada", atendio: "Raquel", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
 
@@ -1305,6 +1346,8 @@ function useDemo() {
     try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch (_) { return false; }
   }, []);
   const [paso, setPaso] = useState(0);
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => { if (paso === 0) setVuelta((v) => v + 1); }, [paso]);
   useEffect(() => {
     if (!activo) return undefined;
     const t = setTimeout(() => setPaso((x) => (x + 1) % 3), [16000, 14000, SEG_GRACIAS][paso]);
@@ -1319,10 +1362,14 @@ function useDemo() {
   }, [activo, paso]);
   const carritoDemo = useMemo(() => {
     const items = DEMO_CARRITO.items.slice(0, cuantos);
-    if (cuantos >= DEMO_CARRITO.items.length) return DEMO_CARRITO;
+    if (cuantos >= DEMO_CARRITO.items.length) {
+      return vuelta % 2 === 0
+        ? { ...DEMO_CARRITO, pago: { metodo: "bbva_terminal", tipo: "tarjeta", etiqueta: "Tarjeta", aCobrar: 264, recibido: null, cambio: null, falta: null } }
+        : DEMO_CARRITO;
+    }
     const total = items.reduce((a, it) => a + it.importe, 0);
     return { ...DEMO_CARRITO, items, total, ahorro: items.some((it) => it.promo) ? 15 : 0, pago: null };
-  }, [cuantos]);
+  }, [cuantos, vuelta]);
   if (!activo) return null;
   return { estado: paso === 1 ? carritoDemo : paso === 2 ? DEMO_VENTA : null };
 }
