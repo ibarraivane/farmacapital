@@ -23,12 +23,12 @@ Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le p
 ## Pantalla vertical (32", 1080×1920)
 La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana esté acostada; el diseño horizontal anterior solo con `?modo=horizontal`. Nunca usa los banners de la tienda: solo los de la zona «🖥 Pantalla del cliente». Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
 
-**Estados**
-- **Sin venta:** los anuncios ocupan toda la pantalla, menos la barra del médico de abajo (100 px). Encima, el logo oficial **sin recuadro** (a color sobre fondos claros, blanco sobre oscuros y videos) y la hora.
-- **Cobrando** (al escanear el primer producto): los anuncios se comprimen y entra desde abajo «Tu compra» (420 px): últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
-- **Gracias:** «¡Gracias por tu visita!» durante **8 s**, con total, lo que pagó, cambio y ahorro. «Ganaste X puntos» **solo** si el cliente está registrado con teléfono; si no, invita a registrarse. Después regresa sola a «sin venta».
-
-**Barra del médico** (siempre abajo): verde disponible, ámbar atendiendo, gris cerrado; «Dr.» + nombre y consulta $80. Sin cédula.
+**Dos modos**
+- **Base (la normal):** arriba la publicidad en chico (1040 px), en medio la cuenta (640 px) y abajo el médico (240 px: estado, nombre, consulta y horario).
+  - Sin venta: en medio, «Bienvenido a FarmaCapital · Aquí verás tu cuenta mientras te cobramos».
+  - Al escanear: «Tu compra» con las últimas 6 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+- **Protector:** a los **2 minutos** sin escanear (y sin cuenta abierta), la publicidad pasa a **pantalla completa**. En cuanto escanean algo, regresa la base.
+- **Gracias:** al cobrar, «¡Gracias por tu visita!» durante **8 s** (puntos solo con cliente registrado con teléfono) y luego la base.
 
 **Rotación de anuncios** (15 s cada uno):
 1. Miércoles de promos: **solo el día de la promo**. Salen las promos de mostrador de hoy, menos las marcadas `promos_pos_paquete.anunciar = false` (Ketorolaco).
@@ -39,7 +39,7 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 
 **Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
 
-**Demostración:** `?demo=1` recorre sin venta → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño).
+**Demostración:** `?demo=1` recorre base sin venta → protector (a los 8 s) → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño).
 
 ## Cómo funciona
 - El POS y la pantalla son **dos ventanas del mismo Chrome**, en la misma computadora y con la misma cuenta de Chrome. Se comunican dentro de la computadora (`BroadcastChannel`), así que la venta se sigue viendo aunque se caiga el internet.

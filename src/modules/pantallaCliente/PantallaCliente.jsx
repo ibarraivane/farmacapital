@@ -45,6 +45,8 @@ const T = {
 };
 const SEG_IMAGEN = 9000;
 const SEG_GRACIAS = 8000;
+/** Sin escanear nada este tiempo, la publicidad pasa a pantalla completa (protector). */
+const REPOSO_MS = 2 * 60 * 1000;
 const CLAVE_BANNERS = "farmacapital_pantalla_cliente_banners";
 const REFRESCO_BANNERS = 10 * 60 * 1000;
 
@@ -403,7 +405,7 @@ function FranjaMedico({ extras, reloj }) {
 
 // ───────────────────────── Vertical (1080×1920) ─────────────────────────
 // Diseño de las piezas: paquete de ChatGPT del 14-dic-2026 (FarmaCapital_screen_display_FINAL),
-// pasado a datos reales del POS. 1cqw = 10.8 px en el escenario de 1080 de ancho.
+// pasado a datos reales del POS. Medidas en --u: 10.8 px a pantalla completa; menos en la base.
 
 const ANIM_CSS = `
 @keyframes fcpEntra { from { opacity: 0; transform: translateY(60px); } to { opacity: 1; transform: none; } }
@@ -412,24 +414,27 @@ const ANIM_CSS = `
 @keyframes fcpAparece { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes fcpTrazo { to { stroke-dashoffset: 0; } }
 @keyframes fcpLatido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
-@keyframes fcpFloat { to { transform: translate3d(-2.5cqw,2.2cqw,0) scale(1.05); } }
-@keyframes fcpRise { 0% { opacity: 0; transform: translateY(3cqw); } 100% { opacity: 1; transform: none; } }
+@keyframes fcpFloat { to { transform: translate3d(calc(-2.5 * var(--u)),calc(2.2 * var(--u)),0) scale(1.05); } }
+@keyframes fcpRise { 0% { opacity: 0; transform: translateY(calc(3 * var(--u))); } 100% { opacity: 1; transform: none; } }
 @keyframes fcpScaleIn { 0% { opacity: 0; transform: scale(.88); } 75% { opacity: 1; transform: scale(1.04); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes fcpWipe { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
 @keyframes fcpPulse { 0% { transform: translateX(-55%); } 100% { transform: translateX(55%); } }
 @keyframes fcpTyping { from { width: 0; } to { width: 72%; } }
 
-.fcpv-stage { container-type: inline-size; }
+.fcpv-stage { container-type: size; }
+/* --u = 1/100 del ancho de diseño (10.8 px a pantalla completa). En la pantalla base, con menos
+   alto, todo se reduce en proporción y queda centrado. */
+.fcpv-pieza { --u: min(1cqw, calc(100cqh / 168.5)); }
 .fcpv-pieza { position: absolute; inset: 0; overflow: hidden; animation: fcpFade .75s ease both; }
-.fcpv-safe { position: absolute; inset: 9% 7.2% 6%; display: flex; flex-direction: column; justify-content: center; }
-.fcpv-kicker { font-size: 2.9cqw; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
-.fcpv-display { font-size: 10.2cqw; line-height: .9; font-weight: 900; letter-spacing: -.065em; }
-.fcpv-display.med { font-size: 8.4cqw; } .fcpv-display.small { font-size: 7.1cqw; }
-.fcpv-pill { display: inline-flex; align-items: center; width: max-content; border-radius: 99px; padding: 1.1cqw 2.1cqw; font-size: 2.5cqw; font-weight: 900; }
+.fcpv-safe { position: absolute; top: 9%; bottom: 6%; left: 50%; width: calc(85.6 * var(--u)); transform: translateX(-50%); display: flex; flex-direction: column; justify-content: center; }
+.fcpv-kicker { font-size: calc(2.9 * var(--u)); font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.fcpv-display { font-size: calc(10.2 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.065em; }
+.fcpv-display.med { font-size: calc(8.4 * var(--u)); } .fcpv-display.small { font-size: calc(7.1 * var(--u)); }
+.fcpv-pill { display: inline-flex; align-items: center; width: max-content; border-radius: 99px; padding: calc(1.1 * var(--u)) calc(2.1 * var(--u)); font-size: calc(2.5 * var(--u)); font-weight: 900; }
 .fcpv-orb { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .65; animation: fcpFloat 16s ease-in-out infinite alternate; }
 .fcpv-orb.o1 { width: 52%; aspect-ratio: 1; right: -18%; top: 8%; background: radial-gradient(circle at 35% 35%, #1a76ff 0 22%, #054abc 55%, transparent 70%); }
 .fcpv-orb.o2 { width: 40%; aspect-ratio: 1; left: -18%; bottom: -6%; background: radial-gradient(circle at 60% 40%, #19d984 0 22%, #02a158 60%, transparent 72%); animation-delay: -5s; }
-.fcpv-grid { position: absolute; inset: 0; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: 6.5cqw 6.5cqw; -webkit-mask-image: linear-gradient(to bottom, transparent 8%, #000 25%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent 8%, #000 25%, #000 80%, transparent); }
+.fcpv-grid { position: absolute; inset: 0; background-image: linear-gradient(#ffffff08 1px, transparent 1px), linear-gradient(90deg, #ffffff08 1px, transparent 1px); background-size: calc(6.5 * var(--u)) calc(6.5 * var(--u)); -webkit-mask-image: linear-gradient(to bottom, transparent 8%, #000 25%, #000 80%, transparent); mask-image: linear-gradient(to bottom, transparent 8%, #000 25%, #000 80%, transparent); }
 .fcpv-pieza .a1 { animation: fcpRise .7s .08s both; } .fcpv-pieza .a2 { animation: fcpRise .75s .22s both; }
 .fcpv-pieza .a3 { animation: fcpRise .75s .38s both; } .fcpv-pieza .a4 { animation: fcpRise .75s .54s both; }
 .fcpv-pieza .pop { animation: fcpScaleIn .65s .42s both; }
@@ -437,59 +442,59 @@ const ANIM_CSS = `
 .fcpv-promo { background: linear-gradient(145deg, #001534 0%, #032a66 55%, #054abc 100%); color: #fff; }
 .fcpv-promo .fcpv-kicker { color: #b9d2ff; }
 .fcpv-promo .titulo { max-width: 88%; margin-top: 5.3%; }
-.fcpv-promo .raya { height: .8cqw; width: 36%; background: #12c578; border-radius: 99px; transform-origin: left; margin: 3.5% 0 6%; animation: fcpWipe .8s .55s both; }
-.fcpv-deals { display: grid; grid-template-columns: 1fr 1fr; gap: 2.8cqw; }
-.fcpv-deal { border-radius: 3.6cqw; background: #fff; color: #001534; padding: 4.4cqw 4cqw; min-height: 34cqw; position: relative; overflow: hidden; box-shadow: 0 2.2cqw 6cqw #00153425; }
-.fcpv-deal .nom { font-size: 4.4cqw; font-weight: 900; letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fcpv-deal .sal { font-size: 2.5cqw; color: #64738a; margin-top: .5cqw; }
-.fcpv-deal .pre { font-size: 9cqw; font-weight: 900; letter-spacing: -.07em; color: #054ABC; line-height: .94; margin-top: 2.7cqw; white-space: nowrap; }
-.fcpv-deal .aho { display: inline-block; margin-top: 2cqw; padding: .7cqw 1.3cqw; border-radius: 99px; background: #e9fbf3; color: #008347; font-size: 2.6cqw; font-weight: 900; }
-.fcpv-deal .nor { font-size: 2.3cqw; color: #718095; margin-top: 1.2cqw; }
-.fcpv-deal::after { content: ""; position: absolute; width: 14cqw; height: 14cqw; border-radius: 50%; right: -5cqw; bottom: -6cqw; background: linear-gradient(135deg, #0d5ee8, #02a158); opacity: .12; }
-.fcpv-promo .legal { margin-top: 4.5cqw; display: flex; justify-content: space-between; gap: 2cqw; color: #d8e5fb; font-size: 2.5cqw; font-weight: 750; }
+.fcpv-promo .raya { height: calc(.8 * var(--u)); width: 36%; background: #12c578; border-radius: 99px; transform-origin: left; margin: 3.5% 0 6%; animation: fcpWipe .8s .55s both; }
+.fcpv-deals { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2.8 * var(--u)); }
+.fcpv-deal { border-radius: calc(3.6 * var(--u)); background: #fff; color: #001534; padding: calc(4.4 * var(--u)) calc(4 * var(--u)); min-height: calc(34 * var(--u)); position: relative; overflow: hidden; box-shadow: 0 calc(2.2 * var(--u)) calc(6 * var(--u)) #00153425; }
+.fcpv-deal .nom { font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: -.035em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fcpv-deal .sal { font-size: calc(2.5 * var(--u)); color: #64738a; margin-top: calc(.5 * var(--u)); }
+.fcpv-deal .pre { font-size: calc(9 * var(--u)); font-weight: 900; letter-spacing: -.07em; color: #054ABC; line-height: .94; margin-top: calc(2.7 * var(--u)); white-space: nowrap; }
+.fcpv-deal .aho { display: inline-block; margin-top: calc(2 * var(--u)); padding: calc(.7 * var(--u)) calc(1.3 * var(--u)); border-radius: 99px; background: #e9fbf3; color: #008347; font-size: calc(2.6 * var(--u)); font-weight: 900; }
+.fcpv-deal .nor { font-size: calc(2.3 * var(--u)); color: #718095; margin-top: calc(1.2 * var(--u)); }
+.fcpv-deal::after { content: ""; position: absolute; width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: 50%; right: calc(-5 * var(--u)); bottom: calc(-6 * var(--u)); background: linear-gradient(135deg, #0d5ee8, #02a158); opacity: .12; }
+.fcpv-promo .legal { margin-top: calc(4.5 * var(--u)); display: flex; justify-content: space-between; gap: calc(2 * var(--u)); color: #d8e5fb; font-size: calc(2.5 * var(--u)); font-weight: 750; }
 .fcpv-promo .legal b { color: #fff; }
-.fcpv-promo .cond { margin-top: 1.6cqw; color: #9fb4d6; font-size: 2.1cqw; }
+.fcpv-promo .cond { margin-top: calc(1.6 * var(--u)); color: #9fb4d6; font-size: calc(2.1 * var(--u)); }
 
 .fcpv-consulta { background: radial-gradient(circle at 88% 10%, #e3edff 0 30%, transparent 31%), linear-gradient(180deg, #ffffff 0%, #f2f6ff 100%); color: #001534; }
-.fcpv-consulta .esteto { position: absolute; right: 3%; top: 7%; width: 38%; }
+.fcpv-consulta .esteto { position: absolute; right: calc(-2 * var(--u)); top: calc(-4 * var(--u)); width: calc(36 * var(--u)); }
 .fcpv-consulta .esteto path, .fcpv-consulta .esteto circle { fill: none; stroke: #0d65eb; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 700; stroke-dashoffset: 700; animation: fcpTrazo 1.8s .3s ease-out forwards; }
 .fcpv-consulta .esteto .punta { fill: #0d65eb; stroke: none; animation: fcpFade .4s 1.6s both; }
-.fcpv-consulta .chip { display: inline-flex; align-items: center; gap: 1.4cqw; width: max-content; border-radius: 99px; padding: 1.2cqw 2.4cqw; background: #e9fbf3; color: #008347; font-size: 2.6cqw; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-.fcpv-consulta .chip i { width: 1.6cqw; height: 1.6cqw; border-radius: 50%; background: #02A158; display: block; animation: fcpLatido 2s ease-in-out infinite; }
-.fcpv-consulta .titulo { font-size: 11cqw; line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: 4cqw; }
-.fcpv-consulta .precio-fila { display: flex; align-items: flex-end; gap: 2.6cqw; margin-top: 5cqw; }
-.fcpv-consulta .precio { font-size: 24cqw; line-height: .8; font-weight: 900; letter-spacing: -.08em; color: #054ABC; }
-.fcpv-consulta .por { font-size: 3.4cqw; line-height: 1.1; color: #4a5a72; font-weight: 800; margin-bottom: 2cqw; }
-.fcpv-consulta .medico { display: flex; align-items: center; gap: 3cqw; margin-top: 7cqw; padding: 3.2cqw 3.6cqw; background: #fff; border-radius: 3.4cqw; box-shadow: 0 1.6cqw 5cqw #0015340f; }
-.fcpv-consulta .avatar { width: 11cqw; height: 11cqw; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: linear-gradient(145deg, #0d65eb, #054abc); color: #fff; font-size: 4cqw; font-weight: 900; letter-spacing: -.02em; }
-.fcpv-consulta .nom { font-size: 4.4cqw; font-weight: 900; letter-spacing: -.03em; }
-.fcpv-consulta .esp { font-size: 2.8cqw; color: #5b6b82; font-weight: 700; margin-top: .4cqw; }
-.fcpv-consulta .horario { display: grid; gap: 1.6cqw; margin-top: 2.4cqw; }
-.fcpv-consulta .fila { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; background: #fff; border-radius: 2.6cqw; padding: 2.6cqw 3.6cqw; box-shadow: 0 1cqw 3cqw #0015340a; }
-.fcpv-consulta .fila .d { display: flex; align-items: center; gap: 1.6cqw; font-size: 3cqw; color: #4a5a72; font-weight: 700; }
-.fcpv-consulta .fila .h { font-size: 4cqw; font-weight: 900; white-space: nowrap; }
-.fcpv-consulta .cta { margin-top: 4.6cqw; display: flex; align-items: center; justify-content: space-between; background: #054ABC; color: #fff; border-radius: 99px; padding: 3.2cqw 4.6cqw; font-size: 3.6cqw; font-weight: 900; }
+.fcpv-consulta .chip { display: inline-flex; align-items: center; gap: calc(1.4 * var(--u)); width: max-content; border-radius: 99px; padding: calc(1.2 * var(--u)) calc(2.4 * var(--u)); background: #e9fbf3; color: #008347; font-size: calc(2.6 * var(--u)); font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.fcpv-consulta .chip i { width: calc(1.6 * var(--u)); height: calc(1.6 * var(--u)); border-radius: 50%; background: #02A158; display: block; animation: fcpLatido 2s ease-in-out infinite; }
+.fcpv-consulta .titulo { font-size: calc(11 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: calc(4 * var(--u)); }
+.fcpv-consulta .precio-fila { display: flex; align-items: flex-end; gap: calc(2.6 * var(--u)); margin-top: calc(5 * var(--u)); }
+.fcpv-consulta .precio { font-size: calc(24 * var(--u)); line-height: .8; font-weight: 900; letter-spacing: -.08em; color: #054ABC; }
+.fcpv-consulta .por { font-size: calc(3.4 * var(--u)); line-height: 1.1; color: #4a5a72; font-weight: 800; margin-bottom: calc(2 * var(--u)); }
+.fcpv-consulta .medico { display: flex; align-items: center; gap: calc(3 * var(--u)); margin-top: calc(7 * var(--u)); padding: calc(3.2 * var(--u)) calc(3.6 * var(--u)); background: #fff; border-radius: calc(3.4 * var(--u)); box-shadow: 0 calc(1.6 * var(--u)) calc(5 * var(--u)) #0015340f; }
+.fcpv-consulta .avatar { width: calc(11 * var(--u)); height: calc(11 * var(--u)); border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; background: linear-gradient(145deg, #0d65eb, #054abc); color: #fff; font-size: calc(4 * var(--u)); font-weight: 900; letter-spacing: -.02em; }
+.fcpv-consulta .nom { font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: -.03em; }
+.fcpv-consulta .esp { font-size: calc(2.8 * var(--u)); color: #5b6b82; font-weight: 700; margin-top: calc(.4 * var(--u)); }
+.fcpv-consulta .horario { display: grid; gap: calc(1.6 * var(--u)); margin-top: calc(2.4 * var(--u)); }
+.fcpv-consulta .fila { display: flex; align-items: center; justify-content: space-between; gap: calc(2 * var(--u)); background: #fff; border-radius: calc(2.6 * var(--u)); padding: calc(2.6 * var(--u)) calc(3.6 * var(--u)); box-shadow: 0 calc(1 * var(--u)) calc(3 * var(--u)) #0015340a; }
+.fcpv-consulta .fila .d { display: flex; align-items: center; gap: calc(1.6 * var(--u)); font-size: calc(3 * var(--u)); color: #4a5a72; font-weight: 700; }
+.fcpv-consulta .fila .h { font-size: calc(4 * var(--u)); font-weight: 900; white-space: nowrap; }
+.fcpv-consulta .cta { margin-top: calc(4.6 * var(--u)); display: flex; align-items: center; justify-content: space-between; background: #054ABC; color: #fff; border-radius: 99px; padding: calc(3.2 * var(--u)) calc(4.6 * var(--u)); font-size: calc(3.6 * var(--u)); font-weight: 900; }
 .fcpv-consulta .cta b { display: inline-block; animation: fcpEmpuja 1.2s ease-in-out infinite alternate; }
-@keyframes fcpEmpuja { to { transform: translateX(1.4cqw); } }
+@keyframes fcpEmpuja { to { transform: translateX(calc(1.4 * var(--u))); } }
 
 .fcpv-servicios { background: linear-gradient(160deg, #001534 0%, #001f4c 100%); color: #fff; }
 .fcpv-servicios .fcpv-kicker { color: #7fdab2; }
-.fcpv-servicios .lista { display: grid; grid-template-columns: 1fr; gap: 2cqw; margin-top: 6%; }
-.fcpv-servicio { background: #ffffff0c; border: 1px solid #ffffff19; border-radius: 2.8cqw; padding: 3cqw 4cqw; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1.5cqw; min-height: 10cqw; }
-.fcpv-servicio .n { font-size: 3.6cqw; font-weight: 800; } .fcpv-servicio .p { font-size: 4.6cqw; font-weight: 900; color: #62e5ab; }
-.fcpv-servicios .pie { margin-top: 4cqw; font-size: 2.6cqw; color: #c9d6ea; }
-.fcpv-servicios .pulso { position: absolute; left: 0; right: 0; bottom: 13%; height: .45cqw; background: linear-gradient(90deg, transparent, #02a158, #0e63e8, transparent); animation: fcpPulse 4s linear infinite; }
+.fcpv-servicios .lista { display: grid; grid-template-columns: 1fr; gap: calc(2 * var(--u)); margin-top: 6%; }
+.fcpv-servicio { background: #ffffff0c; border: 1px solid #ffffff19; border-radius: calc(2.8 * var(--u)); padding: calc(3 * var(--u)) calc(4 * var(--u)); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(1.5 * var(--u)); min-height: calc(10 * var(--u)); }
+.fcpv-servicio .n { font-size: calc(3.6 * var(--u)); font-weight: 800; } .fcpv-servicio .p { font-size: calc(4.6 * var(--u)); font-weight: 900; color: #62e5ab; }
+.fcpv-servicios .pie { margin-top: calc(4 * var(--u)); font-size: calc(2.6 * var(--u)); color: #c9d6ea; }
+.fcpv-servicios .pulso { position: absolute; left: 0; right: 0; bottom: 13%; height: calc(.45 * var(--u)); background: linear-gradient(90deg, transparent, #02a158, #0e63e8, transparent); animation: fcpPulse 4s linear infinite; }
 
 .fcpv-pedido { background: radial-gradient(circle at 82% 18%, #075acb 0%, #003278 32%, #001534 69%); color: #fff; }
 .fcpv-pedido .fcpv-kicker { color: #79e2b5; }
-.fcpv-pedido .busca { margin-top: 7%; height: 10cqw; background: #fff; border-radius: 99px; display: flex; align-items: center; padding: 0 4cqw; color: #8a96a8; font-size: 2.8cqw; overflow: hidden; box-shadow: 0 1.5cqw 5cqw #0002; }
-.fcpv-pedido .busca span { display: block; white-space: nowrap; overflow: hidden; border-right: .25cqw solid #0e63e8; animation: fcpTyping 2.2s .55s steps(22, end) both; }
-.fcpv-pedido .caja { margin-top: 7%; border: 1px solid #ffffff2a; border-radius: 3.5cqw; padding: 4.2cqw; background: #ffffff0a; }
-.fcpv-pedido .prin { font-size: 6.2cqw; font-weight: 900; line-height: .98; letter-spacing: -.05em; }
-.fcpv-pedido .sub { font-size: 2.5cqw; color: #cfdbeb; line-height: 1.35; margin-top: 2.4cqw; }
-.fcpv-pedido .pasos { display: flex; gap: 1.5cqw; margin-top: 4cqw; }
-.fcpv-pedido .paso { flex: 1; background: #ffffff0d; border-radius: 2cqw; padding: 1.7cqw; text-align: center; font-size: 1.9cqw; font-weight: 850; color: #dbe8f8; }
-.fcpv-pedido .paso b { display: block; color: #65e9af; font-size: 2.5cqw; margin-bottom: .35cqw; }
+.fcpv-pedido .busca { margin-top: 7%; height: calc(10 * var(--u)); background: #fff; border-radius: 99px; display: flex; align-items: center; padding: 0 calc(4 * var(--u)); color: #8a96a8; font-size: calc(2.8 * var(--u)); overflow: hidden; box-shadow: 0 calc(1.5 * var(--u)) calc(5 * var(--u)) #0002; }
+.fcpv-pedido .busca span { display: block; white-space: nowrap; overflow: hidden; border-right: calc(.25 * var(--u)) solid #0e63e8; animation: fcpTyping 2.2s .55s steps(22, end) both; }
+.fcpv-pedido .caja { margin-top: 7%; border: 1px solid #ffffff2a; border-radius: calc(3.5 * var(--u)); padding: calc(4.2 * var(--u)); background: #ffffff0a; }
+.fcpv-pedido .prin { font-size: calc(6.2 * var(--u)); font-weight: 900; line-height: .98; letter-spacing: -.05em; }
+.fcpv-pedido .sub { font-size: calc(2.5 * var(--u)); color: #cfdbeb; line-height: 1.35; margin-top: calc(2.4 * var(--u)); }
+.fcpv-pedido .pasos { display: flex; gap: calc(1.5 * var(--u)); margin-top: calc(4 * var(--u)); }
+.fcpv-pedido .paso { flex: 1; background: #ffffff0d; border-radius: calc(2 * var(--u)); padding: calc(1.7 * var(--u)); text-align: center; font-size: calc(1.9 * var(--u)); font-weight: 850; color: #dbe8f8; }
+.fcpv-pedido .paso b { display: block; color: #65e9af; font-size: calc(2.5 * var(--u)); margin-bottom: calc(.35 * var(--u)); }
 
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
@@ -548,6 +553,7 @@ function PiezaConsulta({ extras }) {
   const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "";
   return (
     <div className="fcpv-pieza fcpv-consulta">
+      <div className="fcpv-safe">
       <svg className="esteto" viewBox="0 0 200 250" aria-hidden="true">
         <circle className="punta" cx="40" cy="14" r="8" />
         <circle className="punta" cx="104" cy="14" r="8" />
@@ -557,7 +563,6 @@ function PiezaConsulta({ extras }) {
         <circle cx="160" cy="128" r="22" />
         <circle cx="160" cy="128" r="9" />
       </svg>
-      <div className="fcpv-safe">
         <div className="chip a1"><i />Consultorio médico</div>
         <div className="titulo a2">CONSULTA<br />MÉDICA</div>
         <div className="precio-fila a2">
@@ -667,14 +672,14 @@ function EscenaAnuncios({ extras, hoy, servicios, banners, onTema }) {
   );
 }
 
-function CobroV({ estado }) {
+function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
-  const visibles = items.slice(-4);
+  const visibles = items.slice(-maxLineas);
   const ocultos = items.length - visibles.length;
   const piezas = items.reduce((a, it) => a + (Number(it.cantidad) || 0), 0);
   const pago = estado?.pago;
   return (
-    <div style={{ height: 420, flexShrink: 0, boxSizing: "border-box", padding: "24px 40px", display: "flex", gap: 32 }}>
+    <div style={{ height: alto, flexShrink: 0, boxSizing: "border-box", padding: "28px 40px", display: "flex", gap: 32 }}>
       <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", paddingBottom: 10, borderBottom: `2px solid ${T.tinta}` }}>
           <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>Tu compra</div>
@@ -740,23 +745,59 @@ function CobroV({ estado }) {
 }
 
 
-function BarraMedico({ extras, reloj }) {
+function MedicoBase({ extras, reloj }) {
   const medico = extras?.medico;
   const est = estadoMedico(reloj, extras?.enConsulta);
-  const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "Consultorio";
-  const texto = est.estado === "disponible"
-    ? `Consultorio abierto · ${nombre}`
+  const textoEstado = est.estado === "disponible"
+    ? "Consultorio abierto · doctor disponible"
     : est.estado === "en_consulta"
-      ? `${nombre} está atendiendo · ${est.detalle.replace(/\.$/, "")}`
-      : `Consultorio cerrado · ${est.detalle.replace(/\.$/, "")}`;
+      ? "Doctor atendiendo a un paciente"
+      : "Consultorio cerrado";
   return (
-    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 100, zIndex: 45, boxSizing: "border-box", padding: "0 40px", background: COLOR_MEDICO_V[est.estado], color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, transition: "background .6s" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0 }}>
-        <div className={est.estado === "disponible" ? "fcp-anim" : undefined} style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: "#FFFFFF", animation: est.estado === "disponible" ? "fcpLatido 2s ease-in-out infinite" : "none" }} />
-        <div style={{ fontSize: 26, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{texto}</div>
+    <div style={{ height: 240, flexShrink: 0, boxSizing: "border-box", padding: "28px 40px", background: COLOR_MEDICO_V[est.estado], color: "#FFFFFF", display: "flex", gap: 32, transition: "background .6s" }}>
+      <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div className={est.estado === "disponible" ? "fcp-anim" : undefined} style={{ width: 18, height: 18, borderRadius: 9, background: "#FFFFFF", animation: est.estado === "disponible" ? "fcpLatido 2s ease-in-out infinite" : "none" }} />
+          <div style={{ fontSize: 22, fontWeight: 700 }}>{textoEstado}</div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div style={{ fontSize: 40, lineHeight: 1.1, fontWeight: 800, letterSpacing: -0.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "Consulta médica"}
+          </div>
+          <div style={{ fontSize: 22, opacity: 0.88 }}>{medico?.especialidad || "Medicina general"}</div>
+        </div>
+        <div style={{ fontSize: 22, fontWeight: 600 }}>{est.detalle}</div>
       </div>
-      {extras?.consulta ? (
-        <div style={{ fontSize: 26, fontWeight: 800, whiteSpace: "nowrap" }}>Consulta {sinCentavos(extras.consulta.precio)}</div>
+      <div style={{ width: 340, flexShrink: 0, background: "#FFFFFF", color: T.tinta, borderRadius: 20, padding: "18px 22px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 4 }}>
+        {extras?.consulta ? (
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+            <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: T.gris }}>Consulta</div>
+            <div style={{ fontSize: 44, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1 }}>{sinCentavos(extras.consulta.precio)}</div>
+          </div>
+        ) : null}
+        <div style={{ height: 1, background: T.borde, margin: "6px 0" }} />
+        <div style={{ fontSize: 16, fontWeight: 700, letterSpacing: 1, textTransform: "uppercase", color: T.gris }}>Horario</div>
+        {HORARIO_MEDICO_TEXTO.map((h) => (
+          <div key={h.dias} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 19 }}>
+            <div>{h.corto || h.dias}</div>
+            <div style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{h.horas}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Pantalla base sin venta: en el lugar de la cuenta. */
+function BienvenidaV({ extras }) {
+  const hayPromos = promosAnunciables(extras).length > 0;
+  return (
+    <div style={{ height: 640, boxSizing: "border-box", padding: "48px 56px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 18 }}>
+      <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: 1.5, textTransform: "uppercase", color: T.azul }}>Bienvenido a FarmaCapital</div>
+      <div style={{ fontSize: 56, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1.5 }}>Aquí verás tu cuenta<br />mientras te cobramos</div>
+      <div style={{ fontSize: 24, color: T.gris }}>Productos, precios, descuentos y tu cambio, al momento.</div>
+      {hayPromos ? (
+        <div style={{ alignSelf: "flex-start", marginTop: 10, padding: "12px 20px", borderRadius: 99, background: "#EAF1FF", color: T.azul, fontSize: 22, fontWeight: 800 }}>Hoy es Miércoles de promos · pregunta en mostrador</div>
       ) : null}
     </div>
   );
@@ -824,27 +865,39 @@ function LogoOficial({ claro = false, alto = 44 }) {
   );
 }
 
-function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios }) {
+/** Alto de la publicidad en la pantalla base; abajo van la cuenta (640) y el médico (240). */
+const ALTO_ANUNCIOS_BASE = 1040;
+
+/**
+ * Dos modos:
+ * - Base: publicidad arriba (más chica), en medio la cuenta (o la bienvenida) y abajo el médico.
+ * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
+ *   Al escanear algo regresa la base.
+ */
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo }) {
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
-  // Reposo: anuncios en todo lo alto (menos la barra del médico). Cobrando: se comprimen y entra la cuenta.
-  const altoAnuncios = conCuenta ? VH - 100 - 420 : VH - 100;
+  const protector = reposo && !conCuenta && !gracias;
+  const altoAnuncios = protector ? VH : ALTO_ANUNCIOS_BASE;
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
+  const curva = "cubic-bezier(.2,.8,.2,1)";
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
-      <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: "height .65s cubic-bezier(.2,.8,.2,1)" }}>
+      <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: `height .7s ${curva}` }}>
         <EscenaAnuncios extras={extras} hoy={hoy} servicios={servicios} banners={diapositivas} onTema={setTema} />
       </div>
-      <div style={{ position: "absolute", zIndex: 50, top: conCuenta ? 30 : 44, left: 44, transition: "top .45s ease", filter: tema === "video" ? "drop-shadow(0 2px 10px rgba(0,0,0,.45))" : "none" }}>
-        <LogoOficial claro={tema !== "claro"} alto={conCuenta ? 52 : 68} />
+      <div style={{ position: "absolute", zIndex: 50, top: protector ? 44 : 28, left: 44, transition: "top .45s ease", filter: tema === "video" ? "drop-shadow(0 2px 10px rgba(0,0,0,.45))" : "none" }}>
+        <LogoOficial claro={tema !== "claro"} alto={protector ? 68 : 50} />
       </div>
-      <div style={{ position: "absolute", zIndex: 50, top: conCuenta ? 36 : 48, right: 44, background: "#ffffffeb", borderRadius: 99, padding: "9px 18px", color: "#5a6779", fontWeight: 700, fontSize: conCuenta ? 20 : 23, transition: "all .45s ease" }}>
+      <div style={{ position: "absolute", zIndex: 50, top: protector ? 52 : 34, right: 44, background: "#ffffffeb", borderRadius: 99, padding: "9px 18px", color: "#5a6779", fontWeight: 700, fontSize: protector ? 23 : 20, transition: "all .45s ease" }}>
         <Reloj ahora={ahora} corto estilo={{ fontSize: "inherit", color: "inherit" }} />
       </div>
-      <div style={{ position: "absolute", left: 0, right: 0, bottom: 100, height: 420, zIndex: 40, background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transform: conCuenta ? "none" : "translateY(540px)", transition: "transform .65s cubic-bezier(.2,.8,.2,1)" }}>
-        {carrito?.items?.length ? <CobroV estado={carrito} /> : null}
+      <div style={{ position: "absolute", left: 0, right: 0, top: ALTO_ANUNCIOS_BASE, height: VH - ALTO_ANUNCIOS_BASE, zIndex: 40, display: "flex", flexDirection: "column", transform: protector ? `translateY(${VH - ALTO_ANUNCIOS_BASE + 40}px)` : "none", transition: `transform .7s ${curva}` }}>
+        <div style={{ height: 640, flexShrink: 0, background: "#F7F9FC", borderTop: "1px solid #DBE4EF" }}>
+          {conCuenta ? <CobroV estado={carrito} alto={640} maxLineas={6} /> : <BienvenidaV extras={extras} />}
+        </div>
+        <MedicoBase extras={extras} reloj={reloj} />
       </div>
-      <BarraMedico extras={extras} reloj={reloj} />
       {gracias ? <GraciasV venta={venta} vertical /> : null}
     </div>
   );
@@ -1030,6 +1083,18 @@ export default function PantallaCliente() {
   const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
   useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo");
 
+  // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
+  const [reposo, setReposo] = useState(false);
+  const actividad = estadoV ? `${estadoV.tipo}-${estadoV.ts || ""}-${estadoV.items?.length || 0}` : "nada";
+  const ocupada = Boolean(carrito?.items?.length) || gracias;
+  useEffect(() => {
+    setReposo(false);
+    if (ocupada) return undefined;
+    const t = setTimeout(() => setReposo(true), demo ? 8000 : REPOSO_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actividad, ocupada]);
+
   const entrarPantallaCompleta = () => {
     try { document.documentElement.requestFullscreen?.(); } catch (_) { /* noop */ }
   };
@@ -1064,6 +1129,7 @@ export default function PantallaCliente() {
             gracias={gracias}
             venta={estadoV}
             servicios={servicios}
+            reposo={reposo}
           />
         </div>
       ) : (
