@@ -138,12 +138,13 @@ export function clienteRegistrado(cli) {
 }
 
 /** Mensaje al terminar el cobro: la pantalla muestra el "gracias" con el cambio. */
-export function snapshotVentaTerminada(ticket) {
+export function snapshotVentaTerminada(ticket, { atendio } = {}) {
   const t = ticket || {};
   const registrado = clienteRegistrado(t.cli);
   return {
     tipo: "venta_terminada",
     ts: Date.now(),
+    atendio: String(atendio || "").trim().split(/\s+/).slice(0, 2).join(" ").slice(0, 24),
     total: centavos(t.total),
     recibido: t.recibido != null ? centavos(t.recibido) : null,
     cambio: t.cambio != null ? centavos(t.cambio) : null,

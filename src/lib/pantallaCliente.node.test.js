@@ -202,4 +202,9 @@ describe("pantallaCliente", async () => {
     const snap = snapshotCarrito({ cart: [{ id: 1, nombre: "Gelubrin", qty: 1, precio: 35, imagen_url: `${base}/rappi/7503027446279/1.webp` }], importeLinea: (x) => x.precio * x.qty, total: 35 });
     assert.equal(snap.items[0].imagen, `${base}/rappi/7503027446279/1.webp`);
   });
+
+  it("el gracias dice quién atendió, con nombre corto", () => {
+    assert.equal(snapshotVentaTerminada({ total: 10 }, { atendio: "Raquel" }).atendio, "Raquel");
+    assert.equal(snapshotVentaTerminada({ total: 10 }).atendio, "");
+  });
 });

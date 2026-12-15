@@ -414,7 +414,6 @@ const ANIM_CSS = `
 @keyframes fcpFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fcpSale { to { opacity: 0; } }
 @keyframes fcpSubeCruz { from { transform: translateY(0) rotate(0deg); opacity: 0; } 15% { opacity: .22; } to { transform: translateY(-1100px) rotate(90deg); opacity: 0; } }
-@keyframes fcpAgregado { 0% { opacity: 0; transform: translateY(60px) scale(.9); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(20px) scale(.97); } }
 @keyframes fcpAparece { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes fcpTrazo { to { stroke-dashoffset: 0; } }
 @keyframes fcpLatido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
@@ -913,54 +912,6 @@ function FotoMini({ src }) {
   );
 }
 
-/**
- * Cuando escanean un producto con foto buena, la foto sale grande unos segundos sobre la publicidad.
- * Lo nuevo se detecta comparando piezas por renglón contra el mensaje anterior.
- */
-function useRecienAgregado(items) {
-  const previo = useRef(null);
-  const [actual, setActual] = useState(null);
-  useEffect(() => {
-    const lista = items || [];
-    const antes = previo.current;
-    const ahora = new Map(lista.map((it) => [it.key, Number(it.cantidad) || 0]));
-    previo.current = ahora;
-    if (!lista.length) { setActual(null); return; }
-    let nuevo = null;
-    for (const it of lista) {
-      const n = Number(it.cantidad) || 0;
-      if (!antes || n > (antes.get(it.key) || 0)) nuevo = it;
-    }
-    if (nuevo && nuevo.imagen) setActual({ ...nuevo, id: `${nuevo.key}-${Date.now()}` });
-  }, [items]);
-  useEffect(() => {
-    if (!actual) return undefined;
-    const t = setTimeout(() => setActual(null), 4500);
-    return () => clearTimeout(t);
-  }, [actual]);
-  return actual;
-}
-
-function ProductoAgregado({ item, abajo }) {
-  const [rota, setRota] = useState(false);
-  if (!item || rota) return null;
-  return (
-    <div key={item.id} className="fcp-anim" style={{ position: "absolute", zIndex: 45, left: "50%", bottom: abajo, width: 600, marginLeft: -300, background: "#FFFFFF", borderRadius: 32, boxShadow: "0 30px 80px rgba(0,21,52,.35)", padding: 24, display: "flex", gap: 24, alignItems: "center", animation: "fcpAgregado 4.5s cubic-bezier(.2,.8,.2,1) both" }}>
-      <div style={{ width: 200, height: 200, flexShrink: 0, borderRadius: 22, background: "#F5F8FC", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-        <img src={item.imagen} alt="" onError={() => setRota(true)} style={{ width: "90%", height: "90%", objectFit: "contain" }} />
-      </div>
-      <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-        <div style={{ alignSelf: "flex-start", background: "#E7F7EE", color: "#0B7A3E", fontWeight: 800, fontSize: 18, borderRadius: 99, padding: "6px 14px" }}>✓ Agregado</div>
-        <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1, color: T.tinta, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.nombre}</div>
-        <div style={{ fontSize: 24, color: T.gris, fontWeight: 600 }}>
-          {item.cantidad} × {formatoPesos(item.precioUnitario)}
-          {item.promo ? <span style={{ color: T.azul, fontWeight: 800 }}> · {item.promo.etiqueta}</span> : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
   const visibles = items.slice(-maxLineas);
@@ -1130,6 +1081,7 @@ const CRUCES = [
  */
 function GraciasVerde({ venta, vertical }) {
   const nombre = venta?.cliente?.nombre ? venta.cliente.nombre.split(" ")[0] : "";
+  const atendio = String(venta?.atendio || "").trim();
   const registrado = Boolean(venta?.cliente?.registrado);
   const salir = `fcpSale .6s ease-in ${(SEG_GRACIAS - 700) / 1000}s forwards`;
   const fila = (izq, der, estilo) => (
@@ -1150,8 +1102,17 @@ function GraciasVerde({ venta, vertical }) {
           <path d="M36 62 l16 16 l32 -34" fill="none" stroke="#FFFFFF" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="80" strokeDashoffset="80" style={{ animation: "fcpTrazo .45s ease-out .85s forwards" }} />
         </svg>
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16, animation: "fcpAparece .6s ease-out 1s both" }}>
-          <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
-          <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+          {atendio ? (
+            <>
+              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>¡Gracias por tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+            </>
+          )}
         </div>
       </div>
       <div style={{ position: "relative", width: vertical ? 620 : 560, background: "#FFFFFF", color: T.tinta, borderRadius: 24, padding: "22px 30px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, animation: "fcpAparece .6s ease-out 1.6s both" }}>
@@ -1197,7 +1158,6 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   const franja = franjaDeLaSemana(extras, hoy);
   const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + 240;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
-  const agregado = useRecienAgregado(conCuenta ? carrito.items : null);
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
   const curva = "cubic-bezier(.2,.8,.2,1)";
@@ -1219,7 +1179,6 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         </div>
         <MedicoBase extras={extras} reloj={reloj} />
       </div>
-      {conCuenta && agregado ? <ProductoAgregado key={agregado.id} item={agregado} abajo={altoAbajo + 36} /> : null}
       {gracias ? <GraciasVerde venta={venta} vertical /> : null}
     </div>
   );
@@ -1338,7 +1297,7 @@ const DEMO_CARRITO = {
   cliente: null,
   pago: { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
 };
-const DEMO_VENTA = { tipo: "venta_terminada", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
+const DEMO_VENTA = { tipo: "venta_terminada", atendio: "Raquel", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
 
 /** ?demo=1: recorre sin venta → cobrando → gracias con una venta de ejemplo, sin el POS. */
 function useDemo() {
