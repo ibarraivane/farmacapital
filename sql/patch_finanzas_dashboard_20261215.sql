@@ -14,6 +14,13 @@
 --    y sin especiales, compras, gastos, retiros de caja y comisiones; más
 --    los gastos fijos al mes y el personal activo sin sueldo registrado.
 --    Solo lee: no genera gastos fijos ni cambia nada.
+--    También: venta con tarjeta por día (comisión de terminal con la
+--    clave comision_tpv_pct de configuracion), retiros de caja separados
+--    por destino y tickets grandes sin marcar (sugerencias, umbral $5,000).
+-- 4. Retiros de caja con destino: fn_caja_registrar_salida guarda la
+--    categoría también cuando el tipo es retiro (compra_mercancia,
+--    deposito_banco, personal; si no se dice, sin_clasificar), y
+--    admin_clasificar_retiro deja clasificar los retiros que ya existen.
 --
 -- Reverso: sql/rollback_finanzas_dashboard_20261215.sql
 -- =====================================================================
@@ -108,7 +115,44 @@ revoke all on function public.admin_marcar_producto_especial(uuid,bigint,boolean
 grant execute on function public.admin_marcar_producto_especial(uuid,bigint,boolean,text) to anon, authenticated;
 
 -- ---------- Números por día para el Dashboard ----------
-create or replace function public.admin_dashboard_finanzas(p_session_token uuid, p_desde date)
+-- ---------- Retiros de caja con destino ----------
+select pg_temp.fc_parche('public.fn_caja_registrar_salida(bigint,text,numeric,text,text,text,bigint)',
+  'case when p_tipo = ''gasto'' then v_cat end',
+  'case when p_tipo = ''gasto'' then v_cat when p_tipo = ''retiro'' then (case when v_cat in (''compra_mercancia'',''deposito_banco'',''personal'') then v_cat else ''sin_clasificar'' end) end', 1);
+
+create or replace function public.admin_clasificar_retiro(
+  p_session_token uuid, p_salida_id bigint, p_categoria text)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public','pg_temp'
+as $$
+declare
+  v_actor bigint;
+  v_cat   text := lower(coalesce(nullif(trim(p_categoria), ''), 'sin_clasificar'));
+begin
+  v_actor := public.fn_require_admin(p_session_token);
+  if v_cat not in ('compra_mercancia','deposito_banco','personal','sin_clasificar') then
+    return jsonb_build_object('success', false, 'error', 'Destino inválido');
+  end if;
+  update caja_salidas set categoria = v_cat
+   where id = p_salida_id and tipo = 'retiro' and anulada_at is null;
+  if not found then
+    return jsonb_build_object('success', false, 'error', 'No encontré ese retiro');
+  end if;
+  begin
+    insert into audit_log (usuario_id, usuario_nombre, accion, tabla, registro_id, detalle)
+    values (v_actor, (select nombre from usuarios where id = v_actor), 'clasificar_retiro',
+            'caja_salidas', p_salida_id::text, v_cat);
+  exception when others then null;
+  end;
+  return jsonb_build_object('success', true, 'id', p_salida_id, 'categoria', v_cat);
+end;
+$$;
+revoke all on function public.admin_clasificar_retiro(uuid,bigint,text) from public, anon;
+grant execute on function public.admin_clasificar_retiro(uuid,bigint,text) to anon, authenticated;
+
+create or replace function public.admin_dashboard_finanzas(p_session_token uuid, p_desde date, p_umbral numeric default 5000)
 returns jsonb
 language plpgsql
 stable
@@ -176,7 +220,10 @@ begin
          group by 1
       ),
       ret as (
-        select (created_at at time zone 'America/Mexico_City')::date dia, sum(monto) retiros
+        select (created_at at time zone 'America/Mexico_City')::date dia, sum(monto) retiros,
+               sum(monto) filter (where categoria = 'personal') ret_personal,
+               sum(monto) filter (where categoria = 'compra_mercancia') ret_compra,
+               sum(monto) filter (where categoria = 'deposito_banco') ret_banco
           from caja_salidas
          where tipo = 'retiro' and anulada_at is null
            and (created_at at time zone 'America/Mexico_City')::date >= v_desde
@@ -188,6 +235,12 @@ begin
           from pagos_servicio
          where (created_at at time zone 'America/Mexico_City')::date >= v_desde
            and coalesce(monto_servicio, 0) <= 50000
+         group by 1
+      ),
+      tj as (
+        select v.dia, sum(v.total) tarjeta, sum(v.total) filter (where v.esp) tarjeta_esp
+          from v join pedidos p on p.id = v.venta_id
+         where p.metodo_pago = 'tarjeta'
          group by 1
       ),
       dias as (
@@ -206,9 +259,15 @@ begin
                'gastos', round(coalesce(g.gastos, 0), 2),
                'nomina', round(coalesce(g.nomina, 0), 2),
                'retiros', round(coalesce(ret.retiros, 0), 2),
+               'retiros_personal', round(coalesce(ret.ret_personal, 0), 2),
+               'retiros_compra', round(coalesce(ret.ret_compra, 0), 2),
+               'retiros_banco', round(coalesce(ret.ret_banco, 0), 2),
+               'tarjeta', round(coalesce(tj.tarjeta, 0), 2),
+               'tarjeta_esp', round(coalesce(tj.tarjeta_esp, 0), 2),
                'comisiones', round(coalesce(srv.comisiones, 0), 2)
              ) order by dias.dia)
         from dias
+        left join tj on tj.dia = dias.dia
         left join dv on dv.dia = dias.dia
         left join g on g.dia = dias.dia
         left join ret on ret.dia = dias.dia
@@ -261,14 +320,39 @@ begin
         'por_hora', coalesce((select jsonb_object_agg(hora, round(t / nullif((select sum(t) from hr), 0), 4)) from hr), '{}'::jsonb),
         'prom_dow', coalesce((select jsonb_object_agg(dow, round(t / nullif(dias, 0), 2)) from dw), '{}'::jsonb))
     ),
+    'comision_tpv_pct', (select nullif(trim(valor), '')::numeric from configuracion where clave = 'comision_tpv_pct' limit 1),
+    -- Retiros de caja del periodo, para clasificarlos.
+    'retiros', coalesce((
+      select jsonb_agg(jsonb_build_object('id', s.id, 'monto', s.monto, 'concepto', s.concepto,
+               'categoria', coalesce(s.categoria, 'sin_clasificar'),
+               'fecha', (s.created_at at time zone 'America/Mexico_City')::date) order by s.created_at desc)
+        from caja_salidas s
+       where s.tipo = 'retiro' and s.anulada_at is null
+         and (s.created_at at time zone 'America/Mexico_City')::date >= v_desde), '[]'::jsonb),
+    -- Tickets grandes que no están marcados como especiales (sugerencias).
+    'sugeridas', coalesce((
+      select jsonb_agg(jsonb_build_object('pedido_id', p.id, 'total', p.total,
+               'fecha', (p.created_at at time zone 'America/Mexico_City')::date,
+               'producto_id', top.producto_id, 'producto', top.nombre) order by p.created_at desc)
+        from pedidos p
+        left join lateral (
+          select pi.producto_id, pr.nombre
+            from pedido_items pi left join productos pr on pr.id = pi.producto_id
+           where pi.pedido_id = p.id
+           order by coalesce(pi.precio_unitario, 0) * coalesce(pi.cantidad, 0) desc limit 1) top on true
+       where p.estado = 'completado'
+         and (p.created_at at time zone 'America/Mexico_City')::date >= v_desde
+         and p.total >= coalesce(p_umbral, 5000)
+         and not exists (select 1 from v_ventas_especiales x where x.pedido_id = p.id)), '[]'::jsonb),
+    'umbral_especial', coalesce(p_umbral, 5000),
     'productos_especiales', coalesce((
       select jsonb_agg(jsonb_build_object('producto_id', pe.producto_id, 'nombre', pr.nombre, 'motivo', pe.motivo))
         from productos_pedido_especial pe left join productos pr on pr.id = pe.producto_id), '[]'::jsonb)
   );
 end;
 $$;
-revoke all on function public.admin_dashboard_finanzas(uuid,date) from public, anon;
-grant execute on function public.admin_dashboard_finanzas(uuid,date) to anon, authenticated;
+revoke all on function public.admin_dashboard_finanzas(uuid,date,numeric) from public, anon;
+grant execute on function public.admin_dashboard_finanzas(uuid,date,numeric) to anon, authenticated;
 
 commit;
 

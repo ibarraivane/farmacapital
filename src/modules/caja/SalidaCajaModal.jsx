@@ -5,6 +5,7 @@ import { Modal, showToast } from "../../ui";
 import { parseRpcJsonObject } from "../../utils/rpcJson";
 import {
   CATEGORIAS_SALIDA_GASTO,
+  DESTINOS_RETIRO,
   TIPOS_SALIDA,
   etiquetaTipoSalida,
   payloadSalida,
@@ -23,7 +24,7 @@ function token() {
   try { return sessionStorage.getItem("farmacapital_session_token"); } catch { return null; }
 }
 
-const VACIO = { tipo: "pago_proveedor", monto: "", proveedor: "", concepto: "", categoria: "insumos" };
+const VACIO = { tipo: "pago_proveedor", monto: "", proveedor: "", concepto: "", categoria: "insumos", destino: "" };
 
 /**
  * «Salida de efectivo» del POS: cuando se paga a un proveedor, se compra
@@ -115,6 +116,17 @@ export default function SalidaCajaModal({ open, onClose, onGuardada }) {
             <select aria-label="Tipo de gasto" value={form.categoria} onChange={(e) => setForm((f) => ({ ...f, categoria: e.target.value }))} style={inp}>
               {CATEGORIAS_SALIDA_GASTO.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
+          </label>
+        ) : null}
+
+        {form.tipo === "retiro" ? (
+          <label style={lbl}>
+            ¿PARA QUÉ SE SACÓ?
+            <select aria-label="Para qué se sacó" value={form.destino} onChange={(e) => setForm((f) => ({ ...f, destino: e.target.value }))} style={inp}>
+              <option value="">Elige una opción…</option>
+              {DESTINOS_RETIRO.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+            </select>
+            {form.destino ? <span style={{ fontWeight: 500, color: C.textDim }}>{(DESTINOS_RETIRO.find((d) => d.id === form.destino) || {}).ayuda}</span> : null}
           </label>
         ) : null}
 

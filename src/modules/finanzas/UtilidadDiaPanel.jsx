@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { C_LIGHT } from "../../constants";
 import {
   indexarDias, inicioMes, sumarDias, mismoDiaMesAnterior,
@@ -39,7 +39,23 @@ function BarraReparto({ partes }) {
  * del día y el punto de equilibrio usan solo la venta del día a día, porque los
  * especiales no se repiten cada mes ni en la misma cantidad.
  */
-export default function UtilidadDiaPanel({ finanzas, hoy }) {
+const DESTINOS = [
+  { id: "sin_clasificar", label: "Sin clasificar" },
+  { id: "compra_mercancia", label: "Compra de mercancía" },
+  { id: "deposito_banco", label: "Depósito al banco" },
+  { id: "personal", label: "Uso personal / casa" },
+];
+
+export default function UtilidadDiaPanel({ finanzas, hoy, onMarcarVenta, onMarcarProducto, onClasificarRetiro }) {
+  const [ocupado, setOcupado] = useState(null);
+  const [aviso, setAviso] = useState(null);
+  const accion = async (clave, fn) => {
+    if (!fn) return;
+    setOcupado(clave);
+    const r = await fn();
+    setOcupado(null);
+    setAviso(r?.success ? null : (r?.error || "No se pudo guardar"));
+  };
   const C = C_LIGHT;
   const calc = useMemo(() => {
     if (!finanzas || !hoy) return null;
@@ -50,19 +66,22 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
     const fijosDia = fijosMes / DIAS_MES_PROM;
 
     const ini = inicioMes(hoy);
+    const pctTerminal = Number.isFinite(Number(finanzas.comision_tpv_pct)) && finanzas.comision_tpv_pct != null
+      ? Number(finanzas.comision_tpv_pct) : 3.5;
     // Total (con especiales): utilidad neta, ISR y retiros. Base: día a día.
-    const mes = resumenPeriodo(idx, { desde: ini, hasta: hoy, incluirEspeciales: true, fijosMes });
-    const mesBase = resumenPeriodo(idx, { desde: ini, hasta: hoy, incluirEspeciales: false, fijosMes, tasaIsr: mes.tasaIsr });
+    const mes = resumenPeriodo(idx, { desde: ini, hasta: hoy, incluirEspeciales: true, fijosMes, pctTerminal });
+    const mesBase = resumenPeriodo(idx, { desde: ini, hasta: hoy, incluirEspeciales: false, fijosMes, tasaIsr: mes.tasaIsr, pctTerminal });
     const mesSinEsp = mesBase;
 
     const iniAnt = inicioMes(sumarDias(ini, -1));
-    const mesAntAlDia = resumenPeriodo(idx, { desde: iniAnt, hasta: mismoDiaMesAnterior(hoy), incluirEspeciales: true, fijosMes });
+    const mesAntAlDia = resumenPeriodo(idx, { desde: iniAnt, hasta: mismoDiaMesAnterior(hoy), incluirEspeciales: true, fijosMes, pctTerminal });
 
     const rowHoy = idx[hoy];
+    const tarjetaHoy = rowHoy ? rowHoy.tarjeta - rowHoy.tarjetaEsp : 0;
     const hoyDia = repartoDelDia({
       ventas: ventaDia(rowHoy, false),
       costo: costoDia(rowHoy, false),
-      fijosDia,
+      fijosDia: fijosDia + tarjetaHoy * (pctTerminal / 100),
       tasaIsr: mes.tasaIsr,
     });
     const espHoyVentas = rowHoy ? rowHoy.ventasEsp : 0;
@@ -71,7 +90,9 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
     // Margen para el equilibrio: el de la venta normal (sin especiales), mes en curso + anterior.
     const baseMargen = resumenPeriodo(idx, { desde: iniAnt, hasta: hoy, incluirEspeciales: false, fijosMes });
     const margen = baseMargen.ventas > 0 ? baseMargen.margen : 0.3;
-    const eq = puntoEquilibrio({ fijosMes, margen, tasaIsr: mes.tasaIsr });
+    // La comisión de terminal se come parte del margen de lo cobrado con tarjeta.
+    const partTarjeta = baseMargen.ventas > 0 ? baseMargen.tarjeta / baseMargen.ventas : 0;
+    const eq = puntoEquilibrio({ fijosMes, margen: margen - partTarjeta * (pctTerminal / 100), tasaIsr: mes.tasaIsr });
     const promDiaMes = mesSinEsp.dias > 0 ? mesSinEsp.ventas / mesSinEsp.dias : 0;
 
     let espVentas = 0, espCosto = 0;
@@ -81,7 +102,10 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
 
     return {
       fijosMes, fijosRegistrados, sinSueldo, fijosDia, mes, mesBase, mesAntAlDia, hoyDia,
-      margen, eq, promDiaMes, espVentas, espCosto, espHoyVentas, espHoyCosto,
+      margen, eq, promDiaMes, espVentas, espCosto, espHoyVentas, espHoyCosto, pctTerminal,
+      retirosLista: (Array.isArray(finanzas.retiros) ? finanzas.retiros : []).filter((r) => r.fecha >= ini),
+      sugeridas: Array.isArray(finanzas.sugeridas) ? finanzas.sugeridas : [],
+      umbral: Number(finanzas.umbral_especial) || 5000,
     };
   }, [finanzas, hoy]);
 
@@ -118,7 +142,7 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
           ]} />
           <div style={{ marginTop: 8 }}>
             <Fila label="🔵 Para volver a comprar" value={fmt(hoyDia.reponer)} sub="costo de lo vendido" />
-            <Fila label="🟠 Gastos fijos del día" value={fmt(hoyDia.fijos)} sub={`${fmt(calc.fijosMes)}/mes`} />
+            <Fila label="🟠 Gastos fijos y terminal" value={fmt(hoyDia.fijos)} sub={`${fmt(calc.fijosMes)}/mes + ${calc.pctTerminal}% tarjeta`} />
             <Fila label="🟣 Apartar para ISR" value={fmt(hoyDia.impuesto)} sub={`RESICO ${(mes.tasaIsr * 100).toFixed(1)}%`} />
             <Fila label="🟢 Ganancia del día" value={fmt(hoyDia.ganancia)} col={hoyDia.ganancia >= 0 ? C.green : C.red} bold />
           </div>
@@ -156,6 +180,7 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
               sub={`vendiste ${fmt(calc.espVentas)}, costo ${fmt(calc.espCosto)}`} />
           )}
           <Fila label="Gastos fijos (prorrateados)" value={`− ${fmt(mes.fijos)}`} />
+          <Fila label="Comisión de terminal" value={`− ${fmt(mes.comisionTerminal)}`} sub={`${calc.pctTerminal}% de ${fmt(mes.tarjeta)} con tarjeta`} />
           <Fila label="ISR estimado (sobre todo lo cobrado)" value={`− ${fmt(mes.isr)}`} />
           <Fila label="Utilidad neta total" value={fmt(mes.utilidadNeta)} col={mes.utilidadNeta >= 0 ? C.green : C.red} bold
             sub={`mismo punto mes pasado ${fmt(calc.mesAntAlDia.utilidadNeta)}`} />
@@ -168,14 +193,37 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
 
         <div style={card}>
           <div style={titulo}>¿LO QUE SACAS ES GANANCIA?</div>
-          <Fila label="Retiros de caja este mes" value={fmt(mes.retiros)} />
           <Fila label="Utilidad neta del mes" value={fmt(mes.utilidadNeta)} sub="con pedidos especiales" />
-          <Fila label="Compras a proveedores" value={fmt(mes.compras)} sub={`vendiste a costo ${fmt(mes.costo)}`} />
-          <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: retiroExcede ? C.red : C.green, fontWeight: 600 }}>
-            {retiroExcede
-              ? `Has retirado ${fmt(mes.retiros - Math.max(0, mes.utilidadNeta))} más de lo que el negocio ha ganado este mes. Esa diferencia sale del dinero para reponer o del capital.`
-              : `Tus retiros caben en la ganancia del mes. Puedes sacar hasta ${fmt(mes.utilidadNeta - mes.retiros)} más sin tocar lo de reponer.`}
+          <Fila label="Retiros para uso personal o casa" value={fmt(mes.retirosPersonal)} col={C.text} bold />
+          <Fila label="Retiros para comprar mercancía" value={fmt(mes.retirosCompra)} sub="no es gasto" />
+          <Fila label="Depósitos al banco" value={fmt(mes.retirosBanco)} sub="sigue siendo de la farmacia" />
+          {mes.retirosSinClasificar > 0 && <Fila label="Retiros sin clasificar" value={fmt(mes.retirosSinClasificar)} col={C.amber} />}
+          <div style={{ marginTop: 8, fontSize: 12, lineHeight: 1.5, color: mes.retirosPersonal > Math.max(0, mes.utilidadNeta) ? C.red : C.green, fontWeight: 600 }}>
+            {mes.retirosPersonal > Math.max(0, mes.utilidadNeta)
+              ? `Para uso personal sacaste ${fmt(mes.retirosPersonal - Math.max(0, mes.utilidadNeta))} más de lo que la farmacia ganó este mes. Esa diferencia sale del dinero para reponer.`
+              : `Lo que sacaste para uso personal cabe en la ganancia. Quedan ${fmt(mes.utilidadNeta - mes.retirosPersonal)} de ganancia sin retirar.`}
           </div>
+          {calc.retirosLista.some((r) => r.categoria === "sin_clasificar") && (
+            <div style={{ marginTop: 10, borderTop: `1px solid ${C.border}`, paddingTop: 8 }}>
+              <div style={{ fontSize: 11, color: C.textMid, marginBottom: 6 }}>¿Para qué fueron estos retiros?</div>
+              {calc.retirosLista.filter((r) => r.categoria === "sin_clasificar").map((r) => (
+                <div key={r.id} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11, marginBottom: 4 }}>
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {String(r.fecha).slice(5)} · {fmt(r.monto)} · {r.concepto || "sin nota"}
+                  </span>
+                  <select
+                    aria-label={`Destino del retiro de ${fmt(r.monto)}`}
+                    value={r.categoria}
+                    disabled={ocupado === `r${r.id}`}
+                    onChange={(e) => accion(`r${r.id}`, () => onClasificarRetiro?.(r.id, e.target.value))}
+                    style={{ fontSize: 11, padding: "3px 4px", borderRadius: 6, border: `1px solid ${C.border}` }}
+                  >
+                    {DESTINOS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+                  </select>
+                </div>
+              ))}
+            </div>
+          )}
           {mes.compras > mes.costo * 1.2 && (
             <div style={{ marginTop: 6, fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>
               Compraste {fmt(mes.compras - mes.costo)} más de lo que vendiste a costo: ese dinero está en inventario, no perdido.
@@ -183,6 +231,37 @@ export default function UtilidadDiaPanel({ finanzas, hoy }) {
           )}
         </div>
       </div>
+
+      {calc.sugeridas.length > 0 && (
+        <div style={{ ...card, marginTop: 12 }}>
+          <div style={titulo}>¿SON PEDIDOS ESPECIALES? · TICKETS DE {fmt(calc.umbral)} O MÁS</div>
+          <div style={{ fontSize: 11, color: C.textMid, marginBottom: 8, lineHeight: 1.5 }}>
+            Un pedido especial sigue contando en tu utilidad, pero no en metas ni en el punto de equilibrio.
+            Marca el ticket, o el producto si siempre se pide por paciente.
+          </div>
+          {calc.sugeridas.map((x) => (
+            <div key={x.pedido_id} style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", fontSize: 12, padding: "6px 0", borderTop: `1px solid ${C.border}` }}>
+              <span style={{ flex: "1 1 180px", minWidth: 0 }}>
+                <strong>{fmt(x.total)}</strong> · {String(x.fecha).slice(5)} · ticket #{x.pedido_id}
+                {x.producto ? <span style={{ color: C.textDim }}> · {x.producto}</span> : null}
+              </span>
+              <button type="button" disabled={!!ocupado}
+                onClick={() => accion(`v${x.pedido_id}`, () => onMarcarVenta?.(x.pedido_id, true))}
+                style={{ padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>
+                {ocupado === `v${x.pedido_id}` ? "Guardando…" : "Marcar este ticket"}
+              </button>
+              {x.producto_id ? (
+                <button type="button" disabled={!!ocupado}
+                  onClick={() => accion(`p${x.producto_id}`, () => onMarcarProducto?.(x.producto_id, true))}
+                  style={{ padding: "4px 10px", borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, cursor: "pointer", fontSize: 11, fontWeight: 700 }}>
+                  {ocupado === `p${x.producto_id}` ? "Guardando…" : "Siempre especial (producto)"}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+      {aviso && <div style={{ marginTop: 8, fontSize: 12, color: C.red }}>{aviso}</div>}
       <div style={{ marginTop: 8, fontSize: 10, color: C.textDim, lineHeight: 1.5 }}>
         El costo usa el costo de catálogo corregido por caja/pieza, así que es aproximado. El ISR es una estimación RESICO sobre lo cobrado; confírmalo con tu contador.
       </div>

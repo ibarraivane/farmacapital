@@ -43,5 +43,30 @@ export default function useFinanzasDashboard({ activo = true, recargarKey = 0 } 
 
   useEffect(() => { cargar(); }, [cargar, recargarKey]);
 
-  return { finanzas, error, loading, recargar: cargar };
+  // Acciones del admin; cada una recarga los datos al terminar.
+  const llamar = useCallback(async (rpc, args) => {
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return { success: false, error: "Sesión no iniciada" };
+    const { data, error: err } = await supabase.rpc(rpc, { p_session_token: tok, ...args });
+    const out = parseRpcJsonObject(data) || {};
+    if (err || out.success === false) return { success: false, error: out.error || err?.message || "No se pudo" };
+    await cargar();
+    return { success: true, ...out };
+  }, [cargar]);
+
+  const marcarVentaEspecial = useCallback((pedidoId, marcar = true) => llamar("admin_marcar_venta_extraordinaria", {
+    p_pedido_id: Number(pedidoId), p_marcar: marcar,
+    p_motivo: marcar ? "Pedido especial marcado desde el Dashboard" : null,
+  }), [llamar]);
+
+  const marcarProductoEspecial = useCallback((productoId, marcar = true) => llamar("admin_marcar_producto_especial", {
+    p_producto_id: Number(productoId), p_marcar: marcar,
+    p_motivo: marcar ? "Se pide por paciente (marcado desde el Dashboard)" : null,
+  }), [llamar]);
+
+  const clasificarRetiro = useCallback((salidaId, categoria) => llamar("admin_clasificar_retiro", {
+    p_salida_id: Number(salidaId), p_categoria: categoria,
+  }), [llamar]);
+
+  return { finanzas, error, loading, recargar: cargar, marcarVentaEspecial, marcarProductoEspecial, clasificarRetiro };
 }

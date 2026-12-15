@@ -121,3 +121,19 @@ test("variación", () => {
   assert.equal(variacionPct(150, 100), 50);
   assert.equal(variacionPct(10, 0), null);
 });
+
+test("comisión de terminal y retiros por destino", () => {
+  const idx = indexarDias([
+    { dia: "2026-12-12", ventas: 171389, ventas_esp: 169414, costo: 135017, costo_esp: 133700,
+      tarjeta: 169604, tarjeta_esp: 169414, retiros: 0 },
+    { dia: "2026-12-11", ventas: 2000, costo: 1400, retiros: 12000, retiros_compra: 12000 },
+    { dia: "2026-12-14", ventas: 2000, costo: 1400, retiros: 5500 },
+  ]);
+  const total = resumenPeriodo(idx, { desde: "2026-12-11", hasta: "2026-12-14", incluirEspeciales: true, pctTerminal: 3.5, tasaIsr: 0 });
+  const base = resumenPeriodo(idx, { desde: "2026-12-11", hasta: "2026-12-14", incluirEspeciales: false, pctTerminal: 3.5, tasaIsr: 0 });
+  assert.equal(total.comisionTerminal, 5936.14);
+  assert.equal(base.comisionTerminal, 6.65);
+  assert.equal(total.retirosCompra, 12000);
+  assert.equal(total.retirosSinClasificar, 5500);
+  assert.equal(total.retirosPersonal, 0);
+});

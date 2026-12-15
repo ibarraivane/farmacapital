@@ -22,7 +22,12 @@ select pg_temp.fc_parche('public.admin_estado_resultados(uuid,integer,integer)',
 select pg_temp.fc_parche('public.admin_estado_resultados_periodo(uuid,text,integer,integer)',
   'from v_ventas_especiales x', 'from ventas_extraordinarias x', 1);
 
-drop function if exists public.admin_dashboard_finanzas(uuid, date);
+select pg_temp.fc_parche('public.fn_caja_registrar_salida(bigint,text,numeric,text,text,text,bigint)',
+  'case when p_tipo = ''gasto'' then v_cat when p_tipo = ''retiro'' then (case when v_cat in (''compra_mercancia'',''deposito_banco'',''personal'') then v_cat else ''sin_clasificar'' end) end',
+  'case when p_tipo = ''gasto'' then v_cat end', 1);
+
+drop function if exists public.admin_dashboard_finanzas(uuid, date, numeric);
+drop function if exists public.admin_clasificar_retiro(uuid, bigint, text);
 drop function if exists public.admin_marcar_producto_especial(uuid, bigint, boolean, text);
 drop view if exists public.v_ventas_especiales;
 drop table if exists public.productos_pedido_especial;

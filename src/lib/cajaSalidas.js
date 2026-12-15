@@ -18,6 +18,16 @@ export const CATEGORIAS_SALIDA_GASTO = [
   { id: "otros", label: "Otro" },
 ];
 
+/**
+ * ¿Para qué se sacó el dinero? Así el Dashboard separa lo que es compra
+ * de mercancía de lo que es dinero para la casa (retiro del dueño).
+ */
+export const DESTINOS_RETIRO = [
+  { id: "compra_mercancia", label: "Para comprar mercancía", ayuda: "Se va a pagar producto fuera de la caja." },
+  { id: "deposito_banco", label: "Depósito al banco", ayuda: "Sigue siendo dinero de la farmacia." },
+  { id: "personal", label: "Uso personal / de la casa", ayuda: "Gasolina, casa, retiro del dueño. Sale de la ganancia." },
+];
+
 export const FORMAS_PAGO_TICKET = [
   { id: "efectivo_caja", label: "Efectivo de la caja, ahora", ayuda: "Sale del cajón en este momento." },
   { id: "salida_previa", label: "Ya se pagó con efectivo de la caja", ayuda: "Se registró antes como salida en el POS." },
@@ -88,6 +98,7 @@ export function validarSalida(f) {
   if (!(m > 0)) return "Escribe el monto.";
   if (m > 50000) return "Monto demasiado alto para una salida de caja.";
   if (f.tipo === "pago_proveedor" && !String(f.proveedor || "").trim()) return "¿A qué proveedor se le pagó?";
+  if (f.tipo === "retiro" && !DESTINOS_RETIRO.some((d) => d.id === f.destino)) return "¿Para qué se sacó el dinero?";
   if (f.tipo !== "pago_proveedor" && !String(f.concepto || "").trim()) return "¿En qué se usó el dinero?";
   return null;
 }
@@ -98,7 +109,7 @@ export function payloadSalida(f) {
     monto: Math.round(num(f.monto) * 100) / 100,
     proveedor: f.tipo === "pago_proveedor" ? String(f.proveedor || "").trim() : null,
     concepto: String(f.concepto || "").trim() || null,
-    categoria: f.tipo === "gasto" ? (f.categoria || "otros") : null,
+    categoria: f.tipo === "gasto" ? (f.categoria || "otros") : f.tipo === "retiro" ? (f.destino || null) : null,
   };
 }
 

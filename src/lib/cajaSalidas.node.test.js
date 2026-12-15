@@ -58,3 +58,9 @@ test("sugerir salida previa del mismo proveedor y monto (evita doble Nadro)", ()
   assert.equal(salidaPreviaSugerida(previas, "Tenorio", 100), null);
   assert.equal(salidaPreviaSugerida(previas, "Nadro", 50), null);
 });
+
+test("retiro pide para qué se sacó y lo guarda como categoría", () => {
+  assert.equal(validarSalida({ tipo: "retiro", monto: "500", concepto: "Iván" }), "¿Para qué se sacó el dinero?");
+  assert.equal(validarSalida({ tipo: "retiro", monto: "500", concepto: "Iván", destino: "personal" }), null);
+  assert.equal(payloadSalida({ tipo: "retiro", monto: "500", concepto: "Iván", destino: "personal" }).categoria, "personal");
+});

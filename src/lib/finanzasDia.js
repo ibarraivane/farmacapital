@@ -81,6 +81,8 @@ export function indexarDias(dias) {
       ventas: n(r.ventas), ventasEsp: n(r.ventas_esp), tickets: n(r.tickets), ticketsEsp: n(r.tickets_esp),
       costo: n(r.costo), costoEsp: n(r.costo_esp), devol: n(r.devol), compras: n(r.compras),
       gastos: n(r.gastos), nomina: n(r.nomina), retiros: n(r.retiros), comisiones: n(r.comisiones),
+      retirosPersonal: n(r.retiros_personal), retirosCompra: n(r.retiros_compra), retirosBanco: n(r.retiros_banco),
+      tarjeta: n(r.tarjeta), tarjetaEsp: n(r.tarjeta_esp),
     };
   }
   return out;
@@ -145,9 +147,9 @@ export function isrResicoMes(ingresoMes) {
  * Estado del periodo [desde, hasta] con o sin especiales.
  * Los gastos fijos se prorratean por día (sueldo semanal ≠ gasto del viernes).
  */
-export function resumenPeriodo(idx, { desde, hasta, incluirEspeciales = false, fijosMes = 0, tasaIsr = null } = {}) {
+export function resumenPeriodo(idx, { desde, hasta, incluirEspeciales = false, fijosMes = 0, tasaIsr = null, pctTerminal = 0 } = {}) {
   let ventas = 0, costo = 0, compras = 0, gastosReg = 0, retiros = 0, comisiones = 0, tickets = 0, dias = 0;
-  let ventasTodas = 0;
+  let ventasTodas = 0, tarjeta = 0, retPersonal = 0, retCompra = 0, retBanco = 0;
   for (const d of rangoYmd(desde, hasta)) {
     const row = idx?.[d];
     dias += 1;
@@ -156,6 +158,8 @@ export function resumenPeriodo(idx, { desde, hasta, incluirEspeciales = false, f
     ventasTodas += ventaDia(row, true);
     costo += costoDia(row, incluirEspeciales);
     compras += row.compras; gastosReg += row.gastos; retiros += row.retiros; comisiones += row.comisiones;
+    tarjeta += n(row.tarjeta) - (incluirEspeciales ? 0 : n(row.tarjetaEsp));
+    retPersonal += n(row.retirosPersonal); retCompra += n(row.retirosCompra); retBanco += n(row.retirosBanco);
     tickets += row.tickets + (incluirEspeciales ? row.ticketsEsp : 0);
   }
   const utilidadBruta = ventas - costo;
@@ -163,13 +167,19 @@ export function resumenPeriodo(idx, { desde, hasta, incluirEspeciales = false, f
   // El ISR se calcula sobre todo lo cobrado del mes (los especiales también son ingreso).
   const tasa = tasaIsr ?? tasaResico((ventasTodas / Math.max(dias, 1)) * DIAS_MES_PROM);
   const isr = ventas * tasa;
+  // Comisión de la terminal: % configurado sobre lo cobrado con tarjeta.
+  const comisionTerminal = tarjeta * (n(pctTerminal) / 100);
+  const retirosSinClasificar = Math.max(0, retiros - retPersonal - retCompra - retBanco);
   return {
     dias, tickets,
     ventas: r2(ventas), costo: r2(costo), utilidadBruta: r2(utilidadBruta),
     margen: ventas > 0 ? utilidadBruta / ventas : 0,
     fijos: r2(fijos), isr: r2(isr), tasaIsr: tasa, comisiones: r2(comisiones),
-    utilidadNeta: r2(utilidadBruta + comisiones - fijos - isr),
+    tarjeta: r2(tarjeta), comisionTerminal: r2(comisionTerminal),
+    utilidadNeta: r2(utilidadBruta + comisiones - fijos - isr - comisionTerminal),
     compras: r2(compras), gastosRegistrados: r2(gastosReg), retiros: r2(retiros),
+    retirosPersonal: r2(retPersonal), retirosCompra: r2(retCompra), retirosBanco: r2(retBanco),
+    retirosSinClasificar: r2(retirosSinClasificar),
   };
 }
 
