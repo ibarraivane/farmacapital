@@ -7,6 +7,10 @@ import { sumarDiasInclusive, validarEmision, variableDesconocida } from "../../u
 import { leerContextoDocumentos, limpiarContextoDocumentos } from "./documentosNavegacion";
 import { idMedicoParaCuenta, perfilDoctora } from "../../utils/firmaMedico";
 import SelectorMedico from "./SelectorMedico";
+import RecetaPreviewDialog from "./RecetaPreviewDialog";
+
+/** Formatos que ya no se ofrecen (Iván, 14-dic-2026). */
+const OCULTOS = new Set(["negativa", "aviso_privacidad"]);
 
 const SQL = "sql/patch_documentos_medicos_2026-12-13.sql";
 
@@ -19,8 +23,6 @@ const PARA_QUE = {
   hoja_referencia: "Enviar al paciente a urgencias, hospital o especialista.",
   solicitud_estudios: "Pedir laboratorio, rayos X o ultrasonido.",
   resumen_clinico: "Resumen del expediente cuando el paciente lo pide.",
-  negativa: "El paciente no acepta lo que se le indicó.",
-  aviso_privacidad: "El paciente autoriza el uso de sus datos de salud.",
 };
 
 /** Cuánto cuesta, dicho claro: con precio, incluido en la consulta o sin costo. */
@@ -214,7 +216,7 @@ export default function DocumentosMedicosModule({ usuario }) {
     } else {
       if (pl.error) setAviso(pl.error.message);
       else setAviso("");
-      setPlantillas(Array.isArray(pl.data) ? pl.data : []);
+      setPlantillas((Array.isArray(pl.data) ? pl.data : []).filter((p) => !OCULTOS.has(p.clave)));
       setDocs(Array.isArray(dl.data) ? dl.data : []);
     }
     setMedicos(Array.isArray(med.data) ? med.data : []);
@@ -540,7 +542,18 @@ export default function DocumentosMedicosModule({ usuario }) {
             <button type="button" onClick={() => setPreview(docHtml())} style={{ border: "1px solid #e2e8f0", background: "#fff", borderRadius: 8, padding: "10px 12px", cursor: "pointer", fontWeight: 700 }}>Vista previa</button>
             <button type="button" onClick={emitir} disabled={emitiendo} style={{ border: "none", background: "#0f172a", color: "#fff", borderRadius: 8, padding: "10px 12px", cursor: "pointer", fontWeight: 800 }}>{emitiendo ? "Emitiendo…" : "Emitir e imprimir"}</button>
           </div>
-          {preview && <iframe title="Vista previa del documento" sandbox="" srcDoc={preview} style={{ width: "100%", height: 520, marginTop: 12, border: "1px solid #e2e8f0", background: "#fff" }} />}
+          <RecetaPreviewDialog
+            html={preview}
+            titulo={`Revisar ${String(form.plantilla.nombre || "documento").toLowerCase()}`}
+            descripcion="Así va a salir en la hoja carta."
+            textoImprimir="Emitir e imprimir"
+            textoImprimiendo="Emitiendo…"
+            testId="documento-preview"
+            pieFolio=""
+            imprimiendo={emitiendo}
+            onClose={() => { if (!emitiendo) setPreview(""); }}
+            onImprimir={async () => { await emitir(); setPreview(""); }}
+          />
         </div>
       )}
 
