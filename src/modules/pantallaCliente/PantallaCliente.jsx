@@ -566,6 +566,23 @@ const ANIM_CSS = `
 .fcpv-pagos .nota span { display: inline-flex; align-items: center; gap: calc(1.2 * var(--u)); padding: calc(1.4 * var(--u)) calc(2.6 * var(--u)); border-radius: 99px; background: #e9fbf3; color: #006a3c; font-size: calc(2.7 * var(--u)); font-weight: 800; }
 .fcpv-pagos .fcpv-cta { background: #054ABC; color: #fff; }
 
+
+/* Movilidad Integrada (claro, colores del sistema) */
+@keyframes fcpCuadro { 0% { opacity: 0; transform: scale(.3) rotate(-25deg); } 70% { opacity: 1; transform: scale(1.1) rotate(4deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+.fcpv-movilidad { background: radial-gradient(circle at 90% 8%, #fde7f3 0 22%, transparent 23%), radial-gradient(circle at 6% 92%, #e6f6fd 0 24%, transparent 25%), #ffffff; color: #001534; }
+.fcpv-movilidad .mosaico { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: calc(1.4 * var(--u)); }
+.fcpv-movilidad .mosaico.arriba { top: 4.5%; } .fcpv-movilidad .mosaico.abajo { bottom: 3%; }
+.fcpv-movilidad .mosaico i { display: block; width: calc(5.6 * var(--u)); height: calc(5.6 * var(--u)); border-radius: calc(1.2 * var(--u)); animation: fcpCuadro .6s both; }
+.fcpv-movilidad .fcpv-kicker { color: #E5007E; }
+.fcpv-movilidad .titulo { font-size: calc(10.4 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: calc(2.4 * var(--u)); color: #1E2D78; }
+.fcpv-movilidad .logo-mi { margin-top: calc(5 * var(--u)); background: #ffffff; border-radius: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(2 * var(--u)) calc(7 * var(--u)) #1e2d7822; border: 1px solid #eceff6; display: flex; justify-content: center; align-items: center; min-height: calc(30 * var(--u)); }
+.fcpv-movilidad .logo-mi img { max-width: 100% !important; }
+.fcpv-movilidad .logo-mi b { font-size: calc(6 * var(--u)); }
+.fcpv-movilidad .sub { font-size: calc(3.3 * var(--u)); line-height: 1.3; color: #4a5a72; font-weight: 700; margin-top: calc(4 * var(--u)); }
+.fcpv-movilidad .fcpv-insignia { background: #f2f4fb; border-color: #e1e6f2; color: #1E2D78; }
+.fcpv-movilidad .fcpv-insignia i { background: #E5007E; }
+.fcpv-movilidad .fcpv-cta { background: #1E2D78; color: #fff; }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -595,11 +612,11 @@ const COMPANIAS_RECARGA = CATALOGO_SERVICIOS.filter((s) => s.categoria === "reca
  * ids: telcel, movistar, att, unefon, movilidad-cdmx, metro, metrobus, tren-ligero, cablebus,
  *      cfe, telmex, izzi, totalplay, sky, gas.
  */
-const LOGOS_MARCAS = new Set([]);
+const LOGOS_MARCAS = new Set(["telcel", "movistar", "att", "unefon", "cfe", "telmex", "totalplay", "gas", "movilidad-cdmx"]);
 
 function MarcaLogo({ id, nombre, alto }) {
   if (!LOGOS_MARCAS.has(id)) return <>{nombre}</>;
-  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ height: alto, width: "auto", maxWidth: "88%", objectFit: "contain", display: "block" }} />;
+  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ maxHeight: alto, maxWidth: "88%", width: "auto", height: "auto", objectFit: "contain", display: "block" }} />;
 }
 const HAY_MOVILIDAD = CATALOGO_SERVICIOS.some((s) => s.id === "movilidad-cdmx");
 const proveedorDe = (id) => CATALOGO_SERVICIOS.find((s) => s.id === id)?.proveedor || "";
@@ -618,7 +635,7 @@ const RECIBOS = [
   { n: "Internet y TV", ids: ["izzi", "totalplay"], ico: "internet" },
   { n: "TV de paga", ids: ["sky"], ico: "tv" },
   { n: "Agua", ids: ["agua"], ico: "agua", texto: "Tu recibo local" },
-  { n: "Gas natural", ids: ["gas"], ico: "gas", texto: "Recibo de gas" },
+  { n: "Gas natural", ids: ["gas"], ico: "gas" },
 ].filter((r) => r.ids.some((id) => proveedorDe(id)));
 
 function Icono({ nombre, color = "#054ABC" }) {
@@ -649,7 +666,7 @@ function PiezaRecargas() {
             </div>
           </div>
           <div className="fcpv-companias a3">
-            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(6.5 * var(--u))" /></div>)}
+            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(9.5 * var(--u))" /></div>)}
           </div>
         </div>
         <div className="fcpv-insignias a4">
@@ -662,35 +679,27 @@ function PiezaRecargas() {
   );
 }
 
+const COLORES_MI = ["#7B2D8E", "#E5007E", "#F05A22", "#8DC63F", "#00A3D7", "#E4002B", "#1E2D78", "#00A651", "#F7A600"];
+
+/** Póster de recargas de la Tarjeta de Movilidad Integrada (CDMX), con su logo oficial. */
 function PiezaTransporte() {
   return (
-    <div className="fcpv-pieza fcpv-transporte">
-      <div className="fcpv-grid" />
+    <div className="fcpv-pieza fcpv-movilidad">
+      <div className="mosaico arriba" aria-hidden="true">
+        {COLORES_MI.map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.1 + k * 0.08}s` }} />)}
+      </div>
+      <div className="mosaico abajo" aria-hidden="true">
+        {COLORES_MI.slice().reverse().map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.5 + k * 0.08}s` }} />)}
+      </div>
       <div className="fcpv-safe">
-        <div className="fcpv-kicker a1">Transporte público</div>
+        <div className="fcpv-kicker a1">Transporte público · CDMX</div>
         <div className="titulo a2">RECARGA TU<br />TARJETA</div>
-        <div className="sub a2">Tarjeta de Movilidad Integrada de la CDMX</div>
-        <div className="fcpv-tarjeta pop">
-          <div className="chipt" />
-          <div className="nom">{LOGOS_MARCAS.has("movilidad-cdmx") ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(7 * var(--u))" /> : <><small>Movilidad Integrada</small>Ciudad de México</>}</div>
-          <div className="ondas" aria-hidden="true"><i /><i /><i /></div>
+        <div className="logo-mi pop">
+          {LOGOS_MARCAS.has("movilidad-cdmx")
+            ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(34 * var(--u))" />
+            : <b>Movilidad Integrada</b>}
         </div>
-        <div className="fcpv-ruta a3" aria-hidden="true">
-          <div className="linea"><b /></div>
-          <div className="paradas">
-            {[["metro", "Metro"], ["metrobus", "Metrobús"], ["tren-ligero", "Tren Ligero"], ["cablebus", "Cablebús"]].map(([id, x]) => (
-              <div className="parada" key={id}><i /><span><MarcaLogo id={id} nombre={x} alto="calc(4.5 * var(--u))" /></span></div>
-            ))}
-          </div>
-          <svg className="bus" viewBox="0 0 48 28">
-            <rect x="2" y="2" width="44" height="20" rx="5" fill="#ffffff" />
-            <rect x="6" y="6" width="9" height="7" rx="1.5" fill="#00412f" />
-            <rect x="18" y="6" width="9" height="7" rx="1.5" fill="#00412f" />
-            <rect x="30" y="6" width="12" height="7" rx="1.5" fill="#00412f" />
-            <circle cx="13" cy="23" r="4" fill="#001534" />
-            <circle cx="36" cy="23" r="4" fill="#001534" />
-          </svg>
-        </div>
+        <div className="sub a3">Una sola tarjeta para Metro, Metrobús, Cablebús, Trolebús, Tren Ligero y más.</div>
         <div className="fcpv-insignias a4">
           <span className="fcpv-insignia"><i />Sin cargo extra</span>
           <span className="fcpv-insignia"><i />Al momento</span>
@@ -715,7 +724,7 @@ function PiezaPagos() {
                 <div className="n">{r.n}</div>
                 <div className="p" style={{ display: "flex", alignItems: "center", gap: "calc(1.4 * var(--u))", flexWrap: "wrap" }}>
                   {r.texto || r.ids.filter(proveedorDe).map((id, k) => (
-                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(3.2 * var(--u))" /></React.Fragment>
+                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(4.6 * var(--u))" /></React.Fragment>
                   ))}
                 </div>
               </div>
@@ -808,7 +817,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema }) {
     const out = [];
     out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas /> });
-    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "oscuro", dur: 16000, pieza: () => <PiezaTransporte /> });
+    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte /> });
     if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos /> });
     if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
