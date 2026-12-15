@@ -24,18 +24,21 @@ Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le p
 La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana esté acostada; el diseño horizontal anterior solo con `?modo=horizontal`. Nunca usa los banners de la tienda: solo los de la zona «🖥 Pantalla del cliente». Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
 
 **Dos modos**
-- **Base (la normal):** arriba la publicidad en chico (1040 px), en medio la cuenta (640 px) y abajo el médico (240 px: estado, nombre, consulta y horario).
-  - Sin venta: en medio, «Bienvenido a FarmaCapital · Aquí verás tu cuenta mientras te cobramos».
-  - Al escanear: «Tu compra» con las últimas 6 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+- **Base (la normal):** la publicidad grande arriba y, pegados abajo:
+  - «Miércoles de promos» (172 px), solo los días con promo.
+  - «Tu compra» (420 px), solo mientras se cobra: últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+  - El médico (240 px): estado, nombre, consulta y horario.
+  Sin venta, la publicidad baja hasta el médico (sin hueco).
 - **Protector:** a los **2 minutos** sin escanear (y sin cuenta abierta), la publicidad pasa a **pantalla completa**. En cuanto escanean algo, regresa la base.
-- **Gracias:** al cobrar, «¡Gracias por tu visita!» durante **8 s** (puntos solo con cliente registrado con teléfono) y luego la base.
+- **Gracias:** al cobrar, «¡Gracias por tu visita!» en verde durante **8 s**: arriba la palomita y el gracias; abajo, más chico, total, pagaste, cambio y ahorro. Puntos solo con cliente registrado con teléfono.
 
-**Rotación de anuncios** (15 s cada uno):
-1. Miércoles de promos: **solo el día de la promo**. Salen las promos de mostrador de hoy, menos las marcadas `promos_pos_paquete.anunciar = false` (Ketorolaco).
-2. Consulta médica: precio, médico (iniciales, nombre, especialidad), horario y «Pregunta en mostrador». **Nunca «Sin cita».**
-3. Servicios: precios de `pantalla_servicios_publicos()` (presión, glucometría, oximetría, inyección, nebulización, certificado), «entre otros».
-4. Medicamentos por pedido.
-5. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente» (video **cuadrado 1080×1080**, MP4 H.264, 10–15 s, sin audio).
+**Rotación de anuncios** (16–18 s cada uno, animados):
+1. Consulta médica: precio, médico, horario. **Nunca «Sin cita».**
+2. Recargas de celular: las compañías de `CATALOGO_SERVICIOS` (Telcel, Movistar, AT&T, Unefon), «Sin cargo extra».
+3. Transporte público: Tarjeta de Movilidad Integrada CDMX (Metro, Metrobús, Tren Ligero, Cablebús).
+4. Pago de servicios: luz (CFE), teléfono (Telmex), internet y TV (Izzi, Totalplay), TV de paga (Sky), agua y gas.
+5. Procedimientos: precios de `pantalla_servicios_publicos()`, «entre otros».
+6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente».
 
 **Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
 
