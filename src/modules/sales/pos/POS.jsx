@@ -951,7 +951,19 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [productos,setProds] = useState([]);
   const [cart,setCart]       = useState([]);
   // Nombre que la pantalla del cliente muestra en «Te atendió …» (usuarios.nombre_pantalla).
+  // Es quien tiene la sesión del POS, que es también quien abrió la caja (caja_sesiones.empleado_id).
   const [nombreAtiende, setNombreAtiende] = useState(() => String(usuario?.nombre || "").trim().split(/\s+/)[0] || "");
+  useEffect(() => {
+    let vivo = true;
+    setNombreAtiende(String(usuario?.nombre || "").trim().split(/\s+/)[0] || "");
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (tok) {
+      supabase.rpc("empleado_nombre_pantalla", { p_session_token: tok }).then(({ data: n, error: e }) => {
+        if (vivo && !e && typeof n === "string" && n.trim()) setNombreAtiende(n.trim());
+      });
+    }
+    return () => { vivo = false; };
+  }, [usuario?.id, usuario?.nombre]);
   // Compra de personal (precio de empleado): manda el carrito a aprobación
   // en vez de cobrarlo. Ver src/ComprasPersonalModule.jsx y
   // sql/patch_compra_personal_20260925.sql.
@@ -1134,9 +1146,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) return;
       const { data, error } = await supabase.rpc("empleado_promos_pos_proximas", { p_session_token: tok });
-      supabase.rpc("empleado_nombre_pantalla", { p_session_token: tok }).then(({ data: n, error: e }) => {
-        if (vivo && !e && typeof n === "string" && n.trim()) setNombreAtiende(n.trim());
-      });
       if (!vivo) return;
       if (error) { console.warn("promos próximas:", error.message); return; }
       setPromosProximas(data?.fecha ? { fecha: data.fecha, esHoy: Boolean(data.es_hoy), map: indexarPromosPos(data) } : null);

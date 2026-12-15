@@ -647,6 +647,51 @@ const ANIM_CSS = `
 .fcpv-navidad .sub { font-size: calc(3.6 * var(--u)); font-weight: 700; margin-top: calc(3 * var(--u)); color: #dbe7ff; }
 .fcpv-navidad .firma { font-size: calc(3 * var(--u)); font-weight: 800; margin-top: calc(2.4 * var(--u)); color: #9fe3bd; }
 
+
+/* ---------- Navidad: detalles por pieza ---------- */
+@keyframes fcpVuela { 0% { transform: translateX(-70cqw); } 70%, 100% { transform: translateX(130cqw); } }
+@keyframes fcpFlota { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(calc(-2.2 * var(--u))) rotate(2deg); } }
+@keyframes fcpGalope { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
+@keyframes fcpNariz { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 6px #ff3b30) brightness(1.4); } }
+@keyframes fcpColumpio { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes fcpGorro { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(-14deg); } }
+@keyframes fcpRegaloCae { 0% { opacity: 0; transform: translateY(-160px) rotate(-12deg); } 60% { opacity: 1; transform: translateY(10px) rotate(4deg); } 80% { transform: translateY(-6px) rotate(-2deg); } 100% { opacity: 1; transform: none; } }
+@keyframes fcpTapa { 0%, 55%, 100% { transform: translateY(0) rotate(0); } 64% { transform: translateY(-16px) rotate(-9deg); } 72% { transform: translateY(-4px) rotate(3deg); } 80% { transform: translateY(0) rotate(0); } }
+@keyframes fcpChispa { 0%, 58% { opacity: 0; transform: translateY(14px) scale(.4); } 66% { opacity: 1; transform: translateY(-6px) scale(1.15); } 82%, 100% { opacity: 0; transform: translateY(-18px) scale(.8); } }
+@keyframes fcpMeneo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.fcpv-movilidad .cielo-trineo { position: absolute; left: 0; right: 0; top: 7%; height: calc(14 * var(--u)); z-index: 3; pointer-events: none; overflow: hidden; }
+.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(46 * var(--u)); animation: fcpVuela 9s linear .8s infinite both; }
+.fcpv-movilidad .trineo { width: 100%; height: auto; display: block; animation: fcpFlota 1.6s ease-in-out infinite; filter: drop-shadow(0 calc(.8 * var(--u)) calc(1.2 * var(--u)) #1e2d7833); }
+.fcpv-movilidad .trineo .patas path { transform-box: fill-box; transform-origin: 0 0; animation: fcpGalope .35s ease-in-out infinite; }
+.fcpv-movilidad .trineo .nariz { animation: fcpNariz 1s ease-in-out infinite; }
+.fcpv-movilidad .vuelo::before { content: ""; position: absolute; right: 92%; top: 62%; width: calc(26 * var(--u)); height: calc(.7 * var(--u)); border-radius: 99px; background: linear-gradient(90deg, transparent, #FFD54F); opacity: .8; }
+.fcpv-recargas .tel-envoltura { position: relative; flex-shrink: 0; }
+.fcpv-recargas .gorro-tel { position: absolute; z-index: 3; width: calc(17 * var(--u)); left: calc(-5 * var(--u)); top: calc(-8.5 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; filter: drop-shadow(0 calc(.6 * var(--u)) calc(1 * var(--u)) #0006); }
+.fcpv-recargas .regalo-recarga { position: absolute; right: 4%; bottom: 7%; width: calc(14 * var(--u)); animation: fcpMeneo 2.4s ease-in-out infinite; }
+.fcpv-recargas .regalo-recarga .tapa, .fcp-regalos .tapa { transform-box: fill-box; transform-origin: 50% 100%; animation: fcpTapa 3.2s ease-in-out infinite; }
+.fcpv-recargas .regalo-recarga .chispas, .fcp-regalos .chispas { transform-box: fill-box; animation: fcpChispa 3.2s ease-out infinite; }
+.fcpv-consulta .avatar { position: relative; }
+.fcpv-consulta .gorro-avatar { position: absolute; width: calc(10 * var(--u)); left: calc(-3 * var(--u)); top: calc(-5.6 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; }
+.fcpv-consulta .acebo-consulta { position: absolute; width: calc(12 * var(--u)); left: calc(34 * var(--u)); top: calc(-1 * var(--u)); }
+.fcpv-pagos2 .ticket .liston { position: absolute; background: #D62828; opacity: .9; }
+.fcpv-pagos2 .ticket .liston.v { left: 50%; top: 0; bottom: 0; width: calc(2.4 * var(--u)); margin-left: calc(-1.2 * var(--u)); }
+.fcpv-pagos2 .ticket .liston.h { top: 34%; left: 0; right: 0; height: calc(2.4 * var(--u)); }
+.fcpv-pagos2 .ticket .mono { position: absolute; left: 50%; top: calc(34% - 4.2 * var(--u)); width: calc(13 * var(--u)); margin-left: calc(-6.5 * var(--u)); }
+.fcpv-pagos2 .ticket .sello { z-index: 2; }
+.fcp-esferas { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.fcp-esferas .esfera { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: fcpColumpio 3.4s ease-in-out infinite; }
+.fcp-esferas .cuerda { display: block; width: 2px; background: #d9c27a; }
+.fcp-esferas .tapita { display: block; width: calc(2.4 * var(--u)); height: calc(1.4 * var(--u)); background: #d9c27a; border-radius: 2px 2px 0 0; }
+.fcp-esferas span { display: block; border-radius: 50%; box-shadow: 0 0 calc(3 * var(--u)) #ffffff22; }
+.fcp-regalos { display: flex; justify-content: center; align-items: flex-end; gap: 28px; margin-top: 26px; }
+.fcp-regalos svg { width: 120px; height: auto; overflow: visible; animation: fcpRegaloCae .9s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 10px 14px rgba(0,0,0,.25)); }
+.fcp-regalos .r1 { width: 108px; animation-delay: 1.2s; }
+.fcp-regalos .r2 { width: 134px; animation-delay: 1.45s; }
+.fcp-regalos .r3 { width: 100px; animation-delay: 1.7s; }
+.fcp-regalos .r1 .tapa, .fcp-regalos .r1 .chispas { animation-delay: 2.2s; }
+.fcp-regalos .r2 .tapa, .fcp-regalos .r2 .chispas { animation-delay: 2.9s; }
+.fcp-regalos .r3 .tapa, .fcp-regalos .r3 .chispas { animation-delay: 3.6s; }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -708,7 +753,7 @@ function Icono({ nombre, color = "#054ABC" }) {
   );
 }
 
-function PiezaRecargas() {
+function PiezaRecargas({ navidad }) {
   return (
     <div className="fcpv-pieza fcpv-recargas">
       <div className="fcpv-grid" />
@@ -716,6 +761,8 @@ function PiezaRecargas() {
         <div className="fcpv-kicker a1">Recargas de celular</div>
         <div className="titulo a2">TIEMPO AIRE<br />AL INSTANTE</div>
         <div className="fila">
+          <div className="tel-envoltura">
+          {navidad ? <GorroSanta className="gorro-tel" /> : null}
           <div className="fcpv-tel pop">
             <div className="muesca" />
             <div className="senal">
@@ -729,6 +776,7 @@ function PiezaRecargas() {
               Lista
             </div>
           </div>
+          </div>
           <div className="fcpv-companias a3">
             {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(9.5 * var(--u))" /></div>)}
           </div>
@@ -738,6 +786,7 @@ function PiezaRecargas() {
           <span className="fcpv-insignia"><i />En segundos</span>
         </div>
         <div className="fcpv-cta a5"><span>Dinos tu número en mostrador</span><b>→</b></div>
+        {navidad ? <Regalo className="regalo-recarga" caja="#2FBF71" lazo="#D62828" /> : null}
       </div>
     </div>
   );
@@ -746,9 +795,10 @@ function PiezaRecargas() {
 const COLORES_MI = ["#7B2D8E", "#E5007E", "#F05A22", "#8DC63F", "#00A3D7", "#E4002B", "#1E2D78", "#00A651", "#F7A600"];
 
 /** Póster de recargas de la Tarjeta de Movilidad Integrada (CDMX), con su logo oficial. */
-function PiezaTransporte() {
+function PiezaTransporte({ navidad }) {
   return (
     <div className="fcpv-pieza fcpv-movilidad">
+      {navidad ? <div className="cielo-trineo" aria-hidden="true"><div className="vuelo"><Trineo className="trineo" /></div></div> : null}
       <div className="mosaico abajo" aria-hidden="true">
         {COLORES_MI.slice().reverse().map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.5 + k * 0.08}s` }} />)}
       </div>
@@ -788,7 +838,7 @@ function TarjetaRecibo({ t }) {
   return <div className="tarjeta texto mas">{t.texto}</div>;
 }
 
-function PiezaPagos() {
+function PiezaPagos({ navidad }) {
   const tarjetas = tarjetasRecibos();
   const mitad = Math.ceil(tarjetas.length / 2);
   const filas = [tarjetas.slice(0, mitad), tarjetas.slice(mitad)].filter((f) => f.length);
@@ -813,6 +863,7 @@ function PiezaPagos() {
         <div className="ticket" aria-hidden="true">
           <i /><i /><i className="corta" /><i /><i className="corta" />
           <div className="sello">PAGADO</div>
+          {navidad ? <><i className="liston v" /><i className="liston h" /><svg className="mono" viewBox="0 0 60 30" aria-hidden="true"><ellipse cx="18" cy="14" rx="14" ry="8" transform="rotate(-18 18 14)" fill="none" stroke="#D62828" strokeWidth="6" /><ellipse cx="42" cy="14" rx="14" ry="8" transform="rotate(18 42 14)" fill="none" stroke="#D62828" strokeWidth="6" /><circle cx="30" cy="17" r="6" fill="#B71C1C" /></svg></> : null}
         </div>
       </div>
     </div>
@@ -824,7 +875,7 @@ function iniciales(nombre) {
   return ((partes[0]?.[0] || "") + (partes[1]?.[0] || "")).toUpperCase() || "+";
 }
 
-function PiezaConsulta({ extras }) {
+function PiezaConsulta({ extras, navidad }) {
   const medico = extras?.medico;
   const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "";
   return (
@@ -840,6 +891,7 @@ function PiezaConsulta({ extras }) {
         <circle cx="160" cy="128" r="9" />
       </svg>
         <div className="chip a1"><i />Consultorio médico</div>
+        {navidad ? <Acebo className="acebo-consulta" /> : null}
         <div className="titulo a2">CONSULTA<br />MÉDICA</div>
         <div className="precio-fila a2">
           <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
@@ -847,7 +899,7 @@ function PiezaConsulta({ extras }) {
         </div>
         {nombre ? (
           <div className="medico a3">
-            <div className="avatar">{iniciales(nombre)}</div>
+            <div className="avatar">{iniciales(nombre)}{navidad ? <GorroSanta className="gorro-avatar" /> : null}</div>
             <div>
               <div className="nom">{nombre}</div>
               <div className="esp">{medico?.especialidad || "Medicina general"}</div>
@@ -871,9 +923,10 @@ function PiezaConsulta({ extras }) {
   );
 }
 
-function PiezaServicios({ servicios }) {
+function PiezaServicios({ servicios, navidad }) {
   return (
     <div className="fcpv-pieza fcpv-servicios">
+      {navidad ? <Esferas /> : null}
       <div className="fcpv-grid" /><div className="pulso" />
       <div className="fcpv-safe">
         <div className="fcpv-kicker a1">Procedimientos</div>
@@ -949,6 +1002,110 @@ function Guirnalda({ ancho = VW, colgados = 3, alto = 54 }) {
 
 const CRUZ_PATH = "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z";
 
+function GorroSanta({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 100 80" aria-hidden="true">
+      <path d="M10 62 C 18 30, 44 6, 72 9 C 88 11, 94 24, 88 36 C 80 27, 67 27, 59 35 C 51 44, 47 54, 45 62 Z" fill="#D62828" />
+      <path d="M45 62 C 47 54, 51 44, 59 35 C 63 31, 68 29, 74 30 C 64 36, 58 48, 56 62 Z" fill="#B71C1C" />
+      <rect x="3" y="56" width="64" height="17" rx="8.5" fill="#FFFFFF" />
+      <circle cx="88" cy="39" r="9.5" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+function Regalo({ caja = "#D62828", lazo = "#FFC83D", className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 100 112" aria-hidden="true">
+      <rect x="12" y="48" width="76" height="60" rx="5" fill={caja} />
+      <rect x="12" y="48" width="76" height="60" rx="5" fill="#000" opacity=".12" style={{ clipPath: "inset(0 0 0 50%)" }} />
+      <rect x="45" y="48" width="10" height="60" fill={lazo} />
+      <g className="tapa">
+        <rect x="6" y="34" width="88" height="17" rx="4" fill={caja} />
+        <rect x="45" y="34" width="10" height="17" fill={lazo} />
+        <ellipse cx="38" cy="26" rx="13" ry="8" transform="rotate(-25 38 26)" fill="none" stroke={lazo} strokeWidth="6" />
+        <ellipse cx="62" cy="26" rx="13" ry="8" transform="rotate(25 62 26)" fill="none" stroke={lazo} strokeWidth="6" />
+        <circle cx="50" cy="31" r="6" fill={lazo} />
+      </g>
+      <g className="chispas" fill="#FFE27A">
+        <path d="M30 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+        <path d="M70 4l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" />
+        <path d="M52 0l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" />
+      </g>
+    </svg>
+  );
+}
+
+function Reno({ x, nariz }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <path d="M8 22 l-4 -12 M8 22 l4 -13 M4 10 l-4 -3 M12 9 l4 -4" stroke="#6D4C41" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <ellipse cx="30" cy="44" rx="22" ry="10" fill="#8D6E63" />
+      <path d="M44 38 C 48 28, 46 24, 44 20" stroke="#8D6E63" strokeWidth="9" strokeLinecap="round" fill="none" />
+      <ellipse cx="46" cy="18" rx="9" ry="6.5" fill="#8D6E63" />
+      <circle cx="55" cy="19" r={nariz ? 3.4 : 2.2} fill={nariz ? "#FF3B30" : "#4E342E"} className={nariz ? "nariz" : undefined} />
+      <path d="M40 12 l-3 -10 M40 12 l5 -9 M37 2 l-4 -2 M45 3 l3 -3" stroke="#6D4C41" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      <g className="patas" stroke="#6D4C41" strokeWidth="3.4" strokeLinecap="round">
+        <path d="M16 52 l-8 8" /><path d="M24 53 l-6 9" /><path d="M38 52 l8 7" /><path d="M44 50 l10 5" />
+      </g>
+    </g>
+  );
+}
+
+/** Santa en su trineo con dos renos (el de adelante con nariz roja), volando a la derecha. */
+function Trineo({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 300 92" aria-hidden="true">
+      <path d="M92 52 L150 36 M92 58 L214 36" stroke="#C9A227" strokeWidth="1.6" fill="none" />
+      <g>
+        <rect x="38" y="14" width="26" height="26" rx="12" fill="#D62828" />
+        <circle cx="51" cy="12" r="9" fill="#F5C6A5" />
+        <path d="M42 14 C 44 26, 58 26, 60 14 C 56 20, 46 20, 42 14 Z" fill="#FFFFFF" />
+        <path d="M41 8 C 44 -2, 58 -4, 66 6 C 60 4, 54 6, 52 9 Z" fill="#D62828" />
+        <rect x="40" y="6" width="22" height="5" rx="2.5" fill="#FFFFFF" />
+        <circle cx="67" cy="7" r="3.4" fill="#FFFFFF" />
+        <rect x="26" y="20" width="16" height="16" rx="3" fill="#2E7D32" />
+        <rect x="32" y="20" width="4" height="16" fill="#FFC83D" />
+      </g>
+      <path d="M14 30 L90 30 C 96 30, 98 36, 94 44 L 86 58 L 22 58 C 16 58, 12 52, 12 44 Z" fill="#C62828" />
+      <path d="M12 44 L 92 44" stroke="#FFC83D" strokeWidth="3" />
+      <path d="M8 68 L 92 68 C 102 68, 106 62, 104 56" stroke="#C9A227" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M30 58 L 26 68 M74 58 L 78 68" stroke="#C9A227" strokeWidth="3.4" />
+      <Reno x={150} />
+      <Reno x={214} nariz />
+    </svg>
+  );
+}
+
+function Esferas() {
+  const esferas = [
+    { x: 12, cuerda: 10, color: "#D62828", r: 4.4, ret: 0 },
+    { x: 24, cuerda: 18, color: "#FFC83D", r: 3.4, ret: 0.6 },
+    { x: 78, cuerda: 14, color: "#2FBF71", r: 4, ret: 0.3 },
+    { x: 90, cuerda: 6, color: "#F06292", r: 3.2, ret: 0.9 },
+  ];
+  return (
+    <div aria-hidden="true" className="fcp-esferas">
+      {esferas.map((e) => (
+        <div key={e.x} className="esfera" style={{ left: `${e.x}%`, animationDelay: `${e.ret}s` }}>
+          <i className="cuerda" style={{ height: `calc(${e.cuerda} * var(--u))` }} />
+          <b className="tapita" />
+          <span style={{ width: `calc(${e.r * 2} * var(--u))`, height: `calc(${e.r * 2} * var(--u))`, background: `radial-gradient(circle at 35% 30%, #ffffffaa 0 12%, ${e.color} 34%, ${e.color} 70%, #00000033 100%)` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Acebo({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 80 50" aria-hidden="true">
+      <path d="M40 30 C 28 14, 10 18, 4 10 C 8 22, 2 26, 6 34 C 16 30, 26 38, 40 30 Z" fill="#1F9D57" />
+      <path d="M40 30 C 52 14, 70 18, 76 10 C 72 22, 78 26, 74 34 C 64 30, 54 38, 40 30 Z" fill="#2FBF71" />
+      <circle cx="36" cy="32" r="6" fill="#D62828" /><circle cx="46" cy="31" r="6" fill="#E53935" /><circle cx="41" cy="40" r="6" fill="#C62828" />
+    </svg>
+  );
+}
+
 /** Pieza «¡Felices fiestas!»: un árbol hecho con las cruces de la marca. */
 function PiezaNavidad() {
   const filas = [1, 2, 3, 4, 5, 6];
@@ -988,11 +1145,11 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
   const lista = useMemo(() => {
     const out = [];
     if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
-    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
-    if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas /> });
-    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte /> });
-    if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos /> });
-    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
+    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
+    if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas navidad={navidad} /> });
+    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte navidad={navidad} /> });
+    if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos navidad={navidad} /> });
+    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} navidad={navidad} /> });
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
   }, [extras, servicios, banners, navidad]);
@@ -1275,6 +1432,13 @@ function GraciasVerde({ venta, vertical, navidad = false }) {
             <>
               <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>{navidad ? `¡Gracias${nombre ? `, ${nombre}` : ""}, y felices fiestas!` : `¡Gracias por tu visita${nombre ? `, ${nombre}` : ""}!`}</div>
               <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
+              {navidad ? (
+                <div className="fcp-regalos" aria-hidden="true">
+                  <Regalo className="r1" caja="#D62828" lazo="#FFC83D" />
+                  <Regalo className="r2" caja="#FFFFFF" lazo="#1E88E5" />
+                  <Regalo className="r3" caja="#FFC83D" lazo="#D62828" />
+                </div>
+              ) : null}
             </>
           ) : (
             <>
