@@ -649,7 +649,7 @@ const ANIM_CSS = `
 
 
 /* ---------- Navidad: detalles por pieza ---------- */
-@keyframes fcpVuela { 0% { transform: translateX(-70cqw); } 70%, 100% { transform: translateX(130cqw); } }
+@keyframes fcpVuela { 0% { transform: translate(-75cqw, calc(7 * var(--u))); } 72%, 100% { transform: translate(125cqw, calc(-3 * var(--u))); } }
 @keyframes fcpFlota { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(calc(-2.2 * var(--u))) rotate(2deg); } }
 @keyframes fcpGalope { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
 @keyframes fcpNariz { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 6px #ff3b30) brightness(1.4); } }
@@ -659,20 +659,20 @@ const ANIM_CSS = `
 @keyframes fcpTapa { 0%, 55%, 100% { transform: translateY(0) rotate(0); } 64% { transform: translateY(-16px) rotate(-9deg); } 72% { transform: translateY(-4px) rotate(3deg); } 80% { transform: translateY(0) rotate(0); } }
 @keyframes fcpChispa { 0%, 58% { opacity: 0; transform: translateY(14px) scale(.4); } 66% { opacity: 1; transform: translateY(-6px) scale(1.15); } 82%, 100% { opacity: 0; transform: translateY(-18px) scale(.8); } }
 @keyframes fcpMeneo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
-.fcpv-movilidad .cielo-trineo { position: absolute; left: 0; right: 0; top: 7%; height: calc(14 * var(--u)); z-index: 3; pointer-events: none; overflow: hidden; }
-.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(46 * var(--u)); animation: fcpVuela 9s linear .8s infinite both; }
+.fcpv-movilidad .cielo-trineo { position: absolute; left: 0; right: 0; top: 2.5%; height: calc(20 * var(--u)); z-index: 3; pointer-events: none; }
+.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(58 * var(--u)); animation: fcpVuela 8s cubic-bezier(.35,.1,.65,.9) .6s infinite both; }
 .fcpv-movilidad .trineo { width: 100%; height: auto; display: block; animation: fcpFlota 1.6s ease-in-out infinite; filter: drop-shadow(0 calc(.8 * var(--u)) calc(1.2 * var(--u)) #1e2d7833); }
 .fcpv-movilidad .trineo .patas path { transform-box: fill-box; transform-origin: 0 0; animation: fcpGalope .35s ease-in-out infinite; }
 .fcpv-movilidad .trineo .nariz { animation: fcpNariz 1s ease-in-out infinite; }
 .fcpv-movilidad .vuelo::before { content: ""; position: absolute; right: 92%; top: 62%; width: calc(26 * var(--u)); height: calc(.7 * var(--u)); border-radius: 99px; background: linear-gradient(90deg, transparent, #FFD54F); opacity: .8; }
 .fcpv-recargas .tel-envoltura { position: relative; flex-shrink: 0; }
 .fcpv-recargas .gorro-tel { position: absolute; z-index: 3; width: calc(17 * var(--u)); left: calc(-5 * var(--u)); top: calc(-8.5 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; filter: drop-shadow(0 calc(.6 * var(--u)) calc(1 * var(--u)) #0006); }
-.fcpv-recargas .regalo-recarga { position: absolute; right: 4%; bottom: 7%; width: calc(14 * var(--u)); animation: fcpMeneo 2.4s ease-in-out infinite; }
+.fcpv-recargas .regalo-recarga { position: absolute; right: 6%; bottom: 19%; width: calc(14 * var(--u)); animation: fcpMeneo 2.4s ease-in-out infinite; }
 .fcpv-recargas .regalo-recarga .tapa, .fcp-regalos .tapa { transform-box: fill-box; transform-origin: 50% 100%; animation: fcpTapa 3.2s ease-in-out infinite; }
 .fcpv-recargas .regalo-recarga .chispas, .fcp-regalos .chispas { transform-box: fill-box; animation: fcpChispa 3.2s ease-out infinite; }
 .fcpv-consulta .avatar { position: relative; }
 .fcpv-consulta .gorro-avatar { position: absolute; width: calc(10 * var(--u)); left: calc(-3 * var(--u)); top: calc(-5.6 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; }
-.fcpv-consulta .acebo-consulta { position: absolute; width: calc(12 * var(--u)); left: calc(34 * var(--u)); top: calc(-1 * var(--u)); }
+.fcpv-consulta .acebo-chip { width: calc(6.4 * var(--u)); height: auto; margin-left: calc(1.2 * var(--u)); flex-shrink: 0; }
 .fcpv-pagos2 .ticket .liston { position: absolute; background: #D62828; opacity: .9; }
 .fcpv-pagos2 .ticket .liston.v { left: 50%; top: 0; bottom: 0; width: calc(2.4 * var(--u)); margin-left: calc(-1.2 * var(--u)); }
 .fcpv-pagos2 .ticket .liston.h { top: 34%; left: 0; right: 0; height: calc(2.4 * var(--u)); }
@@ -890,8 +890,7 @@ function PiezaConsulta({ extras, navidad }) {
         <circle cx="160" cy="128" r="22" />
         <circle cx="160" cy="128" r="9" />
       </svg>
-        <div className="chip a1"><i />Consultorio médico</div>
-        {navidad ? <Acebo className="acebo-consulta" /> : null}
+        <div className="chip a1"><i />Consultorio médico{navidad ? <Acebo className="acebo-chip" /> : null}</div>
         <div className="titulo a2">CONSULTA<br />MÉDICA</div>
         <div className="precio-fila a2">
           <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
@@ -1078,10 +1077,10 @@ function Trineo({ className, style }) {
 
 function Esferas() {
   const esferas = [
-    { x: 12, cuerda: 10, color: "#D62828", r: 4.4, ret: 0 },
-    { x: 24, cuerda: 18, color: "#FFC83D", r: 3.4, ret: 0.6 },
-    { x: 78, cuerda: 14, color: "#2FBF71", r: 4, ret: 0.3 },
-    { x: 90, cuerda: 6, color: "#F06292", r: 3.2, ret: 0.9 },
+    { x: 36, cuerda: 3, color: "#D62828", r: 3.4, ret: 0 },
+    { x: 45, cuerda: 6, color: "#FFC83D", r: 2.6, ret: 0.6 },
+    { x: 54, cuerda: 2, color: "#2FBF71", r: 3.2, ret: 0.3 },
+    { x: 63, cuerda: 5, color: "#F06292", r: 2.6, ret: 0.9 },
   ];
   return (
     <div aria-hidden="true" className="fcp-esferas">
