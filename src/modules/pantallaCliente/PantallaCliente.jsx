@@ -566,6 +566,53 @@ const ANIM_CSS = `
 .fcpv-pagos .nota span { display: inline-flex; align-items: center; gap: calc(1.2 * var(--u)); padding: calc(1.4 * var(--u)) calc(2.6 * var(--u)); border-radius: 99px; background: #e9fbf3; color: #006a3c; font-size: calc(2.7 * var(--u)); font-weight: 800; }
 .fcpv-pagos .fcpv-cta { background: #054ABC; color: #fff; }
 
+
+/* Movilidad Integrada (claro, colores del sistema) */
+@keyframes fcpCuadro { 0% { opacity: 0; transform: scale(.3) rotate(-25deg); } 70% { opacity: 1; transform: scale(1.1) rotate(4deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+.fcpv-movilidad { background: radial-gradient(circle at 90% 8%, #fde7f3 0 22%, transparent 23%), radial-gradient(circle at 6% 92%, #e6f6fd 0 24%, transparent 25%), #ffffff; color: #001534; }
+.fcpv-movilidad .mosaico { position: absolute; left: 0; right: 0; display: flex; justify-content: center; gap: calc(1.4 * var(--u)); }
+.fcpv-movilidad .mosaico.arriba { top: 4.5%; } .fcpv-movilidad .mosaico.abajo { bottom: 3%; }
+.fcpv-movilidad .mosaico i { display: block; width: calc(5.6 * var(--u)); height: calc(5.6 * var(--u)); border-radius: calc(1.2 * var(--u)); animation: fcpCuadro .6s both; }
+.fcpv-movilidad .fcpv-kicker { color: #E5007E; }
+.fcpv-movilidad .titulo { font-size: calc(10.4 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: calc(2.4 * var(--u)); color: #1E2D78; }
+.fcpv-movilidad .logo-mi { margin-top: calc(5 * var(--u)); background: #ffffff; border-radius: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(2 * var(--u)) calc(7 * var(--u)) #1e2d7822; border: 1px solid #eceff6; display: flex; justify-content: center; align-items: center; min-height: calc(30 * var(--u)); }
+.fcpv-movilidad .logo-mi img { max-width: 100% !important; }
+.fcpv-movilidad .fcpv-kicker { margin-top: calc(3 * var(--u)); }
+.fcpv-movilidad .logo-mi b { font-size: calc(6 * var(--u)); }
+.fcpv-movilidad .sub { font-size: calc(3.3 * var(--u)); line-height: 1.3; color: #4a5a72; font-weight: 700; margin-top: calc(4 * var(--u)); }
+.fcpv-movilidad .fcpv-insignia { background: #f2f4fb; border-color: #e1e6f2; color: #1E2D78; }
+.fcpv-movilidad .fcpv-insignia i { background: #E5007E; }
+.fcpv-movilidad .fcpv-cta { background: #1E2D78; color: #fff; }
+
+
+/* Pago de servicios: cinta de logos a todo lo ancho */
+@keyframes fcpCinta { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+@keyframes fcpSello { 0%, 30% { opacity: 0; transform: rotate(-14deg) scale(2.4); } 38% { opacity: 1; transform: rotate(-14deg) scale(.92); } 44%, 100% { opacity: 1; transform: rotate(-14deg) scale(1); } }
+@keyframes fcpTicket { from { opacity: 0; transform: translateY(40%) rotate(10deg); } to { opacity: 1; transform: rotate(6deg); } }
+.fcpv-pagos2 { background: radial-gradient(circle at 100% 0%, #dbe8ff 0 30%, transparent 31%), linear-gradient(180deg, #ffffff 0%, #eef4ff 100%); color: #001534; }
+.fcpv-pagos2 .enc { position: absolute; top: 11%; left: 7%; right: 7%; }
+.fcpv-pagos2 .fcpv-kicker { color: #054ABC; }
+.fcpv-pagos2 .titulo { font-size: calc(11.5 * var(--u)); line-height: .88; font-weight: 900; letter-spacing: -.06em; margin-top: calc(2 * var(--u)); }
+.fcpv-pagos2 .titulo em { font-style: normal; color: #054ABC; }
+.fcpv-pagos2 .cinta { position: absolute; left: 0; right: 0; overflow: hidden; padding: calc(1.6 * var(--u)) 0; }
+.fcpv-pagos2 .cinta.c0 { top: 38%; } .fcpv-pagos2 .cinta.c1 { top: 55%; }
+.fcpv-pagos2 .pista { display: flex; gap: calc(3 * var(--u)); width: max-content; animation: fcpCinta linear infinite; }
+.fcpv-pagos2 .cinta.c1 .pista { animation-direction: reverse; }
+.fcpv-pagos2 .tarjeta { flex: 0 0 auto; height: calc(17 * var(--u)); padding: 0 calc(4.5 * var(--u)); border-radius: calc(4 * var(--u)); background: #ffffff; box-shadow: 0 calc(1.4 * var(--u)) calc(4.5 * var(--u)) #00153418; border: 1px solid #e6ecf5; display: flex; align-items: center; justify-content: center; }
+.fcpv-pagos2 .tarjeta img { max-width: calc(40 * var(--u)) !important; }
+.fcpv-pagos2 .tarjeta.texto { font-size: calc(5 * var(--u)); font-weight: 900; letter-spacing: -.03em; color: #0a3d8f; gap: calc(2 * var(--u)); }
+.fcpv-pagos2 .tarjeta.mas { background: #054ABC; color: #ffffff; border-color: #054ABC; font-size: calc(4 * var(--u)); }
+.fcpv-pagos2 .gota { width: calc(7 * var(--u)); height: calc(7 * var(--u)); display: inline-flex; }
+.fcpv-pagos2 .pie { position: absolute; left: 7%; right: 7%; bottom: 8%; display: flex; align-items: flex-end; justify-content: space-between; gap: calc(4 * var(--u)); }
+.fcpv-pagos2 .izq { flex: 1 1 auto; min-width: 0; }
+.fcpv-pagos2 .nota { display: flex; gap: calc(2 * var(--u)); flex-wrap: wrap; margin-bottom: calc(3 * var(--u)); }
+.fcpv-pagos2 .nota span { padding: calc(1.4 * var(--u)) calc(2.6 * var(--u)); border-radius: 99px; background: #e9fbf3; color: #006a3c; font-size: calc(2.7 * var(--u)); font-weight: 800; }
+.fcpv-pagos2 .fcpv-cta { background: #054ABC; color: #fff; }
+.fcpv-pagos2 .ticket { position: relative; flex: 0 0 auto; width: calc(22 * var(--u)); height: calc(28 * var(--u)); background: #ffffff; border-radius: calc(1.6 * var(--u)) calc(1.6 * var(--u)) 0 0; box-shadow: 0 calc(1.6 * var(--u)) calc(5 * var(--u)) #00153422; padding: calc(3.4 * var(--u)) calc(2.6 * var(--u)); box-sizing: border-box; display: flex; flex-direction: column; gap: calc(1.8 * var(--u)); animation: fcpTicket .8s .6s cubic-bezier(.2,.8,.2,1) both; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 1.4 * var(--u)) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2.8 * var(--u)) calc(1.4 * var(--u)) repeat-x; }
+.fcpv-pagos2 .ticket i { display: block; height: calc(1.3 * var(--u)); border-radius: 99px; background: #dfe6f1; }
+.fcpv-pagos2 .ticket i.corta { width: 60%; }
+.fcpv-pagos2 .sello { position: absolute; left: 50%; top: 52%; margin: calc(-4 * var(--u)) 0 0 calc(-10 * var(--u)); width: calc(20 * var(--u)); text-align: center; border: calc(.7 * var(--u)) solid #0b8a4a; color: #0b8a4a; border-radius: calc(1.6 * var(--u)); font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: .06em; padding: calc(1 * var(--u)) 0; background: #ffffffcc; animation: fcpSello 6s 1.2s ease-out infinite both; }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -595,11 +642,11 @@ const COMPANIAS_RECARGA = CATALOGO_SERVICIOS.filter((s) => s.categoria === "reca
  * ids: telcel, movistar, att, unefon, movilidad-cdmx, metro, metrobus, tren-ligero, cablebus,
  *      cfe, telmex, izzi, totalplay, sky, gas.
  */
-const LOGOS_MARCAS = new Set([]);
+const LOGOS_MARCAS = new Set(["telcel", "movistar", "att", "unefon", "cfe", "telmex", "totalplay", "gas", "movilidad-cdmx"]);
 
 function MarcaLogo({ id, nombre, alto }) {
   if (!LOGOS_MARCAS.has(id)) return <>{nombre}</>;
-  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ height: alto, width: "auto", maxWidth: "88%", objectFit: "contain", display: "block" }} />;
+  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ height: alto, width: "auto", maxWidth: "92%", objectFit: "contain", display: "block" }} />;
 }
 const HAY_MOVILIDAD = CATALOGO_SERVICIOS.some((s) => s.id === "movilidad-cdmx");
 const proveedorDe = (id) => CATALOGO_SERVICIOS.find((s) => s.id === id)?.proveedor || "";
@@ -618,7 +665,7 @@ const RECIBOS = [
   { n: "Internet y TV", ids: ["izzi", "totalplay"], ico: "internet" },
   { n: "TV de paga", ids: ["sky"], ico: "tv" },
   { n: "Agua", ids: ["agua"], ico: "agua", texto: "Tu recibo local" },
-  { n: "Gas natural", ids: ["gas"], ico: "gas", texto: "Recibo de gas" },
+  { n: "Gas natural", ids: ["gas"], ico: "gas" },
 ].filter((r) => r.ids.some((id) => proveedorDe(id)));
 
 function Icono({ nombre, color = "#054ABC" }) {
@@ -649,7 +696,7 @@ function PiezaRecargas() {
             </div>
           </div>
           <div className="fcpv-companias a3">
-            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(6.5 * var(--u))" /></div>)}
+            {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(9.5 * var(--u))" /></div>)}
           </div>
         </div>
         <div className="fcpv-insignias a4">
@@ -662,35 +709,24 @@ function PiezaRecargas() {
   );
 }
 
+const COLORES_MI = ["#7B2D8E", "#E5007E", "#F05A22", "#8DC63F", "#00A3D7", "#E4002B", "#1E2D78", "#00A651", "#F7A600"];
+
+/** Póster de recargas de la Tarjeta de Movilidad Integrada (CDMX), con su logo oficial. */
 function PiezaTransporte() {
   return (
-    <div className="fcpv-pieza fcpv-transporte">
-      <div className="fcpv-grid" />
+    <div className="fcpv-pieza fcpv-movilidad">
+      <div className="mosaico abajo" aria-hidden="true">
+        {COLORES_MI.slice().reverse().map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.5 + k * 0.08}s` }} />)}
+      </div>
       <div className="fcpv-safe">
-        <div className="fcpv-kicker a1">Transporte público</div>
+        <div className="fcpv-kicker a1">Transporte público · CDMX</div>
         <div className="titulo a2">RECARGA TU<br />TARJETA</div>
-        <div className="sub a2">Tarjeta de Movilidad Integrada de la CDMX</div>
-        <div className="fcpv-tarjeta pop">
-          <div className="chipt" />
-          <div className="nom">{LOGOS_MARCAS.has("movilidad-cdmx") ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(7 * var(--u))" /> : <><small>Movilidad Integrada</small>Ciudad de México</>}</div>
-          <div className="ondas" aria-hidden="true"><i /><i /><i /></div>
+        <div className="logo-mi pop">
+          {LOGOS_MARCAS.has("movilidad-cdmx")
+            ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(30 * var(--u))" />
+            : <b>Movilidad Integrada</b>}
         </div>
-        <div className="fcpv-ruta a3" aria-hidden="true">
-          <div className="linea"><b /></div>
-          <div className="paradas">
-            {[["metro", "Metro"], ["metrobus", "Metrobús"], ["tren-ligero", "Tren Ligero"], ["cablebus", "Cablebús"]].map(([id, x]) => (
-              <div className="parada" key={id}><i /><span><MarcaLogo id={id} nombre={x} alto="calc(4.5 * var(--u))" /></span></div>
-            ))}
-          </div>
-          <svg className="bus" viewBox="0 0 48 28">
-            <rect x="2" y="2" width="44" height="20" rx="5" fill="#ffffff" />
-            <rect x="6" y="6" width="9" height="7" rx="1.5" fill="#00412f" />
-            <rect x="18" y="6" width="9" height="7" rx="1.5" fill="#00412f" />
-            <rect x="30" y="6" width="12" height="7" rx="1.5" fill="#00412f" />
-            <circle cx="13" cy="23" r="4" fill="#001534" />
-            <circle cx="36" cy="23" r="4" fill="#001534" />
-          </svg>
-        </div>
+        <div className="sub a3">Una sola tarjeta para Metro, Metrobús, Cablebús, Trolebús, Tren Ligero y más.</div>
         <div className="fcpv-insignias a4">
           <span className="fcpv-insignia"><i />Sin cargo extra</span>
           <span className="fcpv-insignia"><i />Al momento</span>
@@ -701,29 +737,49 @@ function PiezaTransporte() {
   );
 }
 
+/** Lo que va en la cinta de logos: los que tienen archivo oficial; los demás se juntan en una tarjeta de texto. */
+function tarjetasRecibos() {
+  const ids = RECIBOS.flatMap((r) => r.ids).filter((id) => id !== "agua" && proveedorDe(id));
+  const conLogo = ids.filter((id) => LOGOS_MARCAS.has(id));
+  const sinLogo = ids.filter((id) => !LOGOS_MARCAS.has(id)).map(proveedorDe);
+  const out = conLogo.map((id) => ({ k: id, logo: id, nombre: proveedorDe(id) }));
+  if (RECIBOS.some((r) => r.ids.includes("agua"))) out.push({ k: "agua", agua: true });
+  out.push({ k: "mas", texto: sinLogo.length ? `${sinLogo.join(" · ")} y más` : "y muchos más" });
+  return out;
+}
+
+function TarjetaRecibo({ t }) {
+  if (t.logo) return <div className="tarjeta"><MarcaLogo id={t.logo} nombre={t.nombre} alto="calc(9 * var(--u))" /></div>;
+  if (t.agua) return <div className="tarjeta texto"><span className="gota"><Icono nombre="agua" color="#0a8fd6" /></span>Agua</div>;
+  return <div className="tarjeta texto mas">{t.texto}</div>;
+}
+
 function PiezaPagos() {
+  const tarjetas = tarjetasRecibos();
+  const mitad = Math.ceil(tarjetas.length / 2);
+  const filas = [tarjetas.slice(0, mitad), tarjetas.slice(mitad)].filter((f) => f.length);
   return (
-    <div className="fcpv-pieza fcpv-pagos">
-      <div className="fcpv-safe">
+    <div className="fcpv-pieza fcpv-pagos2">
+      <div className="enc">
         <div className="fcpv-kicker a1">Pago de servicios</div>
-        <div className="titulo a2">PAGA TUS<br />RECIBOS AQUÍ</div>
-        <div className="fcpv-recibos">
-          {RECIBOS.map((r, k) => (
-            <div className="fcpv-recibo" key={r.n} style={{ animationDelay: `${0.45 + k * 0.16}s` }}>
-              <div className="ico"><Icono nombre={r.ico} /></div>
-              <div>
-                <div className="n">{r.n}</div>
-                <div className="p" style={{ display: "flex", alignItems: "center", gap: "calc(1.4 * var(--u))", flexWrap: "wrap" }}>
-                  {r.texto || r.ids.filter(proveedorDe).map((id, k) => (
-                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(3.2 * var(--u))" /></React.Fragment>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="titulo a2">PAGA TUS<br />RECIBOS <em>AQUÍ</em></div>
+      </div>
+      {filas.map((fila, f) => (
+        <div className={`cinta c${f}`} key={f} aria-hidden={f > 0}>
+          <div className="pista" style={{ animationDuration: `${26 + f * 4}s` }}>
+            {[0, 1, 2, 3].map((rep) => fila.map((t) => <TarjetaRecibo key={`${rep}-${t.k}`} t={t} />))}
+          </div>
         </div>
-        <div className="nota a5"><span>Te damos tu comprobante</span><span>Efectivo o tarjeta</span></div>
-        <div className="fcpv-cta a6"><span>Trae tu recibo al mostrador</span><b>→</b></div>
+      ))}
+      <div className="pie">
+        <div className="izq">
+          <div className="nota a5"><span>Comprobante al momento</span><span>Efectivo o tarjeta</span></div>
+          <div className="fcpv-cta a6"><span>Trae tu recibo al mostrador</span><b>→</b></div>
+        </div>
+        <div className="ticket" aria-hidden="true">
+          <i /><i /><i className="corta" /><i /><i className="corta" />
+          <div className="sello">PAGADO</div>
+        </div>
       </div>
     </div>
   );
@@ -808,7 +864,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema }) {
     const out = [];
     out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas /> });
-    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "oscuro", dur: 16000, pieza: () => <PiezaTransporte /> });
+    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte /> });
     if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos /> });
     if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
@@ -841,6 +897,82 @@ function EscenaAnuncios({ extras, servicios, banners, onTema }) {
   );
 }
 
+/** Miniatura del renglón. Sin foto buena (o si no carga) queda un cuadrito neutro con una cruz. */
+function FotoMini({ src }) {
+  const [rota, setRota] = useState(false);
+  useEffect(() => setRota(false), [src]);
+  return (
+    <div style={{ width: 52, height: 52, borderRadius: 12, background: "#FFFFFF", border: "1px solid #E3E9F2", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      {src && !rota ? (
+        <img src={src} alt="" onError={() => setRota(true)} style={{ width: "88%", height: "88%", objectFit: "contain" }} />
+      ) : (
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#D5DEEA" /></svg>
+      )}
+    </div>
+  );
+}
+
+const ICONOS_PAGO = {
+  efectivo: <><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9.5v5M18 9.5v5" /></>,
+  tarjeta: <><rect x="2" y="5" width="20" height="14" rx="2.5" /><path d="M2 10h20M6 15h4" /></>,
+  transferencia: <><path d="M4 8h13l-3-3M20 16H7l3 3" /></>,
+  mixto: <><rect x="2" y="7" width="13" height="10" rx="2" /><rect x="9" y="4" width="13" height="10" rx="2" fill="#ffffff" /><path d="M9 8h13" /></>,
+  credito: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
+};
+
+const TEXTO_PAGO = {
+  efectivo: { titulo: "Pago en efectivo" },
+  tarjeta: { titulo: "Pago con tarjeta", sub: "Sigue las indicaciones de la terminal" },
+  transferencia: { titulo: "Pago por transferencia", sub: "Muéstranos tu comprobante" },
+  mixto: { titulo: "Efectivo y tarjeta" },
+  credito: { titulo: "Cargo a crédito" },
+};
+
+/** Recuadro del método de pago: cambia de color e indicación según lo que eligió la vendedora. */
+function PanelPago({ pago }) {
+  const tipo = TEXTO_PAGO[pago.tipo] ? pago.tipo : (pago.metodo === "efectivo" ? "efectivo" : "tarjeta");
+  const txt = TEXTO_PAGO[tipo];
+  const tarjeta = tipo === "tarjeta" || tipo === "transferencia";
+  const fondo = tarjeta ? "#EAF1FF" : "#FFFFFF";
+  const color = tarjeta ? T.azul : T.tinta;
+  const efectivoVisible = (tipo === "efectivo" || tipo === "mixto") && pago.recibido != null;
+  return (
+    <div key={tipo} className="fcp-anim" style={{ border: `2px solid ${tarjeta ? "#C9DAFB" : T.borde}`, background: fondo, borderRadius: 20, padding: "14px 20px", display: "flex", flexDirection: "column", gap: 8, animation: "fcpAparece .35s ease-out both" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ width: 44, height: 44, flexShrink: 0, borderRadius: 12, background: tarjeta ? T.azul : "#E7F7EE", display: "grid", placeItems: "center" }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={tarjeta ? "#FFFFFF" : "#0B7A3E"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONOS_PAGO[tipo]}</svg>
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ fontSize: 22, fontWeight: 800, color, lineHeight: 1.1 }}>{txt.titulo}</div>
+          {txt.sub ? <div style={{ fontSize: 16, color: T.gris, marginTop: 3 }}>{txt.sub}</div> : null}
+          {tipo === "efectivo" && pago.recibido != null ? (
+            <div style={{ fontSize: 17, marginTop: 3 }}><span style={{ color: T.gris }}>Pagas con </span><b>{formatoPesos(pago.recibido)}</b></div>
+          ) : null}
+        </div>
+      </div>
+      {tipo === "mixto" && pago.parteEfectivo != null ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 18 }}>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: T.gris }}>Efectivo</span><b>{formatoPesos(pago.parteEfectivo)}</b></div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={{ color: T.gris }}>Tarjeta</span><b>{formatoPesos(pago.parteTarjeta)}</b></div>
+        </div>
+      ) : null}
+      {efectivoVisible ? (
+        pago.falta != null ? (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#FFF4E5", color: "#9A4A00", borderRadius: 14, padding: "8px 16px" }}>
+            <div style={{ fontSize: 21, fontWeight: 600 }}>Faltan</div>
+            <div style={{ fontSize: 38, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.falta)}</div>
+          </div>
+        ) : (
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T.verdeOscuro, color: "#FFFFFF", borderRadius: 14, padding: "8px 16px" }}>
+            <div style={{ fontSize: 21, fontWeight: 600 }}>Tu cambio</div>
+            <div style={{ fontSize: 42, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.cambio)}</div>
+          </div>
+        )
+      ) : null}
+    </div>
+  );
+}
+
 function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
   const visibles = items.slice(-maxLineas);
@@ -859,18 +991,19 @@ function CobroV({ estado, alto = 420, maxLineas = 4 }) {
         {ocultos > 0 ? <div style={{ fontSize: 16, color: T.grisClaro, padding: "8px 0 0" }}>+ {ocultos} {ocultos === 1 ? "producto" : "productos"} más arriba</div> : null}
         {visibles.map((it) => (
           <div key={it.key} className="fcp-anim" style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid #EEF1F5", animation: "fcpAparece .35s ease-out both" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 128px 104px", columnGap: 12, padding: "12px 0", alignItems: "baseline" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "52px minmax(0, 1fr) 128px 104px", columnGap: 12, padding: "7px 0", alignItems: "center" }}>
+              <FotoMini src={it.imagen} />
               <div style={{ fontSize: 21, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.nombre}</div>
               <div style={{ fontSize: 18, color: T.gris, textAlign: "right", whiteSpace: "nowrap" }}>{it.cantidad} × {formatoPesos(it.precioUnitario)}</div>
               <div style={{ fontSize: 21, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap" }}>{formatoPesos(it.promo ? it.importeNormal : it.importe)}</div>
             </div>
             {it.promo ? (
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 10px", fontSize: 18, fontWeight: 600, color: T.azul }}>
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 8px 64px", fontSize: 18, fontWeight: 600, color: T.azul }}>
                 <div>{it.promo.etiqueta}</div>
                 <div>{formatoPesos(-it.promo.ahorro)}</div>
               </div>
             ) : it.precioEspecial ? (
-              <div style={{ padding: "0 0 10px", fontSize: 18, fontWeight: 600, color: T.azul }}>Precio especial</div>
+              <div style={{ padding: "0 0 8px 64px", fontSize: 18, fontWeight: 600, color: T.azul }}>Precio especial</div>
             ) : null}
           </div>
         ))}
@@ -882,27 +1015,7 @@ function CobroV({ estado, alto = 420, maxLineas = 4 }) {
           <Fila izq={<span style={{ fontSize: 24, fontWeight: 700 }}>Total</span>} der={<span style={{ fontSize: 56, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</span>} />
         </div>
         {pago ? (
-          <div style={{ border: `2px solid ${T.borde}`, borderRadius: 20, padding: "16px 22px", display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-              <div style={{ fontSize: 22, fontWeight: 700 }}>{pago.etiqueta || "Pago"}</div>
-              {pago.recibido != null ? (
-                <div style={{ fontSize: 18, whiteSpace: "nowrap" }}><span style={{ color: T.gris }}>Pagas con </span><b>{formatoPesos(pago.recibido)}</b></div>
-              ) : null}
-            </div>
-            {pago.recibido != null ? (
-              pago.falta != null ? (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#FFF4E5", color: "#9A4A00", borderRadius: 14, padding: "10px 18px" }}>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>Faltan</div>
-                  <div style={{ fontSize: 40, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.falta)}</div>
-                </div>
-              ) : (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: T.verdeOscuro, color: "#FFFFFF", borderRadius: 14, padding: "10px 18px" }}>
-                  <div style={{ fontSize: 22, fontWeight: 600 }}>Tu cambio</div>
-                  <div style={{ fontSize: 44, lineHeight: 1.1, fontWeight: 800 }}>{formatoPesos(pago.cambio)}</div>
-                </div>
-              )
-            ) : null}
-          </div>
+          <PanelPago pago={pago} />
         ) : estado?.cliente && estado?.puntos > 0 ? (
           <div style={{ padding: "14px 20px", borderRadius: 16, background: "#EAF1FF", fontSize: 19, fontWeight: 600, color: T.azul }}>
             {estado.cliente.nombre}: con esta compra ganas {estado.puntos.toLocaleString("es-MX")} puntos
@@ -1009,6 +1122,7 @@ const CRUCES = [
  */
 function GraciasVerde({ venta, vertical }) {
   const nombre = venta?.cliente?.nombre ? venta.cliente.nombre.split(" ")[0] : "";
+  const atendio = String(venta?.atendio || "").trim();
   const registrado = Boolean(venta?.cliente?.registrado);
   const salir = `fcpSale .6s ease-in ${(SEG_GRACIAS - 700) / 1000}s forwards`;
   const fila = (izq, der, estilo) => (
@@ -1029,8 +1143,17 @@ function GraciasVerde({ venta, vertical }) {
           <path d="M36 62 l16 16 l32 -34" fill="none" stroke="#FFFFFF" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="80" strokeDashoffset="80" style={{ animation: "fcpTrazo .45s ease-out .85s forwards" }} />
         </svg>
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16, animation: "fcpAparece .6s ease-out 1s both" }}>
-          <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
-          <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+          {atendio ? (
+            <>
+              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>¡Gracias por tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+            </>
+          )}
         </div>
       </div>
       <div style={{ position: "relative", width: vertical ? 620 : 560, background: "#FFFFFF", color: T.tinta, borderRadius: 24, padding: "22px 30px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, animation: "fcpAparece .6s ease-out 1.6s both" }}>
@@ -1200,21 +1323,22 @@ const DEMO_EXTRAS = {
     ],
   },
 };
+const FOTO_DEMO = "https://qyabhoftqfmqwpqcsdrb.supabase.co/storage/v1/object/public/productos";
 const DEMO_CARRITO = {
   tipo: "carrito",
   items: [
     { key: "d1", nombre: "Ungüento vaporizante 50 g", cantidad: 1, precioUnitario: 89, importe: 89, importeNormal: 89 },
-    { key: "d2", nombre: "Paracetamol 500 mg · 20 tab", cantidad: 2, precioUnitario: 38, importe: 76, importeNormal: 76 },
-    { key: "d3", nombre: "Gelubrin", cantidad: 2, precioUnitario: 35, importe: 55, importeNormal: 70, promo: { etiqueta: "2 por $55", ahorro: 15 } },
-    { key: "d4", nombre: "Suero oral 625 ml", cantidad: 1, precioUnitario: 44, importe: 44, importeNormal: 44 },
+    { key: "d2", nombre: "Vick VapoRub inhalador", cantidad: 1, precioUnitario: 76, importe: 76, importeNormal: 76, imagen: `${FOTO_DEMO}/catalogo-web/20198/807a68b1ca1b.webp` },
+    { key: "d3", nombre: "Gelubrin", cantidad: 2, precioUnitario: 35, importe: 55, importeNormal: 70, promo: { etiqueta: "2 por $55", ahorro: 15 }, imagen: `${FOTO_DEMO}/rappi/7503027446279/1.webp` },
+    { key: "d4", nombre: "Electrolit Coco 625 ml", cantidad: 1, precioUnitario: 44, importe: 44, importeNormal: 44, imagen: `${FOTO_DEMO}/rappi/7501125104411/1.webp` },
   ],
   ahorro: 15,
   total: 264,
   puntos: 26,
   cliente: null,
-  pago: { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
+  pago: { metodo: "efectivo", tipo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
 };
-const DEMO_VENTA = { tipo: "venta_terminada", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
+const DEMO_VENTA = { tipo: "venta_terminada", atendio: "Raquel", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
 
 /** ?demo=1: recorre sin venta → cobrando → gracias con una venta de ejemplo, sin el POS. */
 function useDemo() {
@@ -1222,13 +1346,32 @@ function useDemo() {
     try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch (_) { return false; }
   }, []);
   const [paso, setPaso] = useState(0);
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => { if (paso === 0) setVuelta((v) => v + 1); }, [paso]);
   useEffect(() => {
     if (!activo) return undefined;
     const t = setTimeout(() => setPaso((x) => (x + 1) % 3), [16000, 14000, SEG_GRACIAS][paso]);
     return () => clearTimeout(t);
   }, [activo, paso]);
+  // Mientras cobra, el carrito de ejemplo se llena de uno en uno, como al escanear.
+  const [cuantos, setCuantos] = useState(1);
+  useEffect(() => {
+    if (!activo || paso !== 1) { setCuantos(1); return undefined; }
+    const t = setInterval(() => setCuantos((n) => Math.min(DEMO_CARRITO.items.length, n + 1)), 2600);
+    return () => clearInterval(t);
+  }, [activo, paso]);
+  const carritoDemo = useMemo(() => {
+    const items = DEMO_CARRITO.items.slice(0, cuantos);
+    if (cuantos >= DEMO_CARRITO.items.length) {
+      return vuelta % 2 === 0
+        ? { ...DEMO_CARRITO, pago: { metodo: "bbva_terminal", tipo: "tarjeta", etiqueta: "Tarjeta", aCobrar: 264, recibido: null, cambio: null, falta: null } }
+        : DEMO_CARRITO;
+    }
+    const total = items.reduce((a, it) => a + it.importe, 0);
+    return { ...DEMO_CARRITO, items, total, ahorro: items.some((it) => it.promo) ? 15 : 0, pago: null };
+  }, [cuantos, vuelta]);
   if (!activo) return null;
-  return { estado: paso === 1 ? DEMO_CARRITO : paso === 2 ? DEMO_VENTA : null };
+  return { estado: paso === 1 ? carritoDemo : paso === 2 ? DEMO_VENTA : null };
 }
 
 export default function PantallaCliente() {

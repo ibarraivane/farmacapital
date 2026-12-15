@@ -950,6 +950,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const [salidaCajaOpen, setSalidaCajaOpen] = useState(false);
   const [productos,setProds] = useState([]);
   const [cart,setCart]       = useState([]);
+  // Nombre que la pantalla del cliente muestra en «Te atendió …» (usuarios.nombre_pantalla).
+  const [nombreAtiende, setNombreAtiende] = useState(() => String(usuario?.nombre || "").trim().split(/\s+/)[0] || "");
   // Compra de personal (precio de empleado): manda el carrito a aprobación
   // en vez de cobrarlo. Ver src/ComprasPersonalModule.jsx y
   // sql/patch_compra_personal_20260925.sql.
@@ -1132,6 +1134,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) return;
       const { data, error } = await supabase.rpc("empleado_promos_pos_proximas", { p_session_token: tok });
+      supabase.rpc("empleado_nombre_pantalla", { p_session_token: tok }).then(({ data: n, error: e }) => {
+        if (vivo && !e && typeof n === "string" && n.trim()) setNombreAtiende(n.trim());
+      });
       if (!vivo) return;
       if (error) { console.warn("promos próximas:", error.message); return; }
       setPromosProximas(data?.fecha ? { fecha: data.fecha, esHoy: Boolean(data.es_hoy), map: indexarPromosPos(data) } : null);
@@ -2574,7 +2579,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cart, desglosePromos, sub, ahorroPromos, ptsG, cli, pay, recibidoNum, aCobrar, mixtoEfectivoParte]);
   useEffect(() => {
-    if (ticket) enviarPantalla(snapshotVentaTerminada(ticket), "estado");
+    if (ticket) enviarPantalla(snapshotVentaTerminada(ticket, { atendio: nombreAtiende }), "estado");
     else if (!cart.length) pantallaFirmaRef.current.tipo = "";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket]);

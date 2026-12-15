@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -110,12 +110,18 @@ describe("pantallaCliente", async () => {
   });
 
   it("pago: el cambio y lo que falta, en vivo mientras se teclea", () => {
-    assert.deepEqual(resumenPago({ metodo: "efectivo", recibido: 600, aCobrar: 593 }, 593), { metodo: "efectivo", etiqueta: "Efectivo", aCobrar: 593, recibido: 600, cambio: 7, falta: null });
+    assert.deepEqual(resumenPago({ metodo: "efectivo", recibido: 600, aCobrar: 593 }, 593), { metodo: "efectivo", tipo: "efectivo", etiqueta: "Efectivo", aCobrar: 593, recibido: 600, cambio: 7, falta: null });
     assert.equal(resumenPago({ metodo: "efectivo", recibido: 500, aCobrar: 593 }, 593).falta, 93);
     assert.equal(resumenPago({ metodo: "efectivo", recibido: "", aCobrar: 593 }, 593).recibido, null);
     assert.equal(resumenPago({ metodo: "tarjeta", recibido: 600 }, 593).cambio, null);
     assert.equal(resumenPago({ metodo: "mixto", recibido: 200, parteEfectivo: 193, aCobrar: 593 }, 593).cambio, 7);
     assert.equal(resumenPago(null, 10), null);
+    assert.equal(resumenPago({ metodo: "bbva_terminal" }, 100).tipo, "tarjeta");
+    assert.equal(resumenPago({ metodo: "bbva_terminal" }, 100).etiqueta, "Tarjeta");
+    assert.equal(resumenPago({ metodo: "spei" }, 100).tipo, "transferencia");
+    const mx = resumenPago({ metodo: "mixto", parteEfectivo: 200, aCobrar: 593 }, 593);
+    assert.equal(mx.parteEfectivo, 200);
+    assert.equal(mx.parteTarjeta, 393);
     const s = snapshotCarrito({ cart: [], desglose: new Map(), importeLinea, total: 0, ahorro: 0, puntos: 0, cliente: null, pago: { metodo: "tarjeta" } });
     assert.equal(s.pago.etiqueta, "Tarjeta");
   });
@@ -190,5 +196,21 @@ describe("pantallaCliente", async () => {
     const tienda = [{ id: 9, activo: true, slot: "hero", imagen_url: "https://x/h.jpg", orden: 1 }];
     assert.equal(armarDiapositivas({ banners: tienda, extras: {}, hoyISO: "2026-12-16", conPromos: false, soloPropios: true }).length, 0);
     assert.equal(armarDiapositivas({ banners: tienda, extras: {}, hoyISO: "2026-12-16" }).length, 1);
+  });
+
+  it("la pantalla solo manda la foto buena del producto", () => {
+    const base = "https://qyabhoftqfmqwpqcsdrb.supabase.co/storage/v1/object/public/productos";
+    assert.equal(fotoBuenaProducto({ imagen_url: `${base}/catalogo-web/131/abc.webp` }), `${base}/catalogo-web/131/abc.webp`);
+    assert.equal(fotoBuenaProducto({ imagen_url: `${base}/productos/131/desktop.jpg` }), "");
+    assert.equal(fotoBuenaProducto({ imagen_url: "https://www.fahorro.com/media/x.jpg" }), "");
+    assert.equal(fotoBuenaProducto({ imagen_url: "", imagen_mobile_url: `${base}/rappi/1/1.webp` }), `${base}/rappi/1/1.webp`);
+    assert.equal(fotoBuenaProducto({ esCargo: true, imagen_url: `${base}/x.webp` }), "");
+    const snap = snapshotCarrito({ cart: [{ id: 1, nombre: "Gelubrin", qty: 1, precio: 35, imagen_url: `${base}/rappi/7503027446279/1.webp` }], importeLinea: (x) => x.precio * x.qty, total: 35 });
+    assert.equal(snap.items[0].imagen, `${base}/rappi/7503027446279/1.webp`);
+  });
+
+  it("el gracias dice quién atendió, con nombre corto", () => {
+    assert.equal(snapshotVentaTerminada({ total: 10 }, { atendio: "Raquel" }).atendio, "Raquel");
+    assert.equal(snapshotVentaTerminada({ total: 10 }).atendio, "");
   });
 });
