@@ -585,6 +585,35 @@ const ANIM_CSS = `
 .fcpv-movilidad .fcpv-insignia i { background: #E5007E; }
 .fcpv-movilidad .fcpv-cta { background: #1E2D78; color: #fff; }
 
+
+/* Pago de servicios: cinta de logos a todo lo ancho */
+@keyframes fcpCinta { from { transform: translateX(0); } to { transform: translateX(-25%); } }
+@keyframes fcpSello { 0%, 30% { opacity: 0; transform: rotate(-14deg) scale(2.4); } 38% { opacity: 1; transform: rotate(-14deg) scale(.92); } 44%, 100% { opacity: 1; transform: rotate(-14deg) scale(1); } }
+@keyframes fcpTicket { from { opacity: 0; transform: translateY(40%) rotate(10deg); } to { opacity: 1; transform: rotate(6deg); } }
+.fcpv-pagos2 { background: radial-gradient(circle at 100% 0%, #dbe8ff 0 30%, transparent 31%), linear-gradient(180deg, #ffffff 0%, #eef4ff 100%); color: #001534; }
+.fcpv-pagos2 .enc { position: absolute; top: 11%; left: 7%; right: 7%; }
+.fcpv-pagos2 .fcpv-kicker { color: #054ABC; }
+.fcpv-pagos2 .titulo { font-size: calc(11.5 * var(--u)); line-height: .88; font-weight: 900; letter-spacing: -.06em; margin-top: calc(2 * var(--u)); }
+.fcpv-pagos2 .titulo em { font-style: normal; color: #054ABC; }
+.fcpv-pagos2 .cinta { position: absolute; left: 0; right: 0; overflow: hidden; padding: calc(1.6 * var(--u)) 0; }
+.fcpv-pagos2 .cinta.c0 { top: 38%; } .fcpv-pagos2 .cinta.c1 { top: 55%; }
+.fcpv-pagos2 .pista { display: flex; gap: calc(3 * var(--u)); width: max-content; animation: fcpCinta linear infinite; }
+.fcpv-pagos2 .cinta.c1 .pista { animation-direction: reverse; }
+.fcpv-pagos2 .tarjeta { flex: 0 0 auto; height: calc(17 * var(--u)); padding: 0 calc(4.5 * var(--u)); border-radius: calc(4 * var(--u)); background: #ffffff; box-shadow: 0 calc(1.4 * var(--u)) calc(4.5 * var(--u)) #00153418; border: 1px solid #e6ecf5; display: flex; align-items: center; justify-content: center; }
+.fcpv-pagos2 .tarjeta img { max-width: calc(40 * var(--u)) !important; }
+.fcpv-pagos2 .tarjeta.texto { font-size: calc(5 * var(--u)); font-weight: 900; letter-spacing: -.03em; color: #0a3d8f; gap: calc(2 * var(--u)); }
+.fcpv-pagos2 .tarjeta.mas { background: #054ABC; color: #ffffff; border-color: #054ABC; font-size: calc(4 * var(--u)); }
+.fcpv-pagos2 .gota { width: calc(7 * var(--u)); height: calc(7 * var(--u)); display: inline-flex; }
+.fcpv-pagos2 .pie { position: absolute; left: 7%; right: 7%; bottom: 8%; display: flex; align-items: flex-end; justify-content: space-between; gap: calc(4 * var(--u)); }
+.fcpv-pagos2 .izq { flex: 1 1 auto; min-width: 0; }
+.fcpv-pagos2 .nota { display: flex; gap: calc(2 * var(--u)); flex-wrap: wrap; margin-bottom: calc(3 * var(--u)); }
+.fcpv-pagos2 .nota span { padding: calc(1.4 * var(--u)) calc(2.6 * var(--u)); border-radius: 99px; background: #e9fbf3; color: #006a3c; font-size: calc(2.7 * var(--u)); font-weight: 800; }
+.fcpv-pagos2 .fcpv-cta { background: #054ABC; color: #fff; }
+.fcpv-pagos2 .ticket { position: relative; flex: 0 0 auto; width: calc(22 * var(--u)); height: calc(28 * var(--u)); background: #ffffff; border-radius: calc(1.6 * var(--u)) calc(1.6 * var(--u)) 0 0; box-shadow: 0 calc(1.6 * var(--u)) calc(5 * var(--u)) #00153422; padding: calc(3.4 * var(--u)) calc(2.6 * var(--u)); box-sizing: border-box; display: flex; flex-direction: column; gap: calc(1.8 * var(--u)); animation: fcpTicket .8s .6s cubic-bezier(.2,.8,.2,1) both; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 1.4 * var(--u)) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2.8 * var(--u)) calc(1.4 * var(--u)) repeat-x; }
+.fcpv-pagos2 .ticket i { display: block; height: calc(1.3 * var(--u)); border-radius: 99px; background: #dfe6f1; }
+.fcpv-pagos2 .ticket i.corta { width: 60%; }
+.fcpv-pagos2 .sello { position: absolute; left: 50%; top: 52%; margin: calc(-4 * var(--u)) 0 0 calc(-10 * var(--u)); width: calc(20 * var(--u)); text-align: center; border: calc(.7 * var(--u)) solid #0b8a4a; color: #0b8a4a; border-radius: calc(1.6 * var(--u)); font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: .06em; padding: calc(1 * var(--u)) 0; background: #ffffffcc; animation: fcpSello 6s 1.2s ease-out infinite both; }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -709,29 +738,49 @@ function PiezaTransporte() {
   );
 }
 
+/** Lo que va en la cinta de logos: los que tienen archivo oficial; los demás se juntan en una tarjeta de texto. */
+function tarjetasRecibos() {
+  const ids = RECIBOS.flatMap((r) => r.ids).filter((id) => id !== "agua" && proveedorDe(id));
+  const conLogo = ids.filter((id) => LOGOS_MARCAS.has(id));
+  const sinLogo = ids.filter((id) => !LOGOS_MARCAS.has(id)).map(proveedorDe);
+  const out = conLogo.map((id) => ({ k: id, logo: id, nombre: proveedorDe(id) }));
+  if (RECIBOS.some((r) => r.ids.includes("agua"))) out.push({ k: "agua", agua: true });
+  out.push({ k: "mas", texto: sinLogo.length ? `${sinLogo.join(" · ")} y más` : "y muchos más" });
+  return out;
+}
+
+function TarjetaRecibo({ t }) {
+  if (t.logo) return <div className="tarjeta"><MarcaLogo id={t.logo} nombre={t.nombre} alto="calc(9 * var(--u))" /></div>;
+  if (t.agua) return <div className="tarjeta texto"><span className="gota"><Icono nombre="agua" color="#0a8fd6" /></span>Agua</div>;
+  return <div className="tarjeta texto mas">{t.texto}</div>;
+}
+
 function PiezaPagos() {
+  const tarjetas = tarjetasRecibos();
+  const mitad = Math.ceil(tarjetas.length / 2);
+  const filas = [tarjetas.slice(0, mitad), tarjetas.slice(mitad)].filter((f) => f.length);
   return (
-    <div className="fcpv-pieza fcpv-pagos">
-      <div className="fcpv-safe">
+    <div className="fcpv-pieza fcpv-pagos2">
+      <div className="enc">
         <div className="fcpv-kicker a1">Pago de servicios</div>
-        <div className="titulo a2">PAGA TUS<br />RECIBOS AQUÍ</div>
-        <div className="fcpv-recibos">
-          {RECIBOS.map((r, k) => (
-            <div className="fcpv-recibo" key={r.n} style={{ animationDelay: `${0.45 + k * 0.16}s` }}>
-              <div className="ico"><Icono nombre={r.ico} /></div>
-              <div>
-                <div className="n">{r.n}</div>
-                <div className="p" style={{ display: "flex", alignItems: "center", gap: "calc(1.4 * var(--u))", flexWrap: "wrap" }}>
-                  {r.texto || r.ids.filter(proveedorDe).map((id, k) => (
-                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(5.4 * var(--u))" /></React.Fragment>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="titulo a2">PAGA TUS<br />RECIBOS <em>AQUÍ</em></div>
+      </div>
+      {filas.map((fila, f) => (
+        <div className={`cinta c${f}`} key={f} aria-hidden={f > 0}>
+          <div className="pista" style={{ animationDuration: `${26 + f * 4}s` }}>
+            {[0, 1, 2, 3].map((rep) => fila.map((t) => <TarjetaRecibo key={`${rep}-${t.k}`} t={t} />))}
+          </div>
         </div>
-        <div className="nota a5"><span>Te damos tu comprobante</span><span>Efectivo o tarjeta</span></div>
-        <div className="fcpv-cta a6"><span>Trae tu recibo al mostrador</span><b>→</b></div>
+      ))}
+      <div className="pie">
+        <div className="izq">
+          <div className="nota a5"><span>Comprobante al momento</span><span>Efectivo o tarjeta</span></div>
+          <div className="fcpv-cta a6"><span>Trae tu recibo al mostrador</span><b>→</b></div>
+        </div>
+        <div className="ticket" aria-hidden="true">
+          <i /><i /><i className="corta" /><i /><i className="corta" />
+          <div className="sello">PAGADO</div>
+        </div>
       </div>
     </div>
   );
