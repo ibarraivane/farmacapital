@@ -21,7 +21,7 @@ Siempre dividida en tres partes:
 Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le paga al médico.
 
 ## Pantalla vertical (32", 1080×1920)
-Si la pantalla está de pie (más alta que ancha), la página cambia sola al diseño vertical. Se puede forzar con `?modo=vertical` o `?modo=horizontal`. Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
+La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana esté acostada; el diseño horizontal anterior solo con `?modo=horizontal`. Nunca usa los banners de la tienda: solo los de la zona «🖥 Pantalla del cliente». Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
 
 **Estados**
 - **Sin venta:** los anuncios ocupan toda la pantalla, menos la barra del médico de abajo (100 px). Encima, el logo oficial y la hora.

@@ -62,13 +62,12 @@ function modoForzado() {
   }
 }
 
-/** Vertical si la ventana es más alta que ancha (o si la URL lo fuerza). */
+/**
+ * La pantalla de la tienda es vertical (32", 1080×1920): siempre se dibuja en vertical,
+ * aunque la ventana todavía esté acostada. El diseño horizontal solo con ?modo=horizontal.
+ */
 function useVertical() {
-  const calc = () => {
-    const f = modoForzado();
-    if (f) return f === "vertical";
-    return window.innerHeight > window.innerWidth;
-  };
+  const calc = () => modoForzado() !== "horizontal";
   const [v, setV] = useState(calc);
   useEffect(() => {
     const on = () => setV(calc());
@@ -979,7 +978,7 @@ export default function PantallaCliente() {
 
   const hoy = hoyISOMexico(ahora);
   // En vertical las promos van en su propia pieza; los banners no las repiten.
-  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: vertical }), [banners, extras, hoy, vertical]);
+  const diapositivas = useMemo(() => armarDiapositivas({ banners, extras, hoyISO: hoy, conPromos: !vertical, soloPropios: true }), [banners, extras, hoy, vertical]);
   const reloj = relojMexico(ahora);
   const gracias = estado?.tipo === "venta_terminada";
   const carrito = estado?.tipo === "carrito" ? estado : null;
