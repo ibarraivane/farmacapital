@@ -577,6 +577,7 @@ const ANIM_CSS = `
 .fcpv-movilidad .titulo { font-size: calc(10.4 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.06em; margin-top: calc(2.4 * var(--u)); color: #1E2D78; }
 .fcpv-movilidad .logo-mi { margin-top: calc(5 * var(--u)); background: #ffffff; border-radius: calc(4 * var(--u)); padding: calc(4 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(2 * var(--u)) calc(7 * var(--u)) #1e2d7822; border: 1px solid #eceff6; display: flex; justify-content: center; align-items: center; min-height: calc(30 * var(--u)); }
 .fcpv-movilidad .logo-mi img { max-width: 100% !important; }
+.fcpv-movilidad .fcpv-kicker { margin-top: calc(3 * var(--u)); }
 .fcpv-movilidad .logo-mi b { font-size: calc(6 * var(--u)); }
 .fcpv-movilidad .sub { font-size: calc(3.3 * var(--u)); line-height: 1.3; color: #4a5a72; font-weight: 700; margin-top: calc(4 * var(--u)); }
 .fcpv-movilidad .fcpv-insignia { background: #f2f4fb; border-color: #e1e6f2; color: #1E2D78; }
@@ -616,7 +617,7 @@ const LOGOS_MARCAS = new Set(["telcel", "movistar", "att", "unefon", "cfe", "tel
 
 function MarcaLogo({ id, nombre, alto }) {
   if (!LOGOS_MARCAS.has(id)) return <>{nombre}</>;
-  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ maxHeight: alto, maxWidth: "88%", width: "auto", height: "auto", objectFit: "contain", display: "block" }} />;
+  return <img src={`/pantalla/logos/${id}.png`} alt={nombre} style={{ height: alto, width: "auto", maxWidth: "92%", objectFit: "contain", display: "block" }} />;
 }
 const HAY_MOVILIDAD = CATALOGO_SERVICIOS.some((s) => s.id === "movilidad-cdmx");
 const proveedorDe = (id) => CATALOGO_SERVICIOS.find((s) => s.id === id)?.proveedor || "";
@@ -685,9 +686,6 @@ const COLORES_MI = ["#7B2D8E", "#E5007E", "#F05A22", "#8DC63F", "#00A3D7", "#E40
 function PiezaTransporte() {
   return (
     <div className="fcpv-pieza fcpv-movilidad">
-      <div className="mosaico arriba" aria-hidden="true">
-        {COLORES_MI.map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.1 + k * 0.08}s` }} />)}
-      </div>
       <div className="mosaico abajo" aria-hidden="true">
         {COLORES_MI.slice().reverse().map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.5 + k * 0.08}s` }} />)}
       </div>
@@ -696,7 +694,7 @@ function PiezaTransporte() {
         <div className="titulo a2">RECARGA TU<br />TARJETA</div>
         <div className="logo-mi pop">
           {LOGOS_MARCAS.has("movilidad-cdmx")
-            ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(34 * var(--u))" />
+            ? <MarcaLogo id="movilidad-cdmx" nombre="Movilidad Integrada" alto="calc(30 * var(--u))" />
             : <b>Movilidad Integrada</b>}
         </div>
         <div className="sub a3">Una sola tarjeta para Metro, Metrobús, Cablebús, Trolebús, Tren Ligero y más.</div>
@@ -724,7 +722,7 @@ function PiezaPagos() {
                 <div className="n">{r.n}</div>
                 <div className="p" style={{ display: "flex", alignItems: "center", gap: "calc(1.4 * var(--u))", flexWrap: "wrap" }}>
                   {r.texto || r.ids.filter(proveedorDe).map((id, k) => (
-                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(4.6 * var(--u))" /></React.Fragment>
+                    <React.Fragment key={id}>{k ? <span>·</span> : null}<MarcaLogo id={id} nombre={proveedorDe(id)} alto="calc(5.4 * var(--u))" /></React.Fragment>
                   ))}
                 </div>
               </div>
