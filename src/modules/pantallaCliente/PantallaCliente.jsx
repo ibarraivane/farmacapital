@@ -649,7 +649,7 @@ const ANIM_CSS = `
 
 
 /* ---------- Navidad: detalles por pieza ---------- */
-@keyframes fcpVuela { 0% { transform: translate(-75cqw, calc(7 * var(--u))); } 72%, 100% { transform: translate(125cqw, calc(-3 * var(--u))); } }
+@keyframes fcpVuela { 0% { transform: translate(-75cqw, calc(7 * var(--u))); } 82%, 100% { transform: translate(125cqw, calc(-3 * var(--u))); } }
 @keyframes fcpFlota { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(calc(-2.2 * var(--u))) rotate(2deg); } }
 @keyframes fcpGalope { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
 @keyframes fcpNariz { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 6px #ff3b30) brightness(1.4); } }
@@ -660,14 +660,15 @@ const ANIM_CSS = `
 @keyframes fcpChispa { 0%, 58% { opacity: 0; transform: translateY(14px) scale(.4); } 66% { opacity: 1; transform: translateY(-6px) scale(1.15); } 82%, 100% { opacity: 0; transform: translateY(-18px) scale(.8); } }
 @keyframes fcpMeneo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
 .fcpv-movilidad .cielo-trineo { position: absolute; left: 0; right: 0; top: 2.5%; height: calc(20 * var(--u)); z-index: 3; pointer-events: none; }
-.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(58 * var(--u)); animation: fcpVuela 8s cubic-bezier(.35,.1,.65,.9) .6s infinite both; }
+.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(58 * var(--u)); animation: fcpVuela 11s cubic-bezier(.3,.1,.7,.9) .6s infinite both; }
 .fcpv-movilidad .trineo { width: 100%; height: auto; display: block; animation: fcpFlota 1.6s ease-in-out infinite; filter: drop-shadow(0 calc(.8 * var(--u)) calc(1.2 * var(--u)) #1e2d7833); }
 .fcpv-movilidad .trineo .patas path { transform-box: fill-box; transform-origin: 0 0; animation: fcpGalope .35s ease-in-out infinite; }
 .fcpv-movilidad .trineo .nariz { animation: fcpNariz 1s ease-in-out infinite; }
 .fcpv-movilidad .vuelo::before { content: ""; position: absolute; right: 92%; top: 62%; width: calc(26 * var(--u)); height: calc(.7 * var(--u)); border-radius: 99px; background: linear-gradient(90deg, transparent, #FFD54F); opacity: .8; }
 .fcpv-recargas .tel-envoltura { position: relative; flex-shrink: 0; }
 .fcpv-recargas .gorro-tel { position: absolute; z-index: 3; width: calc(17 * var(--u)); left: calc(-5 * var(--u)); top: calc(-8.5 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; filter: drop-shadow(0 calc(.6 * var(--u)) calc(1 * var(--u)) #0006); }
-.fcpv-recargas .regalo-recarga { position: absolute; right: 6%; bottom: 19%; width: calc(14 * var(--u)); animation: fcpMeneo 2.4s ease-in-out infinite; }
+.fcpv-recargas .fcpv-insignias { align-items: flex-end; }
+.fcpv-recargas .regalo-recarga { margin-left: auto; margin-bottom: calc(-1 * var(--u)); width: calc(11 * var(--u)); height: auto; overflow: visible; transform-origin: 50% 100%; animation: fcpMeneo 2.4s ease-in-out infinite; }
 .fcpv-recargas .regalo-recarga .tapa, .fcp-regalos .tapa { transform-box: fill-box; transform-origin: 50% 100%; animation: fcpTapa 3.2s ease-in-out infinite; }
 .fcpv-recargas .regalo-recarga .chispas, .fcp-regalos .chispas { transform-box: fill-box; animation: fcpChispa 3.2s ease-out infinite; }
 .fcpv-consulta .avatar { position: relative; }
@@ -784,9 +785,9 @@ function PiezaRecargas({ navidad }) {
         <div className="fcpv-insignias a4">
           <span className="fcpv-insignia"><i />Sin cargo extra</span>
           <span className="fcpv-insignia"><i />En segundos</span>
+          {navidad ? <Regalo className="regalo-recarga" caja="#2FBF71" lazo="#D62828" /> : null}
         </div>
         <div className="fcpv-cta a5"><span>Dinos tu número en mostrador</span><b>→</b></div>
-        {navidad ? <Regalo className="regalo-recarga" caja="#2FBF71" lazo="#D62828" /> : null}
       </div>
     </div>
   );
