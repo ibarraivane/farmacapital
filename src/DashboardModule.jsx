@@ -43,6 +43,9 @@ import {
 } from "./lib/dashboardVentas";
 import { cargarConfigMetas, invalidarCacheMetas, mezclarCfgMetas } from "./utils/turnosMetas";
 import { metasDelPeriodo } from "./lib/metasDelPeriodo";
+import { indexarDias, quitarEspecialesDeSerie, ritmoAlMomento, horaMexico, variacionPct, resumenPeriodo, gastosFijosMes, sumarDias, DIAS_MES_PROM } from "./lib/finanzasDia";
+import useFinanzasDashboard from "./modules/finanzas/useFinanzasDashboard";
+import UtilidadDiaPanel from "./modules/finanzas/UtilidadDiaPanel";
 import { acumularServiciosEnMapaEmpleado } from "./lib/serviciosEnMetas";
 import BotonesReporte from "./reportes/BotonesReporte";
 
@@ -294,7 +297,7 @@ function BarChart({ data, colorFn }) {
 }
 
 // Tarjeta KPI "accionable": muestra valor, meta, % cumplimiento y tendencia vs período anterior.
-function InsightCard({ label, icon, value, display, meta, metaLabel, delta, col, formatMeta, onAction, actionLabel }) {
+function InsightCard({ label, icon, value, display, meta, metaLabel, delta, deltaLabel, nota, col, formatMeta, onAction, actionLabel }) {
   const C = C_LIGHT;
   const tieneMeta = Number.isFinite(meta) && meta > 0;
   const pct = tieneMeta ? pctCumplimiento(value, meta) : 0;
@@ -311,6 +314,7 @@ function InsightCard({ label, icon, value, display, meta, metaLabel, delta, col,
         {icon && <span style={{fontSize:18}}>{icon}</span>}
       </div>
       <div style={{color:mainCol,fontWeight:800,fontSize:26,lineHeight:1.1}}>{display ?? value}</div>
+      {nota && <div style={{color:C.textDim,fontSize:10,lineHeight:1.4,marginTop:-4}}>{nota}</div>}
       {tieneMeta && (
         <>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:10,color:C.textMid}}>
@@ -325,7 +329,7 @@ function InsightCard({ label, icon, value, display, meta, metaLabel, delta, col,
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:tieneMeta?0:4}}>
         {hasTrend ? (
           <span style={{fontSize:11,fontWeight:700,color:up?C.green:C.red}}>
-            {up?"↑":"↓"} {Math.abs(delta).toFixed(1)}% <span style={{color:C.textDim,fontWeight:500}}>vs periodo anterior</span>
+            {up?"↑":"↓"} {Math.abs(delta).toFixed(1)}% <span style={{color:C.textDim,fontWeight:500}}>{deltaLabel || "vs periodo anterior"}</span>
           </span>
         ) : <span style={{fontSize:11,color:C.textDim}}>Sin comparativo</span>}
         {onAction && (
@@ -399,6 +403,14 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
   const [rep, setRep] = useState(null);
   const [repLoading, setRepLoading] = useState(false);
   const [capexLineas, setCapexLineas] = useState(loadCapexLineas);
+  // Pedidos especiales (p. ej. Exkruthera): por defecto fuera de KPIs y gráficas.
+  const [incluirEspeciales, setIncluirEspeciales] = useState(() => {
+    try { return localStorage.getItem("farmacapital_dashboard_incluir_especiales") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("farmacapital_dashboard_incluir_especiales", incluirEspeciales ? "1" : "0"); } catch { /* sin storage */ }
+  }, [incluirEspeciales]);
+  const { finanzas } = useFinanzasDashboard({ activo: !soloTransacciones && rolEsAdmin(usuario?.rol) });
   const inversionTotal = useMemo(() => sumCapexMontos(capexLineas), [capexLineas]);
   const puedeEditarCapex = rolEsAdmin(usuario?.rol);
 
@@ -898,8 +910,30 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
   const {ventasHoy,ventasSemana,ventasMes,crecimiento,ticketProm,consultasHoy,onlinePend,recuperado,gananciaMes,fuentes,empleados,topProductos,alertas,metas,trends,dashboardLoadWarning,ventasPorDia,metasTurnoCfg} = data;
   const pctRecuperado = inversionTotal > 0 ? Math.min((recuperado / inversionTotal) * 100, 100) : 0;
   const restante = inversionTotal - recuperado;
-  const paybackMeses = gananciaMes > 0 ? Math.max(Math.ceil(restante / gananciaMes), 0) : null;
   const metasPeriodo = metasDelPeriodo(parseYmdLocal(hoyISOMexico()) || new Date(), mezclarCfgMetas(metasTurnoCfg));
+  // Vista con o sin pedidos especiales y metas "al ritmo" (hora del día y día de la semana).
+  const hoyYmdMx = hoyISOMexico();
+  const finIdx = finanzas ? indexarDias(finanzas.dias) : null;
+  const porDiaVista = finIdx && !incluirEspeciales ? quitarEspecialesDeSerie(ventasPorDia, finIdx) : ventasPorDia;
+  const ritmo = finanzas
+    ? ritmoAlMomento({
+        porDia: porDiaVista,
+        hoy: hoyYmdMx,
+        ahora: horaMexico(),
+        ritmo: finanzas.ritmo,
+        metas: { dia: metasPeriodo.dia, semana: metasPeriodo.semanaCompleta, mes: metasPeriodo.mesCompleta },
+      })
+    : null;
+  // Ganancia neta real de los últimos 30 días (sin especiales) para el payback del Proyecto.
+  const gananciaMesReal = finIdx
+    ? (() => {
+        const fijosMes = gastosFijosMes(finanzas.fijos, finanzas.personal_sin_sueldo, true);
+        const r = resumenPeriodo(finIdx, { desde: sumarDias(hoyYmdMx, -30), hasta: sumarDias(hoyYmdMx, -1), incluirEspeciales: false, fijosMes });
+        return r.dias > 0 ? (r.utilidadNeta / r.dias) * DIAS_MES_PROM : null;
+      })()
+    : null;
+  const gananciaMesVista = gananciaMesReal ?? gananciaMes;
+  const paybackMeses = gananciaMesVista > 0 ? Math.max(Math.ceil(restante / gananciaMesVista), 0) : null;
   const goToPage = (id, opts) => { if (setPage) setPage(id, opts); };
   const todoItems = [
     { id:"stock",    icon:"📦", count: alertas.bajoStock,      col: C.red,    label: "Reordenar productos",                sub: alertas.bajoStockNombres.join(", ") || "stock en 0",          onAction: () => goToPage("inv", {tab:"reabasto"}), actionLabel: "Ir a reabasto →" },
@@ -1101,8 +1135,8 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,180px),1fr))", gap: 20, marginBottom: 20 }}>
               <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>INVERSIÓN TOTAL</div><div style={{ color: C.text, fontWeight: 800, fontSize: 22 }}>{fmt(inversionTotal)}</div></div>
               <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>TOTAL RECUPERADO</div><div style={{ color: roiCol, fontWeight: 800, fontSize: 22 }}>{fmt(recuperado)}</div><div style={{ color: C.textDim, fontSize: 10, marginTop: 4 }}>Ventas POS completadas (acumulado)</div></div>
-              <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>GANANCIA NETA EST. / MES</div><div style={{ color: C.green, fontWeight: 800, fontSize: 18 }}>{fmt(gananciaMes)}</div><div style={{ color: C.textDim, fontSize: 10, marginTop: 4 }}>Aprox. operativa (55% ventas del mes en Operación)</div></div>
-              <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>PAYBACK RESTANTE</div><div style={{ color: restante <= 0 ? C.green : C.amber, fontWeight: 800, fontSize: 18 }}>{restante <= 0 ? "✅ Recuperada" : paybackMeses ? `~${paybackMeses} meses` : (gananciaMes <= 0 ? "Sin ventas del mes" : "Calculando…")}</div></div>
+              <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>GANANCIA NETA EST. / MES</div><div style={{ color: gananciaMesVista >= 0 ? C.green : C.red, fontWeight: 800, fontSize: 18 }}>{fmt(gananciaMesVista)}</div><div style={{ color: C.textDim, fontSize: 10, marginTop: 4 }}>{gananciaMesReal != null ? "Últimos 30 días, sin pedidos especiales: ventas − costo − gastos fijos − ISR" : "Aprox. operativa (55% ventas del mes en Operación)"}</div></div>
+              <div><div style={{ color: C.textMid, fontSize: 11, fontWeight: 700, marginBottom: 4 }}>PAYBACK RESTANTE</div><div style={{ color: restante <= 0 ? C.green : C.amber, fontWeight: 800, fontSize: 18 }}>{restante <= 0 ? "✅ Recuperada" : paybackMeses ? `~${paybackMeses} meses` : (gananciaMesVista <= 0 ? "Sin ganancia neta todavía" : "Calculando…")}</div></div>
             </div>
             <div style={{ marginBottom: 8, display: "flex", justifyContent: "space-between" }}>
               <div style={{ color: C.textMid, fontSize: 12 }}>Progreso de recuperación vs. inversión total</div>
@@ -1260,27 +1294,48 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
         </div>
       )}
 
-      <div style={{color:C.textDim,fontSize:10,fontWeight:700,letterSpacing:1.5,marginBottom:12}}>KPIS ACCIONABLES · VENTAS Y ACTIVIDAD</div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8,marginBottom:12}}>
+        <div style={{color:C.textDim,fontSize:10,fontWeight:700,letterSpacing:1.5}}>KPIS ACCIONABLES · VENTAS Y ACTIVIDAD</div>
+        {finanzas && (
+          <button
+            type="button"
+            onClick={() => setIncluirEspeciales((v) => !v)}
+            title="Los pedidos especiales son ventas grandes y poco frecuentes, como Exkruthera"
+            style={{padding:"4px 10px",borderRadius:999,border:`1px solid ${C.border}`,background:incluirEspeciales?C.amber+"22":C.card,color:C.text,cursor:"pointer",fontSize:11,fontWeight:700}}
+          >
+            {incluirEspeciales ? "Con pedidos especiales" : "Sin pedidos especiales"} · cambiar
+          </button>
+        )}
+      </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,220px),1fr))",gap:12,marginBottom:16}}>
         <InsightCard
           label="Ventas hoy" icon="💵" col={C.green}
-          value={ventasHoy} display={fmtK(ventasHoy)}
-          meta={metasPeriodo.dia} metaLabel="diaria" formatMeta={fmtK}
-          delta={trends?.ventasHoy}
+          value={ritmo ? ritmo.dia.real : ventasHoy} display={fmtK(ritmo ? ritmo.dia.real : ventasHoy)}
+          meta={ritmo ? ritmo.dia.meta : metasPeriodo.dia}
+          metaLabel={ritmo ? `a esta hora (${(ritmo.fraccionHoy * 100).toFixed(0)}% del día)` : "diaria"} formatMeta={fmtK}
+          nota={ritmo ? `Meta del día completo ${fmtK(ritmo.dia.metaCompleta)}${ritmo.dia.esperado != null ? ` · normal a esta hora ${fmtK(ritmo.dia.esperado)}` : ""}` : null}
+          delta={ritmo ? variacionPct(ritmo.dia.real, ritmo.dia.anterior) : trends?.ventasHoy}
+          deltaLabel={ritmo ? "vs mismo día y hora semana pasada" : undefined}
           onAction={() => goToPage("pos")} actionLabel="Ir a POS →"
         />
         <InsightCard
           label="Ventas esta semana" icon="📈" col={C.blue}
-          value={ventasSemana} display={fmtK(ventasSemana)}
-          meta={metasPeriodo.semana} metaLabel={`semana (${(metasPeriodo.fracSemana * 100).toFixed(0)}%)`} formatMeta={fmtK}
-          delta={trends?.ventasSemana}
+          value={ritmo ? ritmo.semana.real : ventasSemana} display={fmtK(ritmo ? ritmo.semana.real : ventasSemana)}
+          meta={ritmo ? ritmo.semana.meta : metasPeriodo.semana}
+          metaLabel={ritmo ? `al día de hoy (${(ritmo.semana.fraccion * 100).toFixed(0)}% de la semana)` : `semana (${(metasPeriodo.fracSemana * 100).toFixed(0)}%)`} formatMeta={fmtK}
+          nota={ritmo ? `Meta de la semana completa ${fmtK(ritmo.semana.metaCompleta)}` : null}
+          delta={ritmo ? variacionPct(ritmo.semana.real, ritmo.semana.anterior) : trends?.ventasSemana}
+          deltaLabel={ritmo ? "vs mismo punto semana pasada" : undefined}
           onAction={() => setPanelTab("resumen")} actionLabel="Ver resumen →"
         />
         <InsightCard
           label="Ventas del mes" icon="📅" col={C.blue}
-          value={ventasMes} display={fmtK(ventasMes)}
-          meta={metasPeriodo.mes} metaLabel={`mes (${(metasPeriodo.fracMes * 100).toFixed(0)}%)`} formatMeta={fmtK}
-          delta={trends?.ventasMes}
+          value={ritmo ? ritmo.mes.real : ventasMes} display={fmtK(ritmo ? ritmo.mes.real : ventasMes)}
+          meta={ritmo ? ritmo.mes.meta : metasPeriodo.mes}
+          metaLabel={ritmo ? `al día de hoy (${(ritmo.mes.fraccion * 100).toFixed(0)}% del mes)` : `mes (${(metasPeriodo.fracMes * 100).toFixed(0)}%)`} formatMeta={fmtK}
+          nota={ritmo ? `Meta del mes completo ${fmtK(ritmo.mes.metaCompleta)}` : null}
+          delta={ritmo ? variacionPct(ritmo.mes.real, ritmo.mes.anterior) : trends?.ventasMes}
+          deltaLabel={ritmo ? "vs mismo día del mes pasado" : undefined}
           onAction={() => setPanelTab("resumen")} actionLabel="Ver detalle →"
         />
         <InsightCard
@@ -1305,11 +1360,13 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
       </div>
 
       <VentasVsMetaChart
-        porDia={ventasPorDia}
+        porDia={porDiaVista}
         cfg={metasTurnoCfg}
         hoyYmd={ymdMexico()}
         onEditarMetas={() => goToPage("config_cons")}
       />
+
+      {finanzas && <UtilidadDiaPanel finanzas={finanzas} incluirEspeciales={incluirEspeciales} hoy={hoyYmdMx} />}
 
       <div style={{display:"grid",gridTemplateColumns:GRID_RESP_2COL,gap:20,marginBottom:24}}>
         <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:20,minWidth:0}}>

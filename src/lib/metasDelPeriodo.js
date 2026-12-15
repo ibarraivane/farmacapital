@@ -46,12 +46,12 @@ export function metaSemanaPorDias(fecha, cfg) {
 /**
  * @param {Date|string|number} fecha
  * @param {object|array} cfg mapa o filas de configuracion
- * @returns {{ dia: number, semana: number, mes: number, fracSemana: number, fracMes: number }}
+ * @returns {{ dia: number, semana: number, mes: number, fracSemana: number, fracMes: number, semanaCompleta: number, mesCompleta: number }}
  */
 export function metasDelPeriodo(fecha, cfg) {
   const d = fecha instanceof Date ? new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()) : new Date(fecha);
   if (Number.isNaN(d.getTime())) {
-    return { dia: 0, semana: 0, mes: 0, fracSemana: 0, fracMes: 0 };
+    return { dia: 0, semana: 0, mes: 0, fracSemana: 0, fracMes: 0, semanaCompleta: 0, mesCompleta: 0 };
   }
   const map = mezclarCfgMetas(cfg);
   const dia = metaDiaCompleto(d, map);
@@ -65,5 +65,5 @@ export function metasDelPeriodo(fecha, cfg) {
   const fracMes = fraccionMesTranscurrida(d);
   const mes = Math.round(metaMesFull * fracMes);
 
-  return { dia, semana, mes, fracSemana, fracMes };
+  return { dia, semana, mes, fracSemana, fracMes, semanaCompleta: metaSemanaFull, mesCompleta: metaMesFull };
 }
