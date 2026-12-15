@@ -207,9 +207,10 @@ export function htmlDocumento({ titulo, folio, variables, valores, bloques, comp
   const fecha = String(vars.fecha || "").trim();
   const lugarFecha = fecha ? `${esc(ciudad)}, a ${esc(fecha)}` : `${esc(ciudad)}, a <span class="hueco ancho"></span>`;
   const folioTxt = String(folio || "").trim();
-  const pie = [folioTxt && !enBlanco ? `Folio ${folioTxt}` : folioTxt, lineaConsultorio(vars), [fecha, vars.hora].filter(Boolean).join(" · ")]
+  const esFolio = /^[A-Z]{1,5}-?\d+/.test(folioTxt);
+  const pie = [esFolio ? `Folio ${folioTxt}` : folioTxt, lineaConsultorio(vars), enBlanco ? "" : [fecha, vars.hora].filter(Boolean).join(" · ")]
     .filter((x) => String(x || "").trim()).join(" · ");
-  const extra = compacto ? "" : '<span class="pag">Página <span class="n"></span></span>';
+  const extra = "";
   return `<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><title>${esc(titulo || "Documento")}</title>
 <style>
@@ -245,23 +246,22 @@ export function htmlDocumento({ titulo, folio, variables, valores, bloques, comp
   .fila .val.opciones { border-bottom: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; padding-top: 2px; }
   .op { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
   .caja { display: inline-block; width: 11px; height: 11px; border: 1.2px solid #000; }
-  .renglon { display: block; border-bottom: 1px solid #000; height: ${compacto ? "16px" : "20px"}; }
+  .renglon { display: block; border-bottom: 1px solid #000; height: ${compacto ? "15px" : "18px"}; }
   .signos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
   .signo { border: 1px solid #000; padding: 3px 6px; display: grid; grid-template-columns: 1fr auto; align-items: end; min-height: 34px; }
   .signo .et { grid-column: 1 / -1; font-size: 9px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #333; }
   .signo .sv { font-size: 13px; font-weight: 700; }
   .signo .u { font-size: 10px; color: #333; }
   .leyenda { margin: ${compacto ? "8px 0 0" : "14px 0 0"}; font-size: 10px; color: #333; font-style: italic; text-align: justify; }
-  .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; margin-top: ${compacto ? "18px" : "34px"}; break-inside: avoid; page-break-inside: avoid; }
+  .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 36px; margin-top: ${compacto ? "14px" : "26px"}; break-inside: avoid; page-break-inside: avoid; }
   .firmas.sola { grid-template-columns: 72mm; justify-content: center; }
   .firma { text-align: center; font-size: 11px; }
-  .firma .espacio { height: ${compacto ? "16mm" : "22mm"}; }
+  .firma .espacio { height: ${compacto ? "14mm" : "18mm"}; }
   .firma .raya { border-top: 1px solid #000; padding-top: 4px; line-height: 1.35; }
   .firma .raya strong { font-size: 12px; }
   .pie { display: flex; justify-content: space-between; gap: 12px; font-size: 9.5px; color: #333; border-top: 1px solid #000; padding-top: 4px; }
   .reserva { height: 12mm; }
   @media print { .pie { position: fixed; left: 0; right: 0; bottom: 0; } }
-  .pag .n::after { content: counter(page); }
   /* En pantalla (vista previa) se ve como hoja carta, igual que la receta. */
   @media screen {
     html { background: #e5e7eb; }
