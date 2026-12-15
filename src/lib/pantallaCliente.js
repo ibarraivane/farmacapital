@@ -1,3 +1,4 @@
+import { urlImagenPublicaTienda } from "./imagenCompetencia.js";
 /**
  * Pantalla del cliente (segundo monitor del mostrador).
  *
@@ -51,6 +52,22 @@ function detalleLinea(item, qty) {
  * - total, ahorro, puntos: ya calculados por el POS
  * - cliente: { nombre, puntos } o null
  */
+const PACKSHOT_VIEJO = /\/productos\/\d+\/(desktop|mobile)\.(jpe?g|png|webp)(\?|#|$)/i;
+
+/**
+ * Foto del producto que sí vale la pena enseñar en la pantalla: la elegida en la ficha
+ * (revisada en las auditorías de fotos), nunca la de otra farmacia ni el packshot automático
+ * del alta. Sin foto buena regresa "" y la pantalla no muestra nada en su lugar.
+ */
+export function fotoBuenaProducto(item) {
+  if (!item || item.esCargo) return "";
+  for (const u of [item.imagen_url, item.imagen_mobile_url]) {
+    const url = String(u || "").trim();
+    if (url && /^https:\/\//i.test(url) && !PACKSHOT_VIEJO.test(url) && urlImagenPublicaTienda(url)) return url;
+  }
+  return "";
+}
+
 export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, puntos, cliente, pago }) {
   const items = [];
   let subtotalNormal = 0;
@@ -65,6 +82,7 @@ export function snapshotCarrito({ cart, desglose, importeLinea, total, ahorro, p
     items.push({
       key: String(item.id),
       nombre: String(item.nombre || "Producto"),
+      imagen: fotoBuenaProducto(item),
       detalle: detalleLinea(item, qty),
       cantidad: qty,
       precioUnitario: qty > 0 ? centavos(normal / qty) : 0,

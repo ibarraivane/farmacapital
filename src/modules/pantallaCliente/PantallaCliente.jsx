@@ -414,6 +414,7 @@ const ANIM_CSS = `
 @keyframes fcpFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fcpSale { to { opacity: 0; } }
 @keyframes fcpSubeCruz { from { transform: translateY(0) rotate(0deg); opacity: 0; } 15% { opacity: .22; } to { transform: translateY(-1100px) rotate(90deg); opacity: 0; } }
+@keyframes fcpAgregado { 0% { opacity: 0; transform: translateY(60px) scale(.9); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(20px) scale(.97); } }
 @keyframes fcpAparece { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes fcpTrazo { to { stroke-dashoffset: 0; } }
 @keyframes fcpLatido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
@@ -848,6 +849,69 @@ function EscenaAnuncios({ extras, servicios, banners, onTema }) {
   );
 }
 
+/** Miniatura del renglón. Sin foto buena (o si no carga) queda un cuadrito neutro con una cruz. */
+function FotoMini({ src }) {
+  const [rota, setRota] = useState(false);
+  useEffect(() => setRota(false), [src]);
+  return (
+    <div style={{ width: 52, height: 52, borderRadius: 12, background: "#FFFFFF", border: "1px solid #E3E9F2", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+      {src && !rota ? (
+        <img src={src} alt="" onError={() => setRota(true)} style={{ width: "88%", height: "88%", objectFit: "contain" }} />
+      ) : (
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="#D5DEEA" /></svg>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Cuando escanean un producto con foto buena, la foto sale grande unos segundos sobre la publicidad.
+ * Lo nuevo se detecta comparando piezas por renglón contra el mensaje anterior.
+ */
+function useRecienAgregado(items) {
+  const previo = useRef(null);
+  const [actual, setActual] = useState(null);
+  useEffect(() => {
+    const lista = items || [];
+    const antes = previo.current;
+    const ahora = new Map(lista.map((it) => [it.key, Number(it.cantidad) || 0]));
+    previo.current = ahora;
+    if (!lista.length) { setActual(null); return; }
+    let nuevo = null;
+    for (const it of lista) {
+      const n = Number(it.cantidad) || 0;
+      if (!antes || n > (antes.get(it.key) || 0)) nuevo = it;
+    }
+    if (nuevo && nuevo.imagen) setActual({ ...nuevo, id: `${nuevo.key}-${Date.now()}` });
+  }, [items]);
+  useEffect(() => {
+    if (!actual) return undefined;
+    const t = setTimeout(() => setActual(null), 4500);
+    return () => clearTimeout(t);
+  }, [actual]);
+  return actual;
+}
+
+function ProductoAgregado({ item, abajo }) {
+  const [rota, setRota] = useState(false);
+  if (!item || rota) return null;
+  return (
+    <div key={item.id} className="fcp-anim" style={{ position: "absolute", zIndex: 45, left: "50%", bottom: abajo, width: 600, marginLeft: -300, background: "#FFFFFF", borderRadius: 32, boxShadow: "0 30px 80px rgba(0,21,52,.35)", padding: 24, display: "flex", gap: 24, alignItems: "center", animation: "fcpAgregado 4.5s cubic-bezier(.2,.8,.2,1) both" }}>
+      <div style={{ width: 200, height: 200, flexShrink: 0, borderRadius: 22, background: "#F5F8FC", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        <img src={item.imagen} alt="" onError={() => setRota(true)} style={{ width: "90%", height: "90%", objectFit: "contain" }} />
+      </div>
+      <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ alignSelf: "flex-start", background: "#E7F7EE", color: "#0B7A3E", fontWeight: 800, fontSize: 18, borderRadius: 99, padding: "6px 14px" }}>✓ Agregado</div>
+        <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.1, color: T.tinta, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.nombre}</div>
+        <div style={{ fontSize: 24, color: T.gris, fontWeight: 600 }}>
+          {item.cantidad} × {formatoPesos(item.precioUnitario)}
+          {item.promo ? <span style={{ color: T.azul, fontWeight: 800 }}> · {item.promo.etiqueta}</span> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
   const visibles = items.slice(-maxLineas);
@@ -866,18 +930,19 @@ function CobroV({ estado, alto = 420, maxLineas = 4 }) {
         {ocultos > 0 ? <div style={{ fontSize: 16, color: T.grisClaro, padding: "8px 0 0" }}>+ {ocultos} {ocultos === 1 ? "producto" : "productos"} más arriba</div> : null}
         {visibles.map((it) => (
           <div key={it.key} className="fcp-anim" style={{ display: "flex", flexDirection: "column", borderBottom: "1px solid #EEF1F5", animation: "fcpAparece .35s ease-out both" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 128px 104px", columnGap: 12, padding: "12px 0", alignItems: "baseline" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "52px minmax(0, 1fr) 128px 104px", columnGap: 12, padding: "7px 0", alignItems: "center" }}>
+              <FotoMini src={it.imagen} />
               <div style={{ fontSize: 21, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.nombre}</div>
               <div style={{ fontSize: 18, color: T.gris, textAlign: "right", whiteSpace: "nowrap" }}>{it.cantidad} × {formatoPesos(it.precioUnitario)}</div>
               <div style={{ fontSize: 21, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap" }}>{formatoPesos(it.promo ? it.importeNormal : it.importe)}</div>
             </div>
             {it.promo ? (
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 10px", fontSize: 18, fontWeight: 600, color: T.azul }}>
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 8px 64px", fontSize: 18, fontWeight: 600, color: T.azul }}>
                 <div>{it.promo.etiqueta}</div>
                 <div>{formatoPesos(-it.promo.ahorro)}</div>
               </div>
             ) : it.precioEspecial ? (
-              <div style={{ padding: "0 0 10px", fontSize: 18, fontWeight: 600, color: T.azul }}>Precio especial</div>
+              <div style={{ padding: "0 0 8px 64px", fontSize: 18, fontWeight: 600, color: T.azul }}>Precio especial</div>
             ) : null}
           </div>
         ))}
@@ -1083,6 +1148,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   const franja = franjaDeLaSemana(extras, hoy);
   const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + 240;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
+  const agregado = useRecienAgregado(conCuenta ? carrito.items : null);
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
   const curva = "cubic-bezier(.2,.8,.2,1)";
@@ -1104,6 +1170,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         </div>
         <MedicoBase extras={extras} reloj={reloj} />
       </div>
+      {conCuenta && agregado ? <ProductoAgregado key={agregado.id} item={agregado} abajo={altoAbajo + 36} /> : null}
       {gracias ? <GraciasVerde venta={venta} vertical /> : null}
     </div>
   );
@@ -1207,13 +1274,14 @@ const DEMO_EXTRAS = {
     ],
   },
 };
+const FOTO_DEMO = "https://qyabhoftqfmqwpqcsdrb.supabase.co/storage/v1/object/public/productos";
 const DEMO_CARRITO = {
   tipo: "carrito",
   items: [
     { key: "d1", nombre: "Ungüento vaporizante 50 g", cantidad: 1, precioUnitario: 89, importe: 89, importeNormal: 89 },
-    { key: "d2", nombre: "Paracetamol 500 mg · 20 tab", cantidad: 2, precioUnitario: 38, importe: 76, importeNormal: 76 },
-    { key: "d3", nombre: "Gelubrin", cantidad: 2, precioUnitario: 35, importe: 55, importeNormal: 70, promo: { etiqueta: "2 por $55", ahorro: 15 } },
-    { key: "d4", nombre: "Suero oral 625 ml", cantidad: 1, precioUnitario: 44, importe: 44, importeNormal: 44 },
+    { key: "d2", nombre: "Vick VapoRub inhalador", cantidad: 1, precioUnitario: 76, importe: 76, importeNormal: 76, imagen: `${FOTO_DEMO}/catalogo-web/20198/807a68b1ca1b.webp` },
+    { key: "d3", nombre: "Gelubrin", cantidad: 2, precioUnitario: 35, importe: 55, importeNormal: 70, promo: { etiqueta: "2 por $55", ahorro: 15 }, imagen: `${FOTO_DEMO}/rappi/7503027446279/1.webp` },
+    { key: "d4", nombre: "Electrolit Coco 625 ml", cantidad: 1, precioUnitario: 44, importe: 44, importeNormal: 44, imagen: `${FOTO_DEMO}/rappi/7501125104411/1.webp` },
   ],
   ahorro: 15,
   total: 264,
@@ -1234,8 +1302,21 @@ function useDemo() {
     const t = setTimeout(() => setPaso((x) => (x + 1) % 3), [16000, 14000, SEG_GRACIAS][paso]);
     return () => clearTimeout(t);
   }, [activo, paso]);
+  // Mientras cobra, el carrito de ejemplo se llena de uno en uno, como al escanear.
+  const [cuantos, setCuantos] = useState(1);
+  useEffect(() => {
+    if (!activo || paso !== 1) { setCuantos(1); return undefined; }
+    const t = setInterval(() => setCuantos((n) => Math.min(DEMO_CARRITO.items.length, n + 1)), 2600);
+    return () => clearInterval(t);
+  }, [activo, paso]);
+  const carritoDemo = useMemo(() => {
+    const items = DEMO_CARRITO.items.slice(0, cuantos);
+    if (cuantos >= DEMO_CARRITO.items.length) return DEMO_CARRITO;
+    const total = items.reduce((a, it) => a + it.importe, 0);
+    return { ...DEMO_CARRITO, items, total, ahorro: items.some((it) => it.promo) ? 15 : 0, pago: null };
+  }, [cuantos]);
   if (!activo) return null;
-  return { estado: paso === 1 ? DEMO_CARRITO : paso === 2 ? DEMO_VENTA : null };
+  return { estado: paso === 1 ? carritoDemo : paso === 2 ? DEMO_VENTA : null };
 }
 
 export default function PantallaCliente() {
