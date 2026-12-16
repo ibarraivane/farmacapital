@@ -179,7 +179,7 @@ export default function RecetaColaMostrador({
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8, alignItems: "center" }}>
                   <Tag col={impresa ? C.blue : C.amber} sm>
-                    {impresa ? "Impresa · surtir" : "Por imprimir en Brother"}
+                    {impresa ? "Ya impresa · no imprimir otra" : "Por imprimir en Brother"}
                   </Tag>
                   {procs.length > 0 && (
                     <span data-testid={`proc-tag-${rxRow.id}`}>
@@ -272,7 +272,7 @@ export default function RecetaColaMostrador({
                     dis={imprimiendoId === rxRow.id}
                     onClick={() => onImprimir?.(rxRow)}
                   >
-                    {impresa ? "Reimprimir Brother" : "Imprimir en Brother"}
+                    {impresa ? "Reimprimir (copia)" : "Imprimir en Brother"}
                   </Btn>
                 </div>
               </div>
