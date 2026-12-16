@@ -14,6 +14,7 @@ import {
   leerGuardado,
   nombreMedicoPantalla,
   relojMexico,
+  esTemporadaNavidad,
 } from "../../lib/pantallaCliente";
 
 /**
@@ -55,6 +56,15 @@ const REFRESCO_BANNERS = 10 * 60 * 1000;
 /** Logo oficial de la marca (archivo de /public/brand, nunca redibujado). */
 function Logo({ claro = false, size = 44 }) {
   return <LogoOficial claro={claro} alto={size} />;
+}
+
+function temaForzado() {
+  try {
+    const t = new URLSearchParams(window.location.search).get("tema");
+    return t === "navidad" || t === "normal" ? t : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 function modoForzado() {
@@ -613,6 +623,103 @@ const ANIM_CSS = `
 .fcpv-pagos2 .ticket i.corta { width: 60%; }
 .fcpv-pagos2 .sello { position: absolute; left: 50%; top: 52%; margin: calc(-4 * var(--u)) 0 0 calc(-10 * var(--u)); width: calc(20 * var(--u)); text-align: center; border: calc(.7 * var(--u)) solid #0b8a4a; color: #0b8a4a; border-radius: calc(1.6 * var(--u)); font-size: calc(4.4 * var(--u)); font-weight: 900; letter-spacing: .06em; padding: calc(1 * var(--u)) 0; background: #ffffffcc; animation: fcpSello 6s 1.2s ease-out infinite both; }
 
+
+/* ---------- Navidad ---------- */
+@keyframes fcpCae { from { transform: translateY(-6vh); } to { transform: translateY(var(--caida, 2000px)); } }
+@keyframes fcpVaiven { 0%, 100% { transform: translateX(calc(var(--vaiven) * -1)); } 50% { transform: translateX(var(--vaiven)); } }
+@keyframes fcpFoco { 0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px currentColor) brightness(1.15); } 50% { opacity: .45; filter: none; } }
+@keyframes fcpCruzEntra { from { opacity: 0; transform: scale(.2) rotate(-40deg); } to { opacity: 1; transform: none; } }
+@keyframes fcpBrilla { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.5) drop-shadow(0 0 8px #ffd54f); } }
+@keyframes fcpEstrella { 0%, 100% { transform: rotate(-6deg) scale(1); } 50% { transform: rotate(6deg) scale(1.12); } }
+.fcp-copo { position: absolute; top: -30px; animation-name: fcpCae; animation-timing-function: linear; animation-iteration-count: infinite; --caida: 2000px; }
+.fcp-copo i { display: block; border-radius: 50%; background: #ffffff; box-shadow: 0 0 6px rgba(20,60,120,.35); animation: fcpVaiven ease-in-out infinite; }
+.fcp-foco { animation: fcpFoco 1.8s ease-in-out infinite; }
+.fcpv-navidad { background: radial-gradient(circle at 50% 30%, #17407f 0%, #0b1f4d 55%, #06122e 100%); color: #ffffff; text-align: center; }
+.fcpv-navidad .fcpv-safe { align-items: center; }
+.fcpv-navidad .fcpv-kicker { color: #9fe3bd; }
+.fcpv-navidad .arbol { display: flex; flex-direction: column; align-items: center; gap: calc(.6 * var(--u)); margin-top: calc(4 * var(--u)); }
+.fcpv-navidad .arbol .fila { display: flex; gap: calc(.6 * var(--u)); }
+.fcpv-navidad .arbol .cruz { width: calc(7.2 * var(--u)); height: calc(7.2 * var(--u)); animation: fcpCruzEntra .5s cubic-bezier(.2,.8,.2,1) both; }
+.fcpv-navidad .arbol .cruz.adorno { animation: fcpCruzEntra .5s cubic-bezier(.2,.8,.2,1) both, fcpBrilla 2s ease-in-out infinite; }
+.fcpv-navidad .arbol .estrella { width: calc(9 * var(--u)); height: calc(9 * var(--u)); margin-bottom: calc(-.4 * var(--u)); animation: fcpEstrella 3s ease-in-out infinite; filter: drop-shadow(0 0 calc(2 * var(--u)) #ffc83d); }
+.fcpv-navidad .arbol .tronco { width: calc(6 * var(--u)); height: calc(4 * var(--u)); border-radius: calc(.8 * var(--u)); background: #8d5a3b; }
+.fcpv-navidad .titulo { font-size: calc(11 * var(--u)); line-height: .9; font-weight: 900; letter-spacing: -.05em; margin-top: calc(5 * var(--u)); }
+.fcpv-navidad .sub { font-size: calc(3.6 * var(--u)); font-weight: 700; margin-top: calc(3 * var(--u)); color: #dbe7ff; }
+.fcpv-navidad .firma { font-size: calc(3 * var(--u)); font-weight: 800; margin-top: calc(2.4 * var(--u)); color: #9fe3bd; }
+
+
+/* ---------- Navidad: detalles por pieza ---------- */
+@keyframes fcpVuela { 0% { transform: translate(-75cqw, calc(7 * var(--u))); } 82%, 100% { transform: translate(125cqw, calc(-3 * var(--u))); } }
+@keyframes fcpFlota { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(calc(-2.2 * var(--u))) rotate(2deg); } }
+@keyframes fcpGalope { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
+@keyframes fcpNariz { 0%, 100% { filter: none; } 50% { filter: drop-shadow(0 0 6px #ff3b30) brightness(1.4); } }
+@keyframes fcpColumpio { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes fcpGorro { 0%, 100% { transform: rotate(-22deg); } 50% { transform: rotate(-14deg); } }
+@keyframes fcpRegaloCae { 0% { opacity: 0; transform: translateY(-160px) rotate(-12deg); } 60% { opacity: 1; transform: translateY(10px) rotate(4deg); } 80% { transform: translateY(-6px) rotate(-2deg); } 100% { opacity: 1; transform: none; } }
+@keyframes fcpTapa { 0%, 55%, 100% { transform: translateY(0) rotate(0); } 64% { transform: translateY(-16px) rotate(-9deg); } 72% { transform: translateY(-4px) rotate(3deg); } 80% { transform: translateY(0) rotate(0); } }
+@keyframes fcpChispa { 0%, 58% { opacity: 0; transform: translateY(14px) scale(.4); } 66% { opacity: 1; transform: translateY(-6px) scale(1.15); } 82%, 100% { opacity: 0; transform: translateY(-18px) scale(.8); } }
+@keyframes fcpMeneo { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+.fcpv-movilidad .cielo-trineo { position: absolute; left: 0; right: 0; top: 2.5%; height: calc(20 * var(--u)); z-index: 3; pointer-events: none; }
+.fcpv-movilidad .vuelo { position: absolute; left: 0; top: 0; width: calc(58 * var(--u)); animation: fcpVuela 11s cubic-bezier(.3,.1,.7,.9) .6s infinite both; }
+.fcpv-movilidad .trineo { width: 100%; height: auto; display: block; animation: fcpFlota 1.6s ease-in-out infinite; filter: drop-shadow(0 calc(.8 * var(--u)) calc(1.2 * var(--u)) #1e2d7833); }
+.fcpv-movilidad .trineo .patas path { transform-box: fill-box; transform-origin: 0 0; animation: fcpGalope .35s ease-in-out infinite; }
+.fcpv-movilidad .trineo .nariz { animation: fcpNariz 1s ease-in-out infinite; }
+.fcpv-movilidad .vuelo::before { content: ""; position: absolute; right: 92%; top: 62%; width: calc(26 * var(--u)); height: calc(.7 * var(--u)); border-radius: 99px; background: linear-gradient(90deg, transparent, #FFD54F); opacity: .8; }
+.fcpv-recargas .tel-envoltura { position: relative; flex-shrink: 0; }
+.fcpv-recargas .gorro-tel { position: absolute; z-index: 3; width: calc(17 * var(--u)); left: calc(-5 * var(--u)); top: calc(-8.5 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; filter: drop-shadow(0 calc(.6 * var(--u)) calc(1 * var(--u)) #0006); }
+.fcpv-recargas .fcpv-insignias { align-items: flex-end; }
+.fcpv-recargas .regalo-recarga { margin-left: auto; margin-bottom: calc(-1 * var(--u)); width: calc(11 * var(--u)); height: auto; overflow: visible; transform-origin: 50% 100%; animation: fcpMeneo 2.4s ease-in-out infinite; }
+.fcpv-recargas .regalo-recarga .tapa, .fcp-regalos .tapa { transform-box: fill-box; transform-origin: 50% 100%; animation: fcpTapa 3.2s ease-in-out infinite; }
+.fcpv-recargas .regalo-recarga .chispas, .fcp-regalos .chispas { transform-box: fill-box; animation: fcpChispa 3.2s ease-out infinite; }
+.fcpv-consulta .avatar { position: relative; }
+.fcpv-consulta .gorro-avatar { position: absolute; width: calc(10 * var(--u)); left: calc(-3 * var(--u)); top: calc(-5.6 * var(--u)); transform-origin: 60% 90%; animation: fcpGorro 3s ease-in-out infinite; }
+.fcpv-consulta .acebo-chip { width: calc(6.4 * var(--u)); height: auto; margin-left: calc(1.2 * var(--u)); flex-shrink: 0; }
+.fcpv-pagos2 .ticket .liston { position: absolute; background: #D62828; opacity: .9; }
+.fcpv-pagos2 .ticket .liston.v { left: 50%; top: 0; bottom: 0; width: calc(2.4 * var(--u)); margin-left: calc(-1.2 * var(--u)); }
+.fcpv-pagos2 .ticket .liston.h { top: 34%; left: 0; right: 0; height: calc(2.4 * var(--u)); }
+.fcpv-pagos2 .ticket .mono { position: absolute; left: 50%; top: calc(34% - 4.2 * var(--u)); width: calc(13 * var(--u)); margin-left: calc(-6.5 * var(--u)); }
+.fcpv-pagos2 .ticket .sello { z-index: 2; }
+.fcp-esferas { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.fcp-esferas .esfera { position: absolute; top: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; animation: fcpColumpio 3.4s ease-in-out infinite; }
+.fcp-esferas .cuerda { display: block; width: 2px; background: #d9c27a; }
+.fcp-esferas .tapita { display: block; width: calc(2.4 * var(--u)); height: calc(1.4 * var(--u)); background: #d9c27a; border-radius: 2px 2px 0 0; }
+.fcp-esferas span { display: block; border-radius: 50%; box-shadow: 0 0 calc(3 * var(--u)) #ffffff22; }
+.fcp-regalos { display: flex; justify-content: center; align-items: flex-end; gap: 28px; margin-top: 26px; }
+.fcp-regalos svg { width: 120px; height: auto; overflow: visible; animation: fcpRegaloCae .9s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 10px 14px rgba(0,0,0,.25)); }
+.fcp-regalos .r1 { width: 108px; animation-delay: 1.2s; }
+.fcp-regalos .r2 { width: 134px; animation-delay: 1.45s; }
+.fcp-regalos .r3 { width: 100px; animation-delay: 1.7s; }
+.fcp-regalos .r1 .tapa, .fcp-regalos .r1 .chispas { animation-delay: 2.2s; }
+.fcp-regalos .r2 .tapa, .fcp-regalos .r2 .chispas { animation-delay: 2.9s; }
+.fcp-regalos .r3 .tapa, .fcp-regalos .r3 .chispas { animation-delay: 3.6s; }
+
+
+/* ---------- Consulta con foto del médico ---------- */
+@keyframes fcpFotoSube { from { opacity: 0; transform: translateY(10%) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes fcpRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+@keyframes fcpHalo { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes fcpGira { to { transform: rotate(360deg); } }
+@keyframes fcpCruzFlota { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(calc(-2.4 * var(--u))) rotate(14deg); } }
+.fcpv-consulta.con-foto .titulo { margin-top: calc(3 * var(--u)); }
+.fcpv-consulta.con-foto .escena { position: relative; height: calc(54 * var(--u)); margin-top: calc(-6 * var(--u)); z-index: 1; }
+.fcpv-consulta.con-foto .halo { position: absolute; right: calc(-1 * var(--u)); bottom: calc(2 * var(--u)); width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%; background: radial-gradient(circle at 40% 30%, #ffffff 0%, #dbe8ff 55%, #b9d1ff 100%); box-shadow: inset 0 0 0 calc(.9 * var(--u)) #0d65eb, 0 calc(2 * var(--u)) calc(8 * var(--u)) #054abc2e; animation: fcpHalo .8s .2s cubic-bezier(.2,.8,.2,1) both; }
+.fcpv-consulta.con-foto .anillo { position: absolute; right: calc(-5 * var(--u)); bottom: calc(-2 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; border: calc(.5 * var(--u)) dashed #0d65eb55; animation: fcpGira 40s linear infinite, fcpFade .6s .6s both; }
+.fcpv-consulta.con-foto .foto { position: absolute; right: calc(-3 * var(--u)); bottom: calc(-7 * var(--u)); height: calc(60 * var(--u)); width: auto; transform-origin: 50% 100%; animation: fcpFotoSube 1s .45s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 calc(1.4 * var(--u)) calc(2.4 * var(--u)) #00153433); }
+.fcpv-consulta.con-foto .cruz-flota { position: absolute; width: calc(5 * var(--u)); height: calc(5 * var(--u)); animation: fcpCruzFlota 3.6s ease-in-out infinite, fcpFade .5s 1s both; }
+.fcpv-consulta.con-foto .cruz-flota.c1 { right: calc(46 * var(--u)); top: calc(14 * var(--u)); }
+.fcpv-consulta.con-foto .cruz-flota.c2 { right: calc(2 * var(--u)); top: calc(4 * var(--u)); width: calc(4 * var(--u)); animation-delay: .8s, 1.1s; }
+.fcpv-consulta.con-foto .cruz-flota.c3 { right: calc(42 * var(--u)); top: calc(30 * var(--u)); width: calc(3.4 * var(--u)); animation-delay: 1.6s, 1.2s; }
+.fcpv-consulta.con-foto .precio-bloque { position: absolute; left: 0; top: calc(15 * var(--u)); display: flex; flex-direction: column; z-index: 2; }
+.fcpv-consulta.con-foto .precio { font-size: calc(19 * var(--u)); }
+.fcpv-consulta.con-foto .por { margin: calc(1.6 * var(--u)) 0 0 calc(1 * var(--u)); font-size: calc(3.6 * var(--u)); }
+.fcpv-consulta.con-foto .tarjeta { position: relative; z-index: 3; background: #ffffff; border-radius: calc(3.6 * var(--u)); padding: calc(3.4 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(1.8 * var(--u)) calc(6 * var(--u)) #0015341f; display: flex; flex-direction: column; gap: calc(2.4 * var(--u)); }
+.fcpv-consulta.con-foto .tarjeta .nom { font-size: calc(5 * var(--u)); }
+.fcpv-consulta.con-foto .horas { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); border-top: 1px solid #e6ecf5; padding-top: calc(2.4 * var(--u)); }
+.fcpv-consulta.con-foto .horas div { display: flex; flex-direction: column; gap: calc(.4 * var(--u)); }
+.fcpv-consulta.con-foto .horas span { font-size: calc(2.6 * var(--u)); color: #5b6b82; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.fcpv-consulta.con-foto .horas b { font-size: calc(3.6 * var(--u)); font-weight: 900; white-space: nowrap; }
+.fcpv-consulta.con-foto .cta { margin-top: calc(3.4 * var(--u)); }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -674,7 +781,7 @@ function Icono({ nombre, color = "#054ABC" }) {
   );
 }
 
-function PiezaRecargas() {
+function PiezaRecargas({ navidad }) {
   return (
     <div className="fcpv-pieza fcpv-recargas">
       <div className="fcpv-grid" />
@@ -682,6 +789,8 @@ function PiezaRecargas() {
         <div className="fcpv-kicker a1">Recargas de celular</div>
         <div className="titulo a2">TIEMPO AIRE<br />AL INSTANTE</div>
         <div className="fila">
+          <div className="tel-envoltura">
+          {navidad ? <GorroSanta className="gorro-tel" /> : null}
           <div className="fcpv-tel pop">
             <div className="muesca" />
             <div className="senal">
@@ -695,6 +804,7 @@ function PiezaRecargas() {
               Lista
             </div>
           </div>
+          </div>
           <div className="fcpv-companias a3">
             {COMPANIAS_RECARGA.map((c) => <div className="fcpv-compania" key={c.id}><MarcaLogo id={c.id} nombre={c.proveedor} alto="calc(9.5 * var(--u))" /></div>)}
           </div>
@@ -702,6 +812,7 @@ function PiezaRecargas() {
         <div className="fcpv-insignias a4">
           <span className="fcpv-insignia"><i />Sin cargo extra</span>
           <span className="fcpv-insignia"><i />En segundos</span>
+          {navidad ? <Regalo className="regalo-recarga" caja="#2FBF71" lazo="#D62828" /> : null}
         </div>
         <div className="fcpv-cta a5"><span>Dinos tu número en mostrador</span><b>→</b></div>
       </div>
@@ -712,9 +823,10 @@ function PiezaRecargas() {
 const COLORES_MI = ["#7B2D8E", "#E5007E", "#F05A22", "#8DC63F", "#00A3D7", "#E4002B", "#1E2D78", "#00A651", "#F7A600"];
 
 /** Póster de recargas de la Tarjeta de Movilidad Integrada (CDMX), con su logo oficial. */
-function PiezaTransporte() {
+function PiezaTransporte({ navidad }) {
   return (
     <div className="fcpv-pieza fcpv-movilidad">
+      {navidad ? <div className="cielo-trineo" aria-hidden="true"><div className="vuelo"><Trineo className="trineo" /></div></div> : null}
       <div className="mosaico abajo" aria-hidden="true">
         {COLORES_MI.slice().reverse().map((c, k) => <i key={c} style={{ background: c, animationDelay: `${0.5 + k * 0.08}s` }} />)}
       </div>
@@ -754,7 +866,7 @@ function TarjetaRecibo({ t }) {
   return <div className="tarjeta texto mas">{t.texto}</div>;
 }
 
-function PiezaPagos() {
+function PiezaPagos({ navidad }) {
   const tarjetas = tarjetasRecibos();
   const mitad = Math.ceil(tarjetas.length / 2);
   const filas = [tarjetas.slice(0, mitad), tarjetas.slice(mitad)].filter((f) => f.length);
@@ -779,6 +891,7 @@ function PiezaPagos() {
         <div className="ticket" aria-hidden="true">
           <i /><i /><i className="corta" /><i /><i className="corta" />
           <div className="sello">PAGADO</div>
+          {navidad ? <><i className="liston v" /><i className="liston h" /><svg className="mono" viewBox="0 0 60 30" aria-hidden="true"><ellipse cx="18" cy="14" rx="14" ry="8" transform="rotate(-18 18 14)" fill="none" stroke="#D62828" strokeWidth="6" /><ellipse cx="42" cy="14" rx="14" ry="8" transform="rotate(18 42 14)" fill="none" stroke="#D62828" strokeWidth="6" /><circle cx="30" cy="17" r="6" fill="#B71C1C" /></svg></> : null}
         </div>
       </div>
     </div>
@@ -790,9 +903,58 @@ function iniciales(nombre) {
   return ((partes[0]?.[0] || "") + (partes[1]?.[0] || "")).toUpperCase() || "+";
 }
 
-function PiezaConsulta({ extras }) {
+/** Fotos recortadas (PNG/WebP con fondo transparente) de los médicos, por una palabra de su nombre. */
+const FOTOS_MEDICO = [{ clave: "andrik", src: "/pantalla/medico-andrik.webp?v=2" }];
+
+function fotoDelMedico(nombre) {
+  const n = String(nombre || "").toLowerCase();
+  return FOTOS_MEDICO.find((f) => n.includes(f.clave))?.src || "";
+}
+
+/** Consulta con la foto del médico: foto recortada sobre un círculo de marca, tarjeta con nombre y horario. */
+function PiezaConsultaFoto({ extras, navidad, nombre, foto }) {
+  const medico = extras?.medico;
+  const [rota, setRota] = useState(false);
+  if (rota) return <PiezaConsulta extras={extras} navidad={navidad} sinFoto />;
+  return (
+    <div className="fcpv-pieza fcpv-consulta con-foto">
+      <div className="fcpv-safe">
+        <div className="chip a1"><i />Consultorio médico{navidad ? <Acebo className="acebo-chip" /> : null}</div>
+        <div className="titulo a2">CONSULTA<br />MÉDICA</div>
+        <div className="escena">
+          <div className="halo" />
+          <div className="anillo" />
+          <svg className="cruz-flota c1" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#02A158" /></svg>
+          <svg className="cruz-flota c2" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#0d65eb" /></svg>
+          <svg className="cruz-flota c3" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#7fb2ff" /></svg>
+          <img className="foto" src={foto} alt={nombre} onError={() => setRota(true)} />
+          <div className="precio-bloque a2">
+            <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
+            <span className="por">por consulta</span>
+          </div>
+        </div>
+        <div className="tarjeta a3">
+          <div className="quien">
+            <div className="nom">{nombre}</div>
+            <div className="esp">{medico?.especialidad || "Medicina general"}</div>
+          </div>
+          <div className="horas">
+            {HORARIO_MEDICO_TEXTO.map((h) => (
+              <div key={h.dias}><span>{h.corto}</span><b>{h.horas.replace(" a ", " – ")}</b></div>
+            ))}
+          </div>
+        </div>
+        <div className="cta a4"><span>Pregunta en mostrador</span><b>→</b></div>
+      </div>
+    </div>
+  );
+}
+
+function PiezaConsulta({ extras, navidad, sinFoto = false }) {
   const medico = extras?.medico;
   const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "";
+  const foto = sinFoto ? "" : fotoDelMedico(medico?.nombre);
+  if (foto && nombre) return <PiezaConsultaFoto extras={extras} navidad={navidad} nombre={nombre} foto={foto} />;
   return (
     <div className="fcpv-pieza fcpv-consulta">
       <div className="fcpv-safe">
@@ -805,7 +967,7 @@ function PiezaConsulta({ extras }) {
         <circle cx="160" cy="128" r="22" />
         <circle cx="160" cy="128" r="9" />
       </svg>
-        <div className="chip a1"><i />Consultorio médico</div>
+        <div className="chip a1"><i />Consultorio médico{navidad ? <Acebo className="acebo-chip" /> : null}</div>
         <div className="titulo a2">CONSULTA<br />MÉDICA</div>
         <div className="precio-fila a2">
           <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
@@ -813,7 +975,7 @@ function PiezaConsulta({ extras }) {
         </div>
         {nombre ? (
           <div className="medico a3">
-            <div className="avatar">{iniciales(nombre)}</div>
+            <div className="avatar">{iniciales(nombre)}{navidad ? <GorroSanta className="gorro-avatar" /> : null}</div>
             <div>
               <div className="nom">{nombre}</div>
               <div className="esp">{medico?.especialidad || "Medicina general"}</div>
@@ -837,9 +999,10 @@ function PiezaConsulta({ extras }) {
   );
 }
 
-function PiezaServicios({ servicios }) {
+function PiezaServicios({ servicios, navidad }) {
   return (
     <div className="fcpv-pieza fcpv-servicios">
+      {navidad ? <Esferas /> : null}
       <div className="fcpv-grid" /><div className="pulso" />
       <div className="fcpv-safe">
         <div className="fcpv-kicker a1">Procedimientos</div>
@@ -859,17 +1022,213 @@ function PiezaServicios({ servicios }) {
  * Rotación: consulta, recargas de celular, transporte, pagos de servicios y procedimientos;
  * después los videos e imágenes que se suban en Admin → Banners → Pantalla del cliente.
  */
-function EscenaAnuncios({ extras, servicios, banners, onTema }) {
+// ---------- Temporada navideña ----------
+/** Copos fijos (posición, tamaño, duración y retraso) para que la nevada no cambie en cada render. */
+const COPOS = Array.from({ length: 52 }, (_, k) => {
+  const r = (n) => ((Math.sin(k * 12.9898 + n * 78.233) * 43758.5453) % 1 + 1) % 1;
+  return { x: r(1) * 100, tam: 7 + r(2) * 12, dur: 9 + r(3) * 10, ret: -r(4) * 18, vaiven: 10 + r(5) * 26, op: 0.55 + r(6) * 0.4 };
+});
+
+/** Nieve que cae sobre lo que tenga abajo. Se lee en fondos oscuros y claros (copo blanco con sombra azul). */
+function Nevada({ cuantos = 52, z = 30 }) {
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none", zIndex: z }}>
+      {COPOS.slice(0, cuantos).map((c, k) => (
+        <div key={k} className="fcp-copo" style={{ left: `${c.x}%`, animationDuration: `${c.dur}s`, animationDelay: `${c.ret}s` }}>
+          <i style={{ width: c.tam, height: c.tam, opacity: c.op, "--vaiven": `${c.vaiven}px`, animationDuration: `${2.6 + (k % 5) * 0.5}s` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const COLORES_FOCO = ["#E53935", "#FFC107", "#1E88E5", "#43A047", "#F06292"];
+
+/** Serie de foquitos colgando de un cable, con parpadeo alternado. */
+function Guirnalda({ ancho = VW, colgados = 3, alto = 54 }) {
+  const tramo = ancho / colgados;
+  const caida = alto * 0.42;
+  const puntos = [];
+  let d = "M0 6";
+  for (let c = 0; c < colgados; c++) {
+    const x0 = c * tramo;
+    d += ` Q ${x0 + tramo / 2} ${6 + caida * 2} ${x0 + tramo} 6`;
+    for (let j = 1; j <= 7; j++) {
+      const t = j / 8;
+      const x = x0 + tramo * t;
+      const y = 6 + 2 * (1 - t) * t * caida * 2;
+      puntos.push({ x, y, k: puntos.length });
+    }
+  }
+  return (
+    <svg width={ancho} height={alto} viewBox={`0 0 ${ancho} ${alto}`} aria-hidden="true" style={{ display: "block", overflow: "visible" }}>
+      <path d={d} fill="none" stroke="#1d3b2a" strokeWidth="3" />
+      {puntos.map((p) => {
+        const color = COLORES_FOCO[p.k % COLORES_FOCO.length];
+        return (
+          <g key={p.k} transform={`translate(${p.x} ${p.y}) rotate(${(p.k % 2 ? 8 : -8)})`}>
+            <rect x="-4" y="0" width="8" height="7" rx="1.5" fill="#2b4a37" />
+            <ellipse cx="0" cy="17" rx="7.5" ry="11" fill={color} className="fcp-foco" style={{ animationDelay: `${(p.k % 4) * 0.45}s`, color }} />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const CRUZ_PATH = "M9 2h6v7h7v6h-7v7H9v-7H2V9h7z";
+
+function GorroSanta({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 100 80" aria-hidden="true">
+      <path d="M10 62 C 18 30, 44 6, 72 9 C 88 11, 94 24, 88 36 C 80 27, 67 27, 59 35 C 51 44, 47 54, 45 62 Z" fill="#D62828" />
+      <path d="M45 62 C 47 54, 51 44, 59 35 C 63 31, 68 29, 74 30 C 64 36, 58 48, 56 62 Z" fill="#B71C1C" />
+      <rect x="3" y="56" width="64" height="17" rx="8.5" fill="#FFFFFF" />
+      <circle cx="88" cy="39" r="9.5" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+function Regalo({ caja = "#D62828", lazo = "#FFC83D", className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 100 112" aria-hidden="true">
+      <rect x="12" y="48" width="76" height="60" rx="5" fill={caja} />
+      <rect x="12" y="48" width="76" height="60" rx="5" fill="#000" opacity=".12" style={{ clipPath: "inset(0 0 0 50%)" }} />
+      <rect x="45" y="48" width="10" height="60" fill={lazo} />
+      <g className="tapa">
+        <rect x="6" y="34" width="88" height="17" rx="4" fill={caja} />
+        <rect x="45" y="34" width="10" height="17" fill={lazo} />
+        <ellipse cx="38" cy="26" rx="13" ry="8" transform="rotate(-25 38 26)" fill="none" stroke={lazo} strokeWidth="6" />
+        <ellipse cx="62" cy="26" rx="13" ry="8" transform="rotate(25 62 26)" fill="none" stroke={lazo} strokeWidth="6" />
+        <circle cx="50" cy="31" r="6" fill={lazo} />
+      </g>
+      <g className="chispas" fill="#FFE27A">
+        <path d="M30 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+        <path d="M70 4l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" />
+        <path d="M52 0l1.4 3.4 3.4 1.4-3.4 1.4-1.4 3.4-1.4-3.4-3.4-1.4 3.4-1.4z" />
+      </g>
+    </svg>
+  );
+}
+
+function Reno({ x, nariz }) {
+  return (
+    <g transform={`translate(${x} 0)`}>
+      <path d="M8 22 l-4 -12 M8 22 l4 -13 M4 10 l-4 -3 M12 9 l4 -4" stroke="#6D4C41" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <ellipse cx="30" cy="44" rx="22" ry="10" fill="#8D6E63" />
+      <path d="M44 38 C 48 28, 46 24, 44 20" stroke="#8D6E63" strokeWidth="9" strokeLinecap="round" fill="none" />
+      <ellipse cx="46" cy="18" rx="9" ry="6.5" fill="#8D6E63" />
+      <circle cx="55" cy="19" r={nariz ? 3.4 : 2.2} fill={nariz ? "#FF3B30" : "#4E342E"} className={nariz ? "nariz" : undefined} />
+      <path d="M40 12 l-3 -10 M40 12 l5 -9 M37 2 l-4 -2 M45 3 l3 -3" stroke="#6D4C41" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+      <g className="patas" stroke="#6D4C41" strokeWidth="3.4" strokeLinecap="round">
+        <path d="M16 52 l-8 8" /><path d="M24 53 l-6 9" /><path d="M38 52 l8 7" /><path d="M44 50 l10 5" />
+      </g>
+    </g>
+  );
+}
+
+/** Santa en su trineo con dos renos (el de adelante con nariz roja), volando a la derecha. */
+function Trineo({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 300 92" aria-hidden="true">
+      <path d="M92 52 L150 36 M92 58 L214 36" stroke="#C9A227" strokeWidth="1.6" fill="none" />
+      <g>
+        <rect x="38" y="14" width="26" height="26" rx="12" fill="#D62828" />
+        <circle cx="51" cy="12" r="9" fill="#F5C6A5" />
+        <path d="M42 14 C 44 26, 58 26, 60 14 C 56 20, 46 20, 42 14 Z" fill="#FFFFFF" />
+        <path d="M41 8 C 44 -2, 58 -4, 66 6 C 60 4, 54 6, 52 9 Z" fill="#D62828" />
+        <rect x="40" y="6" width="22" height="5" rx="2.5" fill="#FFFFFF" />
+        <circle cx="67" cy="7" r="3.4" fill="#FFFFFF" />
+        <rect x="26" y="20" width="16" height="16" rx="3" fill="#2E7D32" />
+        <rect x="32" y="20" width="4" height="16" fill="#FFC83D" />
+      </g>
+      <path d="M14 30 L90 30 C 96 30, 98 36, 94 44 L 86 58 L 22 58 C 16 58, 12 52, 12 44 Z" fill="#C62828" />
+      <path d="M12 44 L 92 44" stroke="#FFC83D" strokeWidth="3" />
+      <path d="M8 68 L 92 68 C 102 68, 106 62, 104 56" stroke="#C9A227" strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M30 58 L 26 68 M74 58 L 78 68" stroke="#C9A227" strokeWidth="3.4" />
+      <Reno x={150} />
+      <Reno x={214} nariz />
+    </svg>
+  );
+}
+
+function Esferas() {
+  const esferas = [
+    { x: 36, cuerda: 3, color: "#D62828", r: 3.4, ret: 0 },
+    { x: 45, cuerda: 6, color: "#FFC83D", r: 2.6, ret: 0.6 },
+    { x: 54, cuerda: 2, color: "#2FBF71", r: 3.2, ret: 0.3 },
+    { x: 63, cuerda: 5, color: "#F06292", r: 2.6, ret: 0.9 },
+  ];
+  return (
+    <div aria-hidden="true" className="fcp-esferas">
+      {esferas.map((e) => (
+        <div key={e.x} className="esfera" style={{ left: `${e.x}%`, animationDelay: `${e.ret}s` }}>
+          <i className="cuerda" style={{ height: `calc(${e.cuerda} * var(--u))` }} />
+          <b className="tapita" />
+          <span style={{ width: `calc(${e.r * 2} * var(--u))`, height: `calc(${e.r * 2} * var(--u))`, background: `radial-gradient(circle at 35% 30%, #ffffffaa 0 12%, ${e.color} 34%, ${e.color} 70%, #00000033 100%)` }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Acebo({ className, style }) {
+  return (
+    <svg className={className} style={style} viewBox="0 0 80 50" aria-hidden="true">
+      <path d="M40 30 C 28 14, 10 18, 4 10 C 8 22, 2 26, 6 34 C 16 30, 26 38, 40 30 Z" fill="#1F9D57" />
+      <path d="M40 30 C 52 14, 70 18, 76 10 C 72 22, 78 26, 74 34 C 64 30, 54 38, 40 30 Z" fill="#2FBF71" />
+      <circle cx="36" cy="32" r="6" fill="#D62828" /><circle cx="46" cy="31" r="6" fill="#E53935" /><circle cx="41" cy="40" r="6" fill="#C62828" />
+    </svg>
+  );
+}
+
+/** Pieza «¡Felices fiestas!»: un árbol hecho con las cruces de la marca. */
+function PiezaNavidad() {
+  const filas = [1, 2, 3, 4, 5, 6];
+  const ADORNOS = ["#E53935", "#FFC107", "#FFFFFF", "#F06292"];
+  let n = 0;
+  return (
+    <div className="fcpv-pieza fcpv-navidad">
+      <Nevada cuantos={30} z={1} />
+      <div className="fcpv-safe" style={{ position: "relative", zIndex: 2 }}>
+        <div className="fcpv-kicker a1">Temporada navideña</div>
+        <div className="arbol pop">
+          <svg className="estrella" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.6l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z" fill="#FFC83D" /></svg>
+          {filas.map((cuantas) => (
+            <div className="fila" key={cuantas}>
+              {Array.from({ length: cuantas }, (_, j) => {
+                const k = n++;
+                const adorno = (k * 7) % 5 === 2;
+                return (
+                  <svg key={j} viewBox="0 0 24 24" aria-hidden="true" className={adorno ? "cruz adorno" : "cruz"} style={{ animationDelay: `${0.15 + k * 0.06}s, ${(k % 5) * 0.4}s` }}>
+                    <path d={CRUZ_PATH} fill={adorno ? ADORNOS[k % ADORNOS.length] : k % 3 ? "#2FBF71" : "#1F9D57"} />
+                  </svg>
+                );
+              })}
+            </div>
+          ))}
+          <div className="tronco" />
+        </div>
+        <div className="titulo a3">¡FELICES<br />FIESTAS!</div>
+        <div className="sub a4">Gracias por dejarnos cuidarte este año.</div>
+        <div className="firma a5">Te desea la familia FarmaCapital</div>
+      </div>
+    </div>
+  );
+}
+
+function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
   const lista = useMemo(() => {
     const out = [];
-    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} /> });
-    if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas /> });
-    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte /> });
-    if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos /> });
-    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} /> });
+    if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
+    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
+    if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas navidad={navidad} /> });
+    if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte navidad={navidad} /> });
+    if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos navidad={navidad} /> });
+    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} navidad={navidad} /> });
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
-  }, [extras, servicios, banners]);
+  }, [extras, servicios, banners, navidad]);
 
   const [i, setI] = useState(0);
   const n = lista.length;
@@ -1120,7 +1479,7 @@ const CRUCES = [
  * abajo y más chico, el dinero (total, pagaste, cambio, ahorro). Los puntos solo si el cliente
  * está registrado con teléfono. Dura SEG_GRACIAS y se desvanece.
  */
-function GraciasVerde({ venta, vertical }) {
+function GraciasVerde({ venta, vertical, navidad = false }) {
   const nombre = venta?.cliente?.nombre ? venta.cliente.nombre.split(" ")[0] : "";
   const atendio = String(venta?.atendio || "").trim();
   const registrado = Boolean(venta?.cliente?.registrado);
@@ -1132,7 +1491,9 @@ function GraciasVerde({ venta, vertical }) {
   );
   return (
     <div className="fcp-anim" style={{ position: "absolute", inset: 0, zIndex: 70, background: T.verdeOscuro, color: "#FFFFFF", overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "center", boxSizing: "border-box", padding: vertical ? "150px 80px 80px" : "60px 80px 40px", animation: `fcpEntra .5s cubic-bezier(.2,.8,.2,1) both, ${salir}` }}>
-      {CRUCES.map(([x, d, dur, tam], k) => (
+      {navidad ? <Nevada cuantos={36} z={0} /> : null}
+      {navidad ? <div style={{ position: "absolute", top: 0, left: 0, right: 0 }}><Guirnalda alto={60} /></div> : null}
+      {!navidad && CRUCES.map(([x, d, dur, tam], k) => (
         <svg key={k} width={tam} height={tam} viewBox="0 0 24 24" aria-hidden="true" style={{ position: "absolute", left: `${x}%`, bottom: -60, opacity: 0, animation: `fcpSubeCruz ${dur}s linear ${d}s infinite` }}>
           <path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="#FFFFFF" />
         </svg>
@@ -1145,13 +1506,20 @@ function GraciasVerde({ venta, vertical }) {
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16, animation: "fcpAparece .6s ease-out 1s both" }}>
           {atendio ? (
             <>
-              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>¡Gracias por tu visita{nombre ? `, ${nombre}` : ""}!</div>
+              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>{navidad ? `¡Gracias${nombre ? `, ${nombre}` : ""}, y felices fiestas!` : `¡Gracias por tu visita${nombre ? `, ${nombre}` : ""}!`}</div>
               <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
+              {navidad ? (
+                <div className="fcp-regalos" aria-hidden="true">
+                  <Regalo className="r1" caja="#D62828" lazo="#FFC83D" />
+                  <Regalo className="r2" caja="#FFFFFF" lazo="#1E88E5" />
+                  <Regalo className="r3" caja="#FFC83D" lazo="#D62828" />
+                </div>
+              ) : null}
             </>
           ) : (
             <>
               <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
-              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>Que te mejores pronto. Aquí estamos para cuidarte.</div>
+              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>{navidad ? "¡Felices fiestas! Aquí estamos para cuidarte." : "Que te mejores pronto. Aquí estamos para cuidarte."}</div>
             </>
           )}
         </div>
@@ -1193,7 +1561,7 @@ function LogoOficial({ claro = false, alto = 44 }) {
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
-function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo }) {
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo, navidad }) {
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
   const protector = reposo && !conCuenta && !gracias;
   const franja = franjaDeLaSemana(extras, hoy);
@@ -1205,8 +1573,14 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
       <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: `height .7s ${curva}` }}>
-        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} />
+        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} />
+        {navidad ? <Nevada /> : null}
       </div>
+      {navidad ? (
+        <div style={{ position: "absolute", zIndex: 45, left: 0, right: 0, top: altoAnuncios - 50, pointerEvents: "none", transition: `top .7s ${curva}`, opacity: protector ? 0 : 1 }}>
+          <Guirnalda />
+        </div>
+      ) : null}
       <div style={{ position: "absolute", zIndex: 50, top: protector ? 44 : 32, left: 44, transition: "top .45s ease", filter: tema === "video" ? "drop-shadow(0 2px 10px rgba(0,0,0,.45))" : "none" }}>
         <LogoOficial claro={tema !== "claro"} alto={protector ? 68 : 56} />
       </div>
@@ -1220,7 +1594,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         </div>
         <MedicoBase extras={extras} reloj={reloj} />
       </div>
-      {gracias ? <GraciasVerde venta={venta} vertical /> : null}
+      {gracias ? <GraciasVerde venta={venta} vertical navidad={navidad} /> : null}
     </div>
   );
 }
@@ -1256,14 +1630,16 @@ const VOLUMEN_MUSICA = { reposo: 0.16, cobro: 0.055, gracias: 0.08 };
  * Música de marca: baja durante el cobro y sube en reposo. ?musica=0 la apaga.
  * Chrome solo deja sonar sin un clic si el acceso directo lleva --autoplay-policy=no-user-gesture-required.
  */
-function useMusica(modo) {
+const MUSICA = { normal: "/pantalla/farmacapital_brand_bed.mp3", navidad: "/pantalla/farmacapital_navidad_tarareo.mp3" };
+
+function useMusica(modo, navidad = false) {
   const audioRef = useRef(null);
   const activa = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get("musica") !== "0"; } catch (_) { return true; }
   }, []);
   useEffect(() => {
     if (!activa) return undefined;
-    const a = new Audio("/pantalla/farmacapital_brand_bed.mp3");
+    const a = new Audio(navidad ? MUSICA.navidad : MUSICA.normal);
     a.loop = true;
     a.volume = VOLUMEN_MUSICA.reposo;
     audioRef.current = a;
@@ -1277,7 +1653,7 @@ function useMusica(modo) {
       a.pause();
       audioRef.current = null;
     };
-  }, [activa]);
+  }, [activa, navidad]);
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
@@ -1431,7 +1807,9 @@ export default function PantallaCliente() {
   const extrasV = demo && !extras?.medico ? DEMO_EXTRAS : extras;
   const gracias = estadoV?.tipo === "venta_terminada";
   const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
-  useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo");
+  // Navidad: sola del 1 de diciembre al 6 de enero; ?tema=navidad o ?tema=normal para forzarla.
+  const navidad = useMemo(() => esTemporadaNavidad(hoy, temaForzado()), [hoy]);
+  useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo", navidad);
 
   // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
   const [reposo, setReposo] = useState(false);
@@ -1480,6 +1858,7 @@ export default function PantallaCliente() {
             venta={estadoV}
             servicios={servicios}
             reposo={reposo}
+            navidad={navidad}
           />
         </div>
       ) : (

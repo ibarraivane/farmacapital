@@ -69,3 +69,8 @@ Admin → **Banners** → «+ Nuevo banner» → Zona: **🖥 Pantalla del clien
 - Video: subir el mp4 a Storage (bucket `banners`) y pegar el enlace en el campo de video. La imagen sirve de portada.
 - Orden, activo y vigencia (desde / hasta) funcionan igual que en la tienda. La pantalla revisa los cambios cada 10 minutos.
 - Las promos del día salen solas de **Promociones → Promos de mostrador**.
+
+## Navidad (desde 15-dic-2026)
+- Se activa sola del 1 de diciembre al 6 de enero (fecha de México). Forzar: `?tema=navidad` o `?tema=normal`.
+- Qué cambia: nieve sobre los anuncios, serie de foquitos entre los anuncios y la parte de abajo, pieza «¡Felices fiestas!» (árbol hecho con las cruces de la marca) al inicio de la rotación, y el gracias con nieve y «felices fiestas».
+- Música: `public/pantalla/farmacapital_navidad_tarareo.mp3` (3:10, en bucle). Popurrí tarareado de villancicos de dominio público (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Noche de paz), sintetizado con `scripts/pantalla/tarareo_navidad.py` (numpy/scipy, sin muestras de terceros). Misma sonoridad que la música normal (-15 LUFS).
