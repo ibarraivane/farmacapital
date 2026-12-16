@@ -38,14 +38,17 @@ const mkBtnSmBlue = (C) => ({ padding:"4px 10px", borderRadius:6, cursor:"pointe
 const mkBtnSmGreen = (C) => ({ padding:"4px 10px", borderRadius:6, cursor:"pointer", background:C.greenDim, color:C.green, fontWeight:700, fontSize:11, border:`1px solid ${C.green}30` });
 const mkBtnSmRed = (C) => ({ padding:"4px 10px", borderRadius:6, cursor:"pointer", background:C.redDim, color:C.red, fontWeight:700, fontSize:11, border:`1px solid ${C.red}30` });
 
+// Solo para sembrar una base vacía; los precios reales viven en procedimientos_medicos
+// (y se sincronizan solos con los servicios SERV-* del POS). Valores al 16-dic-2026.
 const DEFAULT_PROCEDIMIENTOS = [
-  {nombre:"Toma de presión",precio:60},{nombre:"Glucometría",precio:80},
-  {nombre:"Inyección IM",precio:120},{nombre:"Inyección IV",precio:180},
-  {nombre:"Nebulización",precio:250},{nombre:"Curación simple",precio:200},
-  {nombre:"Curación compleja",precio:380},{nombre:"Sutura simple (1-3 pts)",precio:500},
-  {nombre:"Sutura compleja (4+ pts)",precio:750},{nombre:"Retiro de puntos",precio:150},
-  {nombre:"Vendaje",precio:200},{nombre:"Lavado de oído",precio:180},
-  {nombre:"Prueba de embarazo",precio:100},
+  {nombre:"Toma de presión",precio:30},{nombre:"Glucometría",precio:50},
+  {nombre:"Inyección IM",precio:40},{nombre:"Inyección IV",precio:200},
+  {nombre:"Nebulización",precio:100},{nombre:"Curación simple",precio:150},
+  {nombre:"Curación compleja",precio:350},{nombre:"Sutura simple (1-3 pts)",precio:500},
+  {nombre:"Sutura compleja (4+ pts)",precio:750},{nombre:"Retiro de puntos",precio:90},
+  {nombre:"Vendaje",precio:120},{nombre:"Lavado de oído",precio:150},
+  {nombre:"Prueba de embarazo",precio:60},{nombre:"Certificado médico",precio:100},
+  {nombre:"Oximetría",precio:30},{nombre:"Resumen clínico",precio:150},
 ];
 
 function parsePlantilla(raw) {
