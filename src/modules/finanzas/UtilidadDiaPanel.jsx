@@ -3,11 +3,12 @@ import { C_LIGHT } from "../../constants";
 import VentasGastosChart from "./VentasGastosChart";
 import {
   indexarDias, inicioMes, sumarDias, mismoDiaMesAnterior,
-  gastosFijosMes, resumenPeriodo, repartoDelDia, puntoEquilibrio,
+  gastosFijosMes, resumenPeriodo, repartoDelDia, equilibrioFinanzas, pisosDelPeriodo,
   ventaDia, costoDia, DIAS_MES_PROM, ventaParaGanar,
 } from "../../lib/finanzasDia";
 
 const fmt = (n) => `$${Math.round(Number(n) || 0).toLocaleString("es-MX")}`;
+const fmtK = (n) => { const v = Math.round(Number(n) || 0); return v >= 1000 ? `$${(v / 1000).toFixed(1)}k` : `$${v}`; };
 const pct = (x) => `${((Number(x) || 0) * 100).toFixed(0)}%`;
 
 function Fila({ label, value, col, bold, sub }) {
@@ -90,12 +91,10 @@ export default function UtilidadDiaPanel({ finanzas, hoy, incluirEspeciales = fa
     const espHoyVentas = rowHoy ? rowHoy.ventasEsp : 0;
     const espHoyCosto = rowHoy ? rowHoy.costoEsp : 0;
 
-    // Margen para el equilibrio: el de la venta normal (sin especiales), mes en curso + anterior.
-    const baseMargen = resumenPeriodo(idx, { desde: iniAnt, hasta: hoy, incluirEspeciales: false, fijosMes });
-    const margen = baseMargen.ventas > 0 ? baseMargen.margen : 0.3;
-    // La comisión de terminal se come parte del margen de lo cobrado con tarjeta.
-    const partTarjeta = baseMargen.ventas > 0 ? baseMargen.tarjeta / baseMargen.ventas : 0;
-    const eq = puntoEquilibrio({ fijosMes, margen: margen - partTarjeta * (pctTerminal / 100), tasaIsr: mes.tasaIsr });
+    // Mismo cálculo que el piso del Dashboard (margen normal, terminal e ISR del mes).
+    const eq = equilibrioFinanzas(finanzas, hoy);
+    const margen = eq.margen;
+    const pisos = pisosDelPeriodo({ eqDia: eq.dia, promDow: finanzas.ritmo?.prom_dow, hoy });
     const promDiaMes = mesSinEsp.dias > 0 ? mesSinEsp.ventas / mesSinEsp.dias : 0;
 
     let espVentas = 0, espCosto = 0;
@@ -108,7 +107,7 @@ export default function UtilidadDiaPanel({ finanzas, hoy, incluirEspeciales = fa
     return {
       idx, objetivos,
       fijosMes, fijosRegistrados, sinSueldo, fijosDia, mes, mesBase, mesAntAlDia, hoyDia,
-      margen, eq, promDiaMes, espVentas, espCosto, espHoyVentas, espHoyCosto, pctTerminal,
+      margen, eq, pisos, promDiaMes, espVentas, espCosto, espHoyVentas, espHoyCosto, pctTerminal,
       retirosLista: (Array.isArray(finanzas.retiros) ? finanzas.retiros : []).filter((r) => r.fecha >= ini),
       sugeridas: Array.isArray(finanzas.sugeridas) ? finanzas.sugeridas : [],
       umbral: Number(finanzas.umbral_especial) || 5000,
@@ -132,7 +131,7 @@ export default function UtilidadDiaPanel({ finanzas, hoy, incluirEspeciales = fa
       <VentasGastosChart
         idx={calc.idx} hoy={hoy} desdeMin={String(finanzas.desde || "").slice(0, 10) || null}
         incluirEspeciales={incluirEspeciales} fijosMes={calc.fijosMes} pctTerminal={calc.pctTerminal}
-        tasaIsr={mes.tasaIsr} eqDia={eq.dia}
+        tasaIsr={mes.tasaIsr} eqDia={eq.dia} promDow={finanzas.ritmo?.prom_dow}
       />
 
       {sinSueldo.length > 0 && (
@@ -180,6 +179,19 @@ export default function UtilidadDiaPanel({ finanzas, hoy, incluirEspeciales = fa
             value={fmt(Math.abs(promDiaMes - (eq.dia || 0)))}
             col={avanceEq >= 1 ? C.green : C.red} bold
           />
+          {calc.pisos && (
+            <div style={{ marginTop: 8, borderTop: `1px solid ${C.border}`, paddingTop: 6 }}>
+              <div style={{ fontSize: 11, color: C.textMid, marginBottom: 4 }}>Piso por día de la semana (según cómo vendes cada día):</div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, textAlign: "center", fontSize: 10 }}>
+                {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d, i) => (
+                  <div key={d}>
+                    <div style={{ color: C.textDim }}>{d}</div>
+                    <div style={{ color: C.text, fontWeight: 700 }}>{fmtK(calc.pisos.porDow[i + 1])}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div style={{ marginTop: 8, borderTop: `1px solid ${C.border}`, paddingTop: 6 }}>
             <div style={{ fontSize: 11, color: C.textMid, marginBottom: 2 }}>Para ganar además de cubrir gastos:</div>
             {calc.objetivos.map((o) => (

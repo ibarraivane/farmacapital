@@ -206,6 +206,47 @@ export function puntoEquilibrio({ fijosMes, margen, tasaIsr = 0.015 }) {
   return { mes: Math.round(mes), dia: Math.round(mes / DIAS_MES_PROM), contribucion: contrib };
 }
 
+/**
+ * Punto de equilibrio con los datos de admin_dashboard_finanzas.
+ * Margen de la venta normal (sin especiales) del mes anterior y el actual; la
+ * comisión de terminal se come parte del margen de lo cobrado con tarjeta; el
+ * ISR usa la tarifa RESICO del mes en curso. Mismo cálculo en el Dashboard y
+ * en el panel de utilidad, para que los dos digan la misma cifra.
+ */
+export function equilibrioFinanzas(finanzas, hoy) {
+  if (!finanzas || !hoy) return null;
+  const idx = indexarDias(finanzas.dias);
+  const sinSueldo = Array.isArray(finanzas.personal_sin_sueldo) ? finanzas.personal_sin_sueldo : [];
+  const fijosMes = gastosFijosMes(finanzas.fijos, sinSueldo, true);
+  const pctTerminal = finanzas.comision_tpv_pct != null && Number.isFinite(Number(finanzas.comision_tpv_pct))
+    ? Number(finanzas.comision_tpv_pct) : 3.5;
+  const ini = inicioMes(hoy);
+  const mes = resumenPeriodo(idx, { desde: ini, hasta: hoy, incluirEspeciales: true, fijosMes, pctTerminal });
+  const iniAnt = inicioMes(sumarDias(ini, -1));
+  const base = resumenPeriodo(idx, { desde: iniAnt, hasta: hoy, incluirEspeciales: false, fijosMes });
+  const margen = base.ventas > 0 ? base.margen : 0.3;
+  const partTarjeta = base.ventas > 0 ? base.tarjeta / base.ventas : 0;
+  const eq = puntoEquilibrio({ fijosMes, margen: margen - partTarjeta * (pctTerminal / 100), tasaIsr: mes.tasaIsr });
+  return { ...eq, margen, partTarjeta, fijosMes, pctTerminal, tasaIsr: mes.tasaIsr };
+}
+
+/**
+ * Piso de venta (punto de equilibrio) repartido por día de la semana con el
+ * historial: el lunes, que vende más, pide más; el jueves, menos. La semana
+ * suma 7 días de equilibrio y el mes, sus días con el mismo reparto.
+ */
+export function pisosDelPeriodo({ eqDia, promDow, hoy }) {
+  if (!(n(eqDia) > 0) || !hoy) return null;
+  const pesos = pesosSemana(promDow);
+  const semana = n(eqDia) * 7;
+  const ini = inicioMes(hoy);
+  let mes = 0;
+  for (let k = 0; k < diasEnMes(hoy); k += 1) mes += semana * pesos[diaSemanaIso(sumarDias(ini, k))];
+  const porDow = {};
+  for (let d = 1; d <= 7; d += 1) porDow[d] = r2(semana * pesos[d]);
+  return { dia: r2(semana * pesos[diaSemanaIso(hoy)]), semana: r2(semana), mes: r2(mes), porDow };
+}
+
 // ---------------------------------------------------------------- ritmo
 
 const HORA_ABRE = 8;
@@ -351,9 +392,12 @@ function etiquetaYmd(ymd, grano) {
  * Por día los gastos fijos se prorratean (la nómina se paga el viernes, pero
  * se gasta toda la semana); por semana y mes se usan los gastos registrados
  * cuando hay, o el prorrateo si el periodo no tiene ninguno.
- * `equilibrio` es la venta que cubre los gastos en ese periodo.
+ * `equilibrio` es la venta que cubre los gastos en ese periodo. Con `promDow`
+ * se reparte por día de la semana como el piso del Dashboard (la semana sigue
+ * sumando 7 días de equilibrio); sin él, cada día pesa igual.
  */
-export function serieVentasGastos(idx, { grano = "dia", hoy, incluirEspeciales = false, fijosMes = 0, pctTerminal = 0, tasaIsr = 0.015, eqDia = null, puntos = 30, desdeMin = null } = {}) {
+export function serieVentasGastos(idx, { grano = "dia", hoy, incluirEspeciales = false, fijosMes = 0, pctTerminal = 0, tasaIsr = 0.015, eqDia = null, promDow = null, puntos = 30, desdeMin = null } = {}) {
+  const pesos = promDow ? pesosSemana(promDow) : null;
   const buckets = [];
   if (grano === "dia") {
     for (let k = puntos - 1; k >= 0; k -= 1) { const d = sumarDias(hoy, -k); buckets.push([d, d]); }
@@ -378,9 +422,10 @@ export function serieVentasGastos(idx, { grano = "dia", hoy, incluirEspeciales =
     .filter(([ini, fin]) => !desdeMin || fin >= desdeMin)
     .map(([ini0, fin]) => {
       const ini = desdeMin && ini0 < desdeMin ? desdeMin : ini0;
-      let ventas = 0, costo = 0, gastosReg = 0, tarjeta = 0, dias = 0;
+      let ventas = 0, costo = 0, gastosReg = 0, tarjeta = 0, dias = 0, pesoEq = 0;
       for (const d of rangoYmd(ini, fin)) {
         dias += 1;
+        pesoEq += pesos ? pesos[diaSemanaIso(d)] * 7 : 1;
         const r = idx?.[d];
         if (!r) continue;
         ventas += ventaDia(r, incluirEspeciales);
@@ -395,7 +440,7 @@ export function serieVentasGastos(idx, { grano = "dia", hoy, incluirEspeciales =
         desde: ini, hasta: fin, label: etiquetaYmd(ini, grano), dias,
         ventas: r2(ventas), gastos: r2(gastos), costo: r2(costo), fijos: r2(fijos),
         ganancia: r2(ventas - gastos),
-        equilibrio: eqDia != null ? r2(n(eqDia) * dias) : null,
+        equilibrio: eqDia != null ? r2(n(eqDia) * pesoEq) : null,
       };
     });
 }
