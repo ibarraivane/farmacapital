@@ -22,15 +22,15 @@ function ruta(puntos) {
  * Ventas (azul) contra gastos (rojo) por día, semana o mes, con la línea del
  * punto de equilibrio (punteada). Arriba de la línea, la farmacia gana dinero.
  */
-export default function VentasGastosChart({ idx, hoy, desdeMin, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia }) {
+export default function VentasGastosChart({ idx, hoy, desdeMin, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia, promDow }) {
   const C = C_LIGHT;
   const [grano, setGrano] = useState("dia");
   const [sel, setSel] = useState(null);
   const g = GRANOS.find((x) => x.id === grano) || GRANOS[0];
 
   const serie = useMemo(() => serieVentasGastos(idx, {
-    grano, hoy, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia, puntos: g.puntos, desdeMin,
-  }), [idx, grano, hoy, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia, g.puntos, desdeMin]);
+    grano, hoy, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia, promDow, puntos: g.puntos, desdeMin,
+  }), [idx, grano, hoy, incluirEspeciales, fijosMes, pctTerminal, tasaIsr, eqDia, promDow, g.puntos, desdeMin]);
 
   const W = 720, H = 240, PL = 46, PR = 12, PT = 12, PB = 28;
   const maxY = Math.max(1, ...serie.flatMap((p) => [p.ventas, p.gastos, p.equilibrio || 0])) * 1.08;
@@ -68,7 +68,7 @@ export default function VentasGastosChart({ idx, hoy, desdeMin, incluirEspeciale
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", fontSize: 11, color: C.textMid, marginBottom: 6 }}>
         <span><span style={{ display: "inline-block", width: 14, height: 3, background: azul, verticalAlign: "middle", marginRight: 4 }} />Ventas</span>
         <span><span style={{ display: "inline-block", width: 14, height: 3, background: rojo, verticalAlign: "middle", marginRight: 4 }} />Gastos (costo + fijos + terminal + ISR)</span>
-        {eqPts && <span><span style={{ display: "inline-block", width: 14, borderTop: `2px dashed ${C.textMid}`, verticalAlign: "middle", marginRight: 4 }} />Punto de equilibrio</span>}
+        {eqPts && <span><span style={{ display: "inline-block", width: 14, borderTop: `2px dashed ${C.textMid}`, verticalAlign: "middle", marginRight: 4 }} />Piso (punto de equilibrio)</span>}
       </div>
 
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} role="img"
@@ -105,12 +105,13 @@ export default function VentasGastosChart({ idx, hoy, desdeMin, incluirEspeciale
           <span>Ventas <strong style={{ color: azul }}>{fmtK(punto.ventas)}</strong></span>
           <span>Gastos <strong style={{ color: rojo }}>{fmtK(punto.gastos)}</strong></span>
           <span>{punto.ganancia >= 0 ? "Ganancia" : "Pérdida"} <strong style={{ color: punto.ganancia >= 0 ? C.green : C.red }}>{fmtK(Math.abs(punto.ganancia))}</strong></span>
-          {punto.equilibrio != null && <span>Equilibrio <strong style={{ color: C.text }}>{fmtK(punto.equilibrio)}</strong></span>}
+          {punto.equilibrio != null && <span>Piso <strong style={{ color: C.text }}>{fmtK(punto.equilibrio)}</strong></span>}
         </div>
       )}
       <div style={{ marginTop: 6, fontSize: 10, color: C.textDim, lineHeight: 1.5 }}>
         Por día, los gastos fijos se reparten parejo; por semana y mes se usan los gastos registrados.
-        La línea de equilibrio ya incluye el sueldo del doctor y la comisión de terminal.
+        El piso es lo mínimo para salir tablas: incluye el sueldo del doctor y la comisión de terminal, y se
+        reparte por día de la semana como vendes normalmente (el lunes pide más, el jueves menos).
       </div>
     </div>
   );
