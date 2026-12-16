@@ -7,6 +7,7 @@ import { citaPagoOk } from "../../utils/consultaConstants";
 import { renglonesConAlergiaSinConfirmar, evaluarAlergiaMedicamento } from "../../utils/alergiaAlerta";
 import { SEGUIMIENTO_OPCIONES, fechaSeguimiento, etiquetaSeguimiento } from "../../utils/seguimientoCita";
 import { buildRecetaHtml, imprimirRecetaDirecto, validarRecetaMx } from "../../utils/recetaPrint";
+import { marcarRecetaImpresa } from "../../lib/recetaImpresa";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { parseMedsPrescritos, serializeMeds, uidFila as uid, filaDesdeProducto, filaLibre } from "../../utils/recetaFilas";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
@@ -534,17 +535,19 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
   const imprimirReceta = async () => {
     if (enviandoReceta) return;
     if (impresaRef.current?.html) {
-      imprimirRecetaDirecto(impresaRef.current.html);
+      if (imprimirRecetaDirecto(impresaRef.current.html)) marcarRecetaImpresa(impresaRef.current.id);
       return;
     }
     if (!recetaValida()) return;
     setEnviandoReceta(true);
     try {
-      const { folio } = await emitirReceta();
+      const { id, folio } = await emitirReceta();
       const html = buildRecetaHtml(optsReceta(folio));
-      impresaRef.current = { folio, html };
+      impresaRef.current = { id, folio, html };
       setPreviewHtml(html);
       const ok = imprimirRecetaDirecto(html);
+      // Ya salió en el consultorio: el mostrador la ve como «Impresa» y no la vuelve a imprimir.
+      if (ok) marcarRecetaImpresa(id);
       showToast(
         ok
           ? `Receta ${folio} lista para imprimir. También está en farmacia para surtir.`

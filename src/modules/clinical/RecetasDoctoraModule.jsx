@@ -6,6 +6,7 @@ import { renglonesConAlergiaSinConfirmar } from "../../utils/alergiaAlerta";
 import { MSG_CONTROLADO, esControlado } from "../../utils/recetaBuscador";
 import { serializeMeds, filaDesdeProducto, filaLibre, fraseFila } from "../../utils/recetaFilas";
 import { buildRecetaHtml, imprimirRecetaDirecto, validarRecetaMx } from "../../utils/recetaPrint";
+import { marcarRecetaImpresa } from "../../lib/recetaImpresa";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { hoyISOMexico } from "../../lib/fecha";
 import BuscadorMedicamentoPanel from "./BuscadorMedicamentoPanel";
@@ -348,17 +349,19 @@ export default function RecetasDoctoraModule({ usuario }) {
   const imprimirReceta = async () => {
     if (enviando) return;
     if (impresaRef.current?.html) {
-      imprimirRecetaDirecto(impresaRef.current.html);
+      if (imprimirRecetaDirecto(impresaRef.current.html)) marcarRecetaImpresa(impresaRef.current.id);
       return;
     }
     if (!recetaValida()) return;
     setEnviando(true);
     try {
-      const { folio } = await emitir();
+      const { id, folio } = await emitir();
       const html = buildRecetaHtml(optsReceta(folio));
-      impresaRef.current = { folio, html };
+      impresaRef.current = { id, folio, html };
       setPreviewHtml(html);
       const ok = imprimirRecetaDirecto(html);
+      // Ya salió en el consultorio: el mostrador la ve como «Impresa» y no la vuelve a imprimir.
+      if (ok) marcarRecetaImpresa(id);
       despuesDeEmitir();
       showToast(
         ok
