@@ -904,7 +904,7 @@ function iniciales(nombre) {
 }
 
 /** Fotos recortadas (PNG/WebP con fondo transparente) de los médicos, por una palabra de su nombre. */
-const FOTOS_MEDICO = [{ clave: "andrik", src: "/pantalla/medico-andrik.webp" }];
+const FOTOS_MEDICO = [{ clave: "andrik", src: "/pantalla/medico-andrik.webp?v=2" }];
 
 function fotoDelMedico(nombre) {
   const n = String(nombre || "").toLowerCase();
