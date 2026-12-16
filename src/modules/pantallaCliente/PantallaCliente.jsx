@@ -693,6 +693,33 @@ const ANIM_CSS = `
 .fcp-regalos .r2 .tapa, .fcp-regalos .r2 .chispas { animation-delay: 2.9s; }
 .fcp-regalos .r3 .tapa, .fcp-regalos .r3 .chispas { animation-delay: 3.6s; }
 
+
+/* ---------- Consulta con foto del médico ---------- */
+@keyframes fcpFotoSube { from { opacity: 0; transform: translateY(10%) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes fcpRespira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.015); } }
+@keyframes fcpHalo { from { opacity: 0; transform: scale(.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes fcpGira { to { transform: rotate(360deg); } }
+@keyframes fcpCruzFlota { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(calc(-2.4 * var(--u))) rotate(14deg); } }
+.fcpv-consulta.con-foto .titulo { margin-top: calc(3 * var(--u)); }
+.fcpv-consulta.con-foto .escena { position: relative; height: calc(54 * var(--u)); margin-top: calc(-6 * var(--u)); z-index: 1; }
+.fcpv-consulta.con-foto .halo { position: absolute; right: calc(-1 * var(--u)); bottom: calc(2 * var(--u)); width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #3d86ff 0%, #0d65eb 45%, #054abc 100%); box-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) #054abc40; animation: fcpHalo .8s .2s cubic-bezier(.2,.8,.2,1) both; }
+.fcpv-consulta.con-foto .anillo { position: absolute; right: calc(-5 * var(--u)); bottom: calc(-2 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; border: calc(.5 * var(--u)) dashed #0d65eb55; animation: fcpGira 40s linear infinite, fcpFade .6s .6s both; }
+.fcpv-consulta.con-foto .foto { position: absolute; right: calc(-3 * var(--u)); bottom: calc(-7 * var(--u)); height: calc(60 * var(--u)); width: auto; transform-origin: 50% 100%; animation: fcpFotoSube 1s .45s cubic-bezier(.2,.8,.2,1) both; filter: drop-shadow(0 calc(1.4 * var(--u)) calc(2.4 * var(--u)) #00153433); }
+.fcpv-consulta.con-foto .cruz-flota { position: absolute; width: calc(5 * var(--u)); height: calc(5 * var(--u)); animation: fcpCruzFlota 3.6s ease-in-out infinite, fcpFade .5s 1s both; }
+.fcpv-consulta.con-foto .cruz-flota.c1 { right: calc(46 * var(--u)); top: calc(14 * var(--u)); }
+.fcpv-consulta.con-foto .cruz-flota.c2 { right: calc(2 * var(--u)); top: calc(4 * var(--u)); width: calc(4 * var(--u)); animation-delay: .8s, 1.1s; }
+.fcpv-consulta.con-foto .cruz-flota.c3 { right: calc(42 * var(--u)); top: calc(30 * var(--u)); width: calc(3.4 * var(--u)); animation-delay: 1.6s, 1.2s; }
+.fcpv-consulta.con-foto .precio-bloque { position: absolute; left: 0; top: calc(15 * var(--u)); display: flex; flex-direction: column; z-index: 2; }
+.fcpv-consulta.con-foto .precio { font-size: calc(19 * var(--u)); }
+.fcpv-consulta.con-foto .por { margin: calc(1.6 * var(--u)) 0 0 calc(1 * var(--u)); font-size: calc(3.6 * var(--u)); }
+.fcpv-consulta.con-foto .tarjeta { position: relative; z-index: 3; background: #ffffff; border-radius: calc(3.6 * var(--u)); padding: calc(3.4 * var(--u)) calc(4 * var(--u)); box-shadow: 0 calc(1.8 * var(--u)) calc(6 * var(--u)) #0015341f; display: flex; flex-direction: column; gap: calc(2.4 * var(--u)); }
+.fcpv-consulta.con-foto .tarjeta .nom { font-size: calc(5 * var(--u)); }
+.fcpv-consulta.con-foto .horas { display: grid; grid-template-columns: 1fr 1fr; gap: calc(2 * var(--u)); border-top: 1px solid #e6ecf5; padding-top: calc(2.4 * var(--u)); }
+.fcpv-consulta.con-foto .horas div { display: flex; flex-direction: column; gap: calc(.4 * var(--u)); }
+.fcpv-consulta.con-foto .horas span { font-size: calc(2.6 * var(--u)); color: #5b6b82; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.fcpv-consulta.con-foto .horas b { font-size: calc(3.6 * var(--u)); font-weight: 900; white-space: nowrap; }
+.fcpv-consulta.con-foto .cta { margin-top: calc(3.4 * var(--u)); }
+
 @media (prefers-reduced-motion: reduce) {
   .fcp-anim, .fcp-anim *, .fcpv-pieza, .fcpv-pieza * { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; }
 }
@@ -876,9 +903,58 @@ function iniciales(nombre) {
   return ((partes[0]?.[0] || "") + (partes[1]?.[0] || "")).toUpperCase() || "+";
 }
 
-function PiezaConsulta({ extras, navidad }) {
+/** Fotos recortadas (PNG/WebP con fondo transparente) de los médicos, por una palabra de su nombre. */
+const FOTOS_MEDICO = [{ clave: "andrik", src: "/pantalla/medico-andrik.webp" }];
+
+function fotoDelMedico(nombre) {
+  const n = String(nombre || "").toLowerCase();
+  return FOTOS_MEDICO.find((f) => n.includes(f.clave))?.src || "";
+}
+
+/** Consulta con la foto del médico: foto recortada sobre un círculo de marca, tarjeta con nombre y horario. */
+function PiezaConsultaFoto({ extras, navidad, nombre, foto }) {
+  const medico = extras?.medico;
+  const [rota, setRota] = useState(false);
+  if (rota) return <PiezaConsulta extras={extras} navidad={navidad} sinFoto />;
+  return (
+    <div className="fcpv-pieza fcpv-consulta con-foto">
+      <div className="fcpv-safe">
+        <div className="chip a1"><i />Consultorio médico{navidad ? <Acebo className="acebo-chip" /> : null}</div>
+        <div className="titulo a2">CONSULTA<br />MÉDICA</div>
+        <div className="escena">
+          <div className="halo" />
+          <div className="anillo" />
+          <svg className="cruz-flota c1" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#02A158" /></svg>
+          <svg className="cruz-flota c2" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#0d65eb" /></svg>
+          <svg className="cruz-flota c3" viewBox="0 0 24 24" aria-hidden="true"><path d={CRUZ_PATH} fill="#7fb2ff" /></svg>
+          <img className="foto" src={foto} alt={nombre} onError={() => setRota(true)} />
+          <div className="precio-bloque a2">
+            <span className="precio">{extras?.consulta ? sinCentavos(extras.consulta.precio) : "$80"}</span>
+            <span className="por">por consulta</span>
+          </div>
+        </div>
+        <div className="tarjeta a3">
+          <div className="quien">
+            <div className="nom">{nombre}</div>
+            <div className="esp">{medico?.especialidad || "Medicina general"}</div>
+          </div>
+          <div className="horas">
+            {HORARIO_MEDICO_TEXTO.map((h) => (
+              <div key={h.dias}><span>{h.corto}</span><b>{h.horas.replace(" a ", " – ")}</b></div>
+            ))}
+          </div>
+        </div>
+        <div className="cta a4"><span>Pregunta en mostrador</span><b>→</b></div>
+      </div>
+    </div>
+  );
+}
+
+function PiezaConsulta({ extras, navidad, sinFoto = false }) {
   const medico = extras?.medico;
   const nombre = medico?.nombre ? nombreMedicoPantalla(medico.nombre) : "";
+  const foto = sinFoto ? "" : fotoDelMedico(medico?.nombre);
+  if (foto && nombre) return <PiezaConsultaFoto extras={extras} navidad={navidad} nombre={nombre} foto={foto} />;
   return (
     <div className="fcpv-pieza fcpv-consulta">
       <div className="fcpv-safe">
