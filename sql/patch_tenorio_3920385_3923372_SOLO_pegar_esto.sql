@@ -12,9 +12,11 @@ rollback;
 -- ========== Tenorio 3920385 · 11-dic-2026 · pedido farmaterventas 0563380 ==========
 -- Cliente 20077 Palillero Ventura Luis Angel. Ref 2197580. Ruta Puebla. 1 caja.
 -- Factura subtotal 2019.75, IVA 0.00, total 2019.75. Portal 2019.79: se usan importes de factura.
--- Cola: 13 renglones, subtotal encolado 1944.32.
--- Fuera de cola: RACECADOTRILO 100MG CAP C/9 *MVE* qty 1 importe 75.43.
--- La clave impresa se lee 7503045738410 y no pasa digito verificador. No se inventa el EAN.
+-- Cola: 14 renglones, subtotal encolado 2019.75.
+-- Racecadotrilo: la clave de la factura 7503045738410 no pasa verificador.
+-- El EAN de la caja es 7503045798480.
+-- Si 3920385 ya tiene renglones confirmados, este archivo no los pisa.
+-- En la base viva esa caja va en sql/patch_tenorio_3920385_racecadotrilo_SOLO_pegar_esto.sql.
 -- Costo = importe / cantidad, sin IVA. Lote de la factura. Caducidad null.
 -- 8 altas stock 0. 5 ya estaban: solo costo / ficha vacia, no PVP.
 -- Nombres de ficha, no del ticket.
@@ -62,7 +64,8 @@ insert into _fc_tn_3920385 (
   (10, '7503049078779', 'FC-49078779', 'Candesartán 16 mg', 'CANDESARTAN CILEXETILO 16MG TAB C/28 *AVI*', 1, 339.13, 543, 'generico', 'Hipertensión', 'Cardiovascular', 'Tabletas', 'Avivia', 'Avivia Pharma', 'Caja con 28 tabletas', 'Candesartán cilexetilo', '16 mg', true, false, null, '262617'),
   (11, '7502227426449', 'FC-7426449', 'Nesajar 100/300 mg C/16', 'NESAJAR 100/300MG CAP C/16 *GLP*', 3, 97.34, 170, 'generico', 'Respiratorio', null, 'Capsula', 'Nesajar', 'GELPHARMA', 'C/16 capsulas', 'Pinaverio bromuro; Dimeticona', '100 mg / 300 mg', false, true, null, '262124'),
   (12, '7506412100268', 'FC-12100268', 'Lercanidipino 10 mg', 'LERCANIDIPINO 10MG TAB C/10 *ULT*', 1, 96.40, 155, 'generico', 'Hipertensión', 'Cardiovascular', 'Tabletas', 'Ultra', 'Ultra', 'Caja con 10 tabletas', 'Lercanidipino', '10 mg', true, false, null, '193807'),
-  (13, '7506412100275', 'FC-12100275', 'Lercanidipino 10 mg', 'LERCANIDIPINO 10MG TAB C/30 *ULT*', 1, 187.07, 300, 'generico', 'Hipertensión', 'Cardiovascular', 'Tabletas', 'Ultra', 'Ultra', 'Caja con 30 tabletas', 'Lercanidipino', '10 mg', true, false, null, '193807');
+  (13, '7506412100275', 'FC-12100275', 'Lercanidipino 10 mg', 'LERCANIDIPINO 10MG TAB C/30 *ULT*', 1, 187.07, 300, 'generico', 'Hipertensión', 'Cardiovascular', 'Tabletas', 'Ultra', 'Ultra', 'Caja con 30 tabletas', 'Lercanidipino', '10 mg', true, false, null, '193807'),
+  (14, '7503045798480', 'FC-45798480', 'Racecadotrilo 100 mg', 'RACECADOTRILO 100MG CAP C/9 *MVE*', 1, 75.43, 121, 'generico', 'Gastro', 'Gastro', 'Cápsulas', 'Maver', 'Maver', 'Caja con 9 cápsulas', 'Racecadotrilo', '100 mg', true, false, null, null);
 
 insert into public.productos (
   nombre, sku, codigo_barras, categoria, subcategoria, tipo, descripcion,
@@ -159,9 +162,9 @@ select
   'Farmaceuticos Tenorio',
   '3920385',
   '2026-12-11',
-  1944.32,
+  2019.75,
   'borrador',
-  'Factura Farmaceuticos Tenorio folio 3920385 · 11-dic-2026 09:20 · pedido farmaterventas 0563380 · cliente 20077 Palillero Ventura · ref 2197580 · ruta Puebla · 1 caja · factura subtotal 2019.75 · en cola 1944.32 · NO encolado racecadotrilo 100 mg C/9 Maver qty 1 importe 75.43: clave leida 7503045738410 no pasa digito verificador · cola Recibir, stock al confirmar pistola y MMAA'
+  'Factura Farmaceuticos Tenorio folio 3920385 · 11-dic-2026 09:20 · pedido farmaterventas 0563380 · cliente 20077 Palillero Ventura · ref 2197580 · ruta Puebla · 1 caja · factura subtotal 2019.75 · en cola 2019.75 · racecadotrilo EAN caja 7503045798480 · cola Recibir, stock al confirmar pistola y MMAA'
 where not exists (
   select 1 from public.recepciones
   where folio = '3920385'
@@ -170,21 +173,31 @@ where not exists (
 
 update public.recepciones
 set
-  total_ticket = 1944.32,
+  total_ticket = 2019.75,
   fecha = '2026-12-11',
   proveedor = 'Farmaceuticos Tenorio',
-  notas = 'Factura Farmaceuticos Tenorio folio 3920385 · 11-dic-2026 09:20 · pedido farmaterventas 0563380 · cliente 20077 Palillero Ventura · ref 2197580 · ruta Puebla · 1 caja · factura subtotal 2019.75 · en cola 1944.32 · NO encolado racecadotrilo 100 mg C/9 Maver qty 1 importe 75.43: clave leida 7503045738410 no pasa digito verificador · cola Recibir, stock al confirmar pistola y MMAA',
+  notas = 'Factura Farmaceuticos Tenorio folio 3920385 · 11-dic-2026 09:20 · pedido farmaterventas 0563380 · cliente 20077 Palillero Ventura · ref 2197580 · ruta Puebla · 1 caja · factura subtotal 2019.75 · en cola 2019.75 · racecadotrilo EAN caja 7503045798480 · cola Recibir, stock al confirmar pistola y MMAA',
   updated_at = now()
 where folio = '3920385'
   and coalesce(proveedor, '') ilike '%tenorio%'
-  and estado = 'borrador';
+  and estado = 'borrador'
+  and not exists (
+    select 1 from public.recepcion_items i
+    where i.recepcion_id = recepciones.id
+      and i.confirmado
+  );
 
 delete from public.recepcion_items i
 using public.recepciones r
 where i.recepcion_id = r.id
   and r.folio = '3920385'
   and coalesce(r.proveedor, '') ilike '%tenorio%'
-  and r.estado = 'borrador';
+  and r.estado = 'borrador'
+  and not exists (
+    select 1 from public.recepcion_items c
+    where c.recepcion_id = r.id
+      and c.confirmado
+  );
 
 insert into public.recepcion_items (
   recepcion_id, producto_id, codigo_escaneado, nombre_snapshot,
@@ -217,6 +230,11 @@ join public.recepciones r
   on r.folio = '3920385'
  and coalesce(r.proveedor, '') ilike '%tenorio%'
  and r.estado = 'borrador'
+ and not exists (
+   select 1 from public.recepcion_items c
+   where c.recepcion_id = r.id
+     and c.confirmado
+ )
 left join lateral (
   select coalesce(
     public.fc_buscar_producto_escaneo(t.ean),
