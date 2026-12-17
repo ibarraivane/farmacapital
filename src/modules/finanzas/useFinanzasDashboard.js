@@ -8,8 +8,8 @@ import { inicioMes, sumarDias } from "../../lib/finanzasDia";
  * Datos de utilidad, especiales y ritmo para el Dashboard
  * (RPC admin_dashboard_finanzas, solo lectura). Trae seis meses para la
  * gráfica de ventas contra gastos y el comparativo con el mes pasado.
- * Si el RPC aún no existe en la base, regresa `finanzas: null` y el
- * Dashboard sigue como antes.
+ * Si el RPC falla, reintenta dos veces y conserva los últimos datos;
+ * si nunca cargaron, regresa `finanzas: null` y `error` para avisar.
  */
 export default function useFinanzasDashboard({ activo = true, recargarKey = 0 } = {}) {
   const [finanzas, setFinanzas] = useState(null);
@@ -20,27 +20,35 @@ export default function useFinanzasDashboard({ activo = true, recargarKey = 0 } 
     const tok = sessionStorage.getItem("farmacapital_session_token");
     if (!activo || !tok) { setFinanzas(null); return; }
     setLoading(true);
-    try {
-      const hoy = hoyISOMexico();
-      // Seis meses atrás: alcanza para la gráfica por mes y el comparativo.
-      let desde = inicioMes(hoy);
-      for (let k = 0; k < 6; k += 1) desde = inicioMes(sumarDias(desde, -1));
-      const { data, error: err } = await supabase.rpc("admin_dashboard_finanzas", {
-        p_session_token: tok,
-        p_desde: desde,
-      });
-      if (err) throw err;
-      const obj = parseRpcJsonObject(data);
-      if (!obj || obj.success === false) throw new Error(obj?.error || "Sin datos de finanzas");
-      setFinanzas(obj);
-      setError(null);
-    } catch (e) {
-      console.warn("[Dashboard] finanzas:", e?.message || e);
-      setFinanzas(null);
-      setError(e?.message || String(e));
-    } finally {
-      setLoading(false);
+    const hoy = hoyISOMexico();
+    // Seis meses atrás: alcanza para la gráfica por mes y el comparativo.
+    let desde = inicioMes(hoy);
+    for (let k = 0; k < 6; k += 1) desde = inicioMes(sumarDias(desde, -1));
+    // Si la base tarda (se cancela por tiempo cuando hay mucha carga), se
+    // reintenta dos veces antes de rendirse, y nunca se borran los números
+    // que ya estaban en pantalla.
+    let ultimoError = null;
+    for (let intento = 0; intento < 3; intento += 1) {
+      if (intento > 0) await new Promise((r) => setTimeout(r, 1500 * intento));
+      try {
+        const { data, error: err } = await supabase.rpc("admin_dashboard_finanzas", {
+          p_session_token: tok,
+          p_desde: desde,
+        });
+        if (err) throw err;
+        const obj = parseRpcJsonObject(data);
+        if (!obj || obj.success === false) throw new Error(obj?.error || "Sin datos de finanzas");
+        setFinanzas(obj);
+        setError(null);
+        setLoading(false);
+        return;
+      } catch (e) {
+        ultimoError = e;
+        console.warn(`[Dashboard] finanzas (intento ${intento + 1}):`, e?.message || e);
+      }
     }
+    setError(ultimoError?.message || String(ultimoError));
+    setLoading(false);
   }, [activo]);
 
   useEffect(() => { cargar(); }, [cargar, recargarKey]);

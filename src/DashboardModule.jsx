@@ -410,7 +410,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
   useEffect(() => {
     try { localStorage.setItem("farmacapital_dashboard_incluir_especiales", incluirEspeciales ? "1" : "0"); } catch { /* sin storage */ }
   }, [incluirEspeciales]);
-  const { finanzas, marcarVentaEspecial, marcarProductoEspecial, clasificarRetiro } = useFinanzasDashboard({ activo: !soloTransacciones && rolEsAdmin(usuario?.rol) });
+  const { finanzas, error: finanzasError, loading: finanzasLoading, recargar: recargarFinanzas, marcarVentaEspecial, marcarProductoEspecial, clasificarRetiro } = useFinanzasDashboard({ activo: !soloTransacciones && rolEsAdmin(usuario?.rol) });
   const inversionTotal = useMemo(() => sumCapexMontos(capexLineas), [capexLineas]);
   const puedeEditarCapex = rolEsAdmin(usuario?.rol);
 
@@ -1304,6 +1304,17 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
             style={{padding:"4px 10px",borderRadius:999,border:`1px solid ${C.border}`,background:incluirEspeciales?C.amber+"22":C.card,color:C.text,cursor:"pointer",fontSize:11,fontWeight:700}}
           >
             {incluirEspeciales ? "Con pedidos especiales" : "Sin pedidos especiales"} · cambiar
+          </button>
+        )}
+        {!finanzas && finanzasError && (
+          <button
+            type="button"
+            onClick={() => recargarFinanzas()}
+            disabled={finanzasLoading}
+            title="La utilidad y el botón de pedidos especiales no cargaron"
+            style={{padding:"4px 10px",borderRadius:999,border:`1px solid ${C.border}`,background:C.card,color:C.textDim,cursor:finanzasLoading?"wait":"pointer",fontSize:11,fontWeight:700}}
+          >
+            {finanzasLoading ? "Cargando utilidad…" : "No cargó la utilidad · reintentar"}
           </button>
         )}
       </div>
