@@ -82,10 +82,34 @@ export function oracionCapitalizada(t) {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
+const RE_DOSIS =
+  /\d+(?:[.,]\d+)?\s*(?:mg|mcg|µg|ug|gr|g|ml|l|ui|meq|%)(?:\s*\/\s*\d*(?:[.,]\d+)?\s*(?:mg|mcg|gr|g|ml|dl|l))?(?![a-záéíóúñ])/gi;
+
+/**
+ * «Albendazol 200 mg» → «Albendazol». La dosis va en la tarjeta, no en el título del grupo
+ * (el servidor ya agrupa sin dosis con fn_grupo_principio_activo).
+ */
+export function quitarDosis(t) {
+  const original = String(t || "").trim();
+  const s = original
+    .replace(RE_DOSIS, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.])/g, "$1")
+    .replace(/[\s,;./+-]+$/, "")
+    .trim();
+  return s || original;
+}
+
+/** Principio activo sin dosis y en oración, para la etiqueta de una tarjeta de alternativa. */
+export function etiquetaPrincipio(item) {
+  const p = quitarDosis(item?.principio_activo);
+  return p ? oracionCapitalizada(p) : "";
+}
+
 /** Primera forma bien escrita del grupo (con acentos, no toda en mayúsculas), en oración. */
 export function etiquetaGrupo(items) {
   const nombres = (Array.isArray(items) ? items : [])
-    .map((it) => String(it?.principio_activo || "").trim())
+    .map((it) => quitarDosis(it?.principio_activo))
     .filter(Boolean);
   if (!nombres.length) return SIN_PRINCIPIO;
   const conAcento = nombres.find((n) => /[áéíóúñü]/i.test(n) && !esTodoMayusculas(n));
@@ -242,6 +266,55 @@ export function agruparPorPrincipio(items) {
   const sinPrincipio = lista.filter((g) => g.sinPrincipioCatalogo);
   const conPrincipio = lista.filter((g) => !g.sinPrincipioCatalogo);
   return [...conPrincipio, ...sinPrincipio];
+}
+
+export const NOTA_MISMA_CLASE =
+  "No es el mismo medicamento: la dosis y las indicaciones cambian. La elección es del médico.";
+export const NOTA_COMBINADOS = "Vienen combinados con otro principio activo.";
+
+/**
+ * Secciones de alternativas bajo el grupo elegido (empleado_alternativas_medicamento_receta).
+ * @param {{ clase?: {atc:string,nombre:string}|null, combinados?: object[], misma_clase?: object[] }} data
+ * @param {{ principio?: string, excluirIds?: (number|string)[] }} [opts]
+ * @returns {{ tipo: "combinado"|"misma_clase", titulo: string, clase: string|null, nota: string, items: object[] }[]}
+ */
+export function seccionesAlternativas(data, { principio = "", excluirIds = [] } = {}) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return [];
+  const fuera = new Set((excluirIds || []).map(Number));
+  const limpia = (arr) =>
+    (Array.isArray(arr) ? arr : []).filter((it) => it && it.id != null && !fuera.has(Number(it.id)));
+  const nombre = String(principio || "").trim();
+  const enTexto = nombre && !esTodoMayusculas(nombre) ? nombre.charAt(0).toLowerCase() + nombre.slice(1) : nombre.toLowerCase();
+  const out = [];
+  const combinados = limpia(data.combinados);
+  if (combinados.length) {
+    out.push({
+      tipo: "combinado",
+      titulo: enTexto ? `También contienen ${enTexto}` : "También lo contienen",
+      clase: null,
+      nota: NOTA_COMBINADOS,
+      items: combinados,
+    });
+  }
+  const clase = data.clase && String(data.clase.nombre || "").trim() ? String(data.clase.nombre).trim() : null;
+  const misma = clase ? limpia(data.misma_clase) : [];
+  if (misma.length) {
+    out.push({
+      tipo: "misma_clase",
+      titulo: "Otras opciones de la misma clase",
+      clase,
+      nota: NOTA_MISMA_CLASE,
+      items: misma,
+    });
+  }
+  return out;
+}
+
+/** El grupo elegido no tiene existencia, pero alguna alternativa sí. */
+export function hayAlternativaConExistencia(itemsGrupo, secciones) {
+  const sinExistencia = (Array.isArray(itemsGrupo) ? itemsGrupo : []).every((it) => !(Number(it?.existencia) > 0));
+  if (!sinExistencia) return false;
+  return (secciones || []).some((s) => s.items.some((it) => Number(it?.existencia) > 0));
 }
 
 /**

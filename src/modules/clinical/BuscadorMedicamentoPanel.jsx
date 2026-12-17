@@ -8,14 +8,17 @@ import {
   agruparPorPrincipio,
   esControlado,
   etiquetaCaducidad,
+  etiquetaPrincipio,
   fechaCaducidadCorta,
+  hayAlternativaConExistencia,
   lineaConcentracionForma,
+  seccionesAlternativas,
   sugerenciasPorCaducar,
   textoContenido,
 } from "../../utils/recetaBuscador";
 import { AMBAR, AMBAR_BG, C, INK, JADE, ROJO, ROJO_BG } from "./fichaTema";
 
-function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSeleccionar, onElegir }) {
+function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSeleccionar, onElegir, principioEtiqueta = "" }) {
   const cad = etiquetaCaducidad(item);
   const controlado = esControlado(item);
   const sinContenido = !String(item.contenido || "").trim();
@@ -46,6 +49,24 @@ function TarjetaPresentacion({ item, seleccionada, yaEnReceta, alergia, onSelecc
         minWidth: 0,
       }}
     >
+      {principioEtiqueta && (
+        <div
+          style={{
+            alignSelf: "flex-start",
+            maxWidth: "100%",
+            fontSize: 11,
+            fontWeight: 800,
+            color: INK,
+            background: C.bg,
+            border: `1px solid ${C.border}`,
+            borderRadius: 6,
+            padding: "2px 8px",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {principioEtiqueta}
+        </div>
+      )}
       <div style={{ display: "flex", justifyContent: "space-between", gap: 6, alignItems: "flex-start" }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: INK, minWidth: 0, overflowWrap: "anywhere" }}>
           {item.marca || item.nombre}
@@ -137,6 +158,7 @@ export default function BuscadorMedicamentoPanel({
   const [grupoSel, setGrupoSel] = useState(null);
   const [forma, setForma] = useState("");
   const [itemSel, setItemSel] = useState(null);
+  const [alternativas, setAlternativas] = useState(null);
   const inputWrap = useRef(null);
 
   useEffect(() => {
@@ -228,6 +250,42 @@ export default function BuscadorMedicamentoPanel({
     setForma("");
     setItemSel(null);
   }, [grupoSel]);
+
+  // Alternativas del grupo elegido: combinados que lo contienen y otros principios de la misma clase.
+  useEffect(() => {
+    setAlternativas(null);
+    if (!open || !grupoSel) return undefined;
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    if (!tok) return undefined;
+    let cancelado = false;
+    const h = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("empleado_alternativas_medicamento_receta", {
+        p_session_token: tok,
+        p_grupo: grupoSel,
+        p_limit: 12,
+      });
+      if (cancelado) return;
+      if (error) {
+        console.warn("[buscador] alternativas:", error);
+        return;
+      }
+      setAlternativas(data && typeof data === "object" && !Array.isArray(data) ? data : null);
+    }, 150);
+    return () => {
+      cancelado = true;
+      clearTimeout(h);
+    };
+  }, [open, grupoSel]);
+
+  const secciones = useMemo(
+    () =>
+      seccionesAlternativas(alternativas, {
+        principio: grupoActivo?.principio || "",
+        excluirIds: (grupoActivo?.items || []).map((it) => it.id),
+      }),
+    [alternativas, grupoActivo],
+  );
+  const avisoSinExistencia = grupoActivo ? hayAlternativaConExistencia(grupoActivo.items, secciones) : false;
 
   const sugeridaId = itemsVisibles[0]?.id ?? null;
   const seleccionId = itemSel != null && itemsVisibles.some((i) => i.id === itemSel) ? itemSel : sugeridaId;
@@ -457,6 +515,23 @@ export default function BuscadorMedicamentoPanel({
                   )}
                 </div>
                 <div style={{ flex: 1, overflowY: "auto", padding: 16 }}>
+                  {avisoSinExistencia && (
+                    <div
+                      data-testid="aviso-sin-existencia"
+                      style={{
+                        marginBottom: 12,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: AMBAR_BG,
+                        border: `1px solid ${AMBAR}`,
+                        color: AMBAR,
+                        fontSize: 12,
+                        fontWeight: 700,
+                      }}
+                    >
+                      No hay existencia de {grupoActivo.principio}. Abajo hay otras opciones con existencia.
+                    </div>
+                  )}
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, alignItems: "start" }}>
                     {itemsVisibles.map((it) => (
                       <TarjetaPresentacion
@@ -475,6 +550,43 @@ export default function BuscadorMedicamentoPanel({
                       La primera tarjeta es solo una sugerencia (lo que vence antes y hay en existencia). La elección siempre es del médico.
                     </p>
                   )}
+                  {secciones.map((s) => (
+                    <section
+                      key={s.tipo}
+                      data-testid={`alternativas-${s.tipo}`}
+                      style={{ marginTop: 20, paddingTop: 14, borderTop: `1px solid ${C.border}` }}
+                    >
+                      <div style={{ fontSize: 15, fontWeight: 800, color: INK }}>
+                        {s.titulo}
+                        {s.clase && <span style={{ fontWeight: 600, color: C.textMid }}> · {s.clase}</span>}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          marginTop: 2,
+                          marginBottom: 10,
+                          color: s.tipo === "misma_clase" ? AMBAR : C.textMid,
+                          fontWeight: s.tipo === "misma_clase" ? 700 : 500,
+                        }}
+                      >
+                        {s.nota}
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, alignItems: "start" }}>
+                        {s.items.map((it) => (
+                          <TarjetaPresentacion
+                            key={`${s.tipo}-${it.id}`}
+                            item={it}
+                            principioEtiqueta={etiquetaPrincipio(it)}
+                            seleccionada={itemSel === it.id}
+                            yaEnReceta={enReceta.has(Number(it.id))}
+                            alergia={evaluarAlergiaMedicamento(alergias, { nombre: it.nombre, principio_activo: it.principio_activo })}
+                            onSeleccionar={setItemSel}
+                            onElegir={onElegir}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))}
                 </div>
               </>
             ) : (
