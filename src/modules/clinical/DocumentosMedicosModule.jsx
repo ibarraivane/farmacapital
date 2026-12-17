@@ -189,6 +189,8 @@ export default function DocumentosMedicosModule({ usuario }) {
   const qRef = useRef("");
   const [form, setForm] = useState(null);
   const [elige, setElige] = useState(false);
+  // Visita de la que vino la doctora con el botón «Documentos». Se conserva al elegir un formato de la lista.
+  const [visita, setVisita] = useState(null);
   const [preview, setPreview] = useState("");
   const [emitiendo, setEmitiendo] = useState(false);
   const [editor, setEditor] = useState(null);
@@ -237,6 +239,11 @@ export default function DocumentosMedicosModule({ usuario }) {
       return;
     }
     const base = Array.isArray(lista) ? lista : [];
+    setVisita({
+      citaId: data?.cita_id || nav.citaId || null,
+      clienteId: data?.cliente_id || nav.clienteId || null,
+      paciente: data?.paciente?.nombre || "",
+    });
     const plantilla = nav.clave ? base.find((p) => p.clave === nav.clave) : null;
     if (!plantilla) {
       setElige(true);
@@ -286,7 +293,7 @@ export default function DocumentosMedicosModule({ usuario }) {
   const empezar = async (p) => {
     const t = tok();
     const { data, error } = await supabase.rpc("doctora_contexto_documento", {
-      p_session_token: t, p_cita_id: null, p_cliente_id: null,
+      p_session_token: t, p_cita_id: visita?.citaId || null, p_cliente_id: visita?.clienteId || null,
     });
     if (error && faltaSql(error)) {
       setAviso(`Falta correr ${SQL} en Supabase.`);
@@ -298,8 +305,8 @@ export default function DocumentosMedicosModule({ usuario }) {
       plantilla: p,
       valores: valoresIniciales(p, data),
       medicoId: data?.medico_id ? String(data.medico_id) : "",
-      clienteId: null,
-      citaId: null,
+      clienteId: data?.cliente_id || visita?.clienteId || null,
+      citaId: data?.cita_id || visita?.citaId || null,
       ctx: data || null,
     });
   };
@@ -442,7 +449,7 @@ export default function DocumentosMedicosModule({ usuario }) {
       )}
       <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
         {tabs.map((id) => (
-          <button key={id} type="button" onClick={() => { setTab(id); setForm(null); setElige(false); setPreview(""); }} style={{ border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", background: tab === id ? "#0f172a" : "#e2e8f0", color: tab === id ? "#fff" : "#0f172a" }}>
+          <button key={id} type="button" onClick={() => { setTab(id); setForm(null); setElige(false); setPreview(""); if (id !== "emitidos") setVisita(null); }} style={{ border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", background: tab === id ? "#0f172a" : "#e2e8f0", color: tab === id ? "#fff" : "#0f172a" }}>
             {id === "emitidos" ? "Emitidos" : id === "blanco" ? "Formatos en blanco" : "Plantillas"}
           </button>
         ))}
@@ -455,6 +462,12 @@ export default function DocumentosMedicosModule({ usuario }) {
             <Inp value={q} onChange={(e) => setQ(e.target.value)} placeholder="Folio o paciente" />
             <button type="button" onClick={() => { qRef.current = q.trim(); cargar(); }} style={{ border: "1px solid #e2e8f0", background: "#fff", borderRadius: 8, padding: "8px 12px", cursor: "pointer" }}>Buscar</button>
           </div>
+          {visita?.citaId && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 10, padding: "8px 12px", marginBottom: 12, fontSize: 13 }}>
+              <span>Documentos para la consulta de <strong>{visita.paciente || "este paciente"}</strong>.</span>
+              <button type="button" onClick={() => setVisita(null)} style={{ border: "none", background: "transparent", color: "#1E3ABA", cursor: "pointer", fontSize: 13 }}>Quitar</button>
+            </div>
+          )}
           {elige && (
             <div style={{ display: "grid", gap: 8, marginBottom: 16 }}>
               {plantillas.length === 0 && !cargando && <p>No hay formatos activos.</p>}
