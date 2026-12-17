@@ -63,17 +63,47 @@ test("muestra citas próximas y seguimientos con su fecha", async () => {
   expect(screen.getByTestId("recordatorio-cita-40")).toHaveTextContent("mañana");
 });
 
-test("WhatsApp: al número correcto y sin datos clínicos", async () => {
+test("mensajes: texto listo, sin datos clínicos", () => {
+  expect(mensajeRecordatorio(SEG_JUANA)).toBe(
+    "Hola Juana, el médico te indicó una consulta de seguimiento alrededor del viernes 15 de enero. ¿Qué día y hora te acomodan para agendarla? Responde este mensaje y te la apartamos."
+  );
+  expect(mensajeRecordatorio(CITA_MANANA)).toBe(
+    "Hola Ana, te recordamos tu cita con el médico el jueves 17 de diciembre a las 16:30. Si no puedes asistir, responde este mensaje para cambiarla. ¡Te esperamos!"
+  );
+  expect(mensajeRecordatorio(SEG_JUANA)).not.toMatch(/diabetes|diagn/i);
+  expect(enlaceWhatsApp({ telefono: "123" })).toBeNull();
+});
+
+test("«Copiar mensaje» copia el texto del paciente", async () => {
+  mockRpc();
+  const writeText = jest.fn().mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  render(<RecordatoriosAgenda />);
+  const fila = await screen.findByTestId("recordatorio-seguimiento-26");
+  fireEvent.click(within(fila).getByRole("button", { name: "Copiar mensaje" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(mensajeRecordatorio(SEG_JUANA)));
+  await waitFor(() => expect(showToast).toHaveBeenCalledWith("Mensaje copiado. Pégalo en el WhatsApp de 55 2597 5339.", "success"));
+});
+
+test("si el navegador no deja copiar, muestra el texto para copiarlo a mano", async () => {
+  mockRpc();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: jest.fn().mockRejectedValue(new Error("no")) }, configurable: true });
+  document.execCommand = jest.fn(() => false);
+  render(<RecordatoriosAgenda />);
+  const fila = await screen.findByTestId("recordatorio-cita-40");
+  fireEvent.click(within(fila).getByRole("button", { name: "Copiar mensaje" }));
+  expect(await within(fila).findByLabelText("Mensaje para el paciente")).toHaveValue(mensajeRecordatorio(CITA_MANANA));
+  expect(showToast).toHaveBeenCalledWith(expect.stringMatching(/Selecciona el texto/), "warning");
+});
+
+test("«Ver mensaje» muestra el texto; «Abrir en WhatsApp» va al número correcto", async () => {
   mockRpc();
   render(<RecordatoriosAgenda />);
   const fila = await screen.findByTestId("recordatorio-seguimiento-26");
-  const link = within(fila).getByRole("link", { name: "WhatsApp" });
-  expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/525525975339\?text=/);
-  const texto = decodeURIComponent(link.getAttribute("href").split("text=")[1]);
-  expect(texto).toMatch(/^Hola Juana, el médico te indicó una consulta de seguimiento alrededor del viernes, 15 de enero/);
-  expect(texto).not.toMatch(/diabetes|diagn/i);
-  expect(mensajeRecordatorio(CITA_MANANA)).toMatch(/cita con el médico el jueves, 17 de diciembre a las 16:30/);
-  expect(enlaceWhatsApp({ telefono: "123" })).toBeNull();
+  fireEvent.click(within(fila).getByRole("button", { name: "Ver mensaje" }));
+  expect(within(fila).getByLabelText("Mensaje para el paciente")).toHaveValue(mensajeRecordatorio(SEG_JUANA));
+  const link = within(fila).getByRole("link", { name: "Abrir en WhatsApp" });
+  expect(link.getAttribute("href")).toBe(`https://wa.me/525525975339?text=${encodeURIComponent(mensajeRecordatorio(SEG_JUANA))}`);
 });
 
 test("«Ya se le avisó» lo marca y queda como avisado", async () => {

@@ -4,7 +4,8 @@ import { ultimos10 } from "../../utils/telefonoMx";
 export function fechaRecordatorio(iso) {
   const [y, m, d] = String(iso || "").slice(0, 10).split("-").map(Number);
   if (!y || !m || !d) return String(iso || "");
-  return new Date(y, m - 1, d).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" });
+  // «viernes, 15 de enero» → «viernes 15 de enero»
+  return new Date(y, m - 1, d).toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }).replace(",", "");
 }
 
 function primerNombre(nombre) {

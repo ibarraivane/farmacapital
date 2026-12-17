@@ -5,7 +5,7 @@ import { C_LIGHT } from "../../constants";
 import { formatTelefonoMx } from "../../utils/telefonoMx";
 import { horariosDisponiblesCita } from "../../utils/citasAgenda";
 import { hoyISOMexico } from "../../lib/fecha";
-import { enlaceWhatsApp, fechaRecordatorio } from "./recordatorioWhatsApp";
+import { enlaceWhatsApp, fechaRecordatorio, mensajeRecordatorio } from "./recordatorioWhatsApp";
 
 const C = C_LIGHT;
 
@@ -48,12 +48,45 @@ const btn = (fondo, texto, borde) => ({
   display: "inline-block",
 });
 
+/** Copia el texto al portapapeles. Si el navegador no deja, usa un área de texto temporal. */
+export async function copiarTexto(texto) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    /* sigue con el respaldo */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = texto;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function Fila({ r, onAvisado, onAgendar }) {
   const [agendando, setAgendando] = useState(false);
   const [fecha, setFecha] = useState(() => (String(r.fecha) < hoyISOMexico() ? hoyISOMexico() : String(r.fecha).slice(0, 10)));
   const [hora, setHora] = useState("");
   const [guardando, setGuardando] = useState(false);
   const wa = enlaceWhatsApp(r);
+  const mensaje = mensajeRecordatorio(r);
+  const [verMensaje, setVerMensaje] = useState(false);
+  const copiar = async () => {
+    const ok = await copiarTexto(mensaje);
+    if (ok) showToast(`Mensaje copiado. Pégalo en el WhatsApp de ${formatTelefonoMx(r.telefono)}.`, "success");
+    else { setVerMensaje(true); showToast("No se pudo copiar solo. Selecciona el texto y cópialo.", "warning"); }
+  };
   const horas = horariosDisponiblesCita(fecha);
   const urgente = r.tipo === "cita" || Number(r.dias_faltan) <= 7;
 
@@ -85,14 +118,27 @@ function Fila({ r, onAvisado, onAgendar }) {
           {r.tipo === "seguimiento" && (
             <button type="button" style={btn("#0f172a", "#fff")} onClick={() => setAgendando((x) => !x)}>Agendar cita</button>
           )}
+          <button type="button" style={btn("#16a34a", "#fff")} onClick={copiar}>Copiar mensaje</button>
+          <button type="button" style={btn("#fff", C.text, C.border)} onClick={() => setVerMensaje((x) => !x)}>
+            {verMensaje ? "Ocultar mensaje" : "Ver mensaje"}
+          </button>
           {wa && (
-            <a href={wa} target="_blank" rel="noopener noreferrer" style={btn("#16a34a", "#fff")}>WhatsApp</a>
+            <a href={wa} target="_blank" rel="noopener noreferrer" style={btn("#fff", "#16a34a", "#16a34a")}>Abrir en WhatsApp</a>
           )}
           {!r.recordado_at && (
             <button type="button" style={btn("#fff", C.text, C.border)} onClick={() => onAvisado(r)}>Ya se le avisó</button>
           )}
         </div>
       </div>
+      {verMensaje && (
+        <textarea
+          readOnly
+          aria-label="Mensaje para el paciente"
+          value={mensaje}
+          onFocus={(e) => e.target.select()}
+          style={{ width: "100%", boxSizing: "border-box", minHeight: 70, fontSize: 14, padding: 8, borderRadius: 8, border: `1px solid ${C.border}`, background: "#f8fafc", color: C.text, fontFamily: "inherit" }}
+        />
+      )}
       {agendando && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end", background: "#f8fafc", borderRadius: 8, padding: 8 }}>
           <label style={{ fontSize: 12, color: C.textMid, display: "grid", gap: 4 }}>
