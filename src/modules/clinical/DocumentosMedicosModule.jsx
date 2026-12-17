@@ -246,6 +246,7 @@ export default function DocumentosMedicosModule({ usuario }) {
     });
     const plantilla = nav.clave ? base.find((p) => p.clave === nav.clave) : null;
     if (!plantilla) {
+      if (nav.clave) showToast("Ese formato está desactivado. Elige otro de la lista.", "warning");
       setElige(true);
       setForm(null);
       return;
@@ -340,7 +341,9 @@ export default function DocumentosMedicosModule({ usuario }) {
     setEmitiendo(false);
     if (error) { showToast(error.message, "warning"); return; }
     const got = await supabase.rpc("doctora_obtener_documento", { p_session_token: tok(), p_id: data.documento_id });
-    if (!got.error && got.data) {
+    if (got.error || !got.data) {
+      showToast(`Se emitió el folio ${data.folio}, pero no se pudo imprimir. Usa «Reimprimir» en la lista.`, "warning");
+    } else {
       imprimirDocumento({
         titulo: got.data.titulo_impreso,
         folio: got.data.folio,
@@ -349,8 +352,8 @@ export default function DocumentosMedicosModule({ usuario }) {
         valores: got.data.valores || {},
         variables: got.data.variables || {},
       });
+      showToast(`Folio ${data.folio}`, "ok");
     }
-    showToast(`Folio ${data.folio}`, "ok");
     setForm(null);
     setPreview("");
     cargar();
