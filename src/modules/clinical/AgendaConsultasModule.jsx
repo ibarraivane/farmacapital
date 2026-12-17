@@ -19,6 +19,8 @@ import {
 } from "../../utils/citasAgenda";
 import { addDaysISO, hoyISOMexico, ymdLocalDate } from "../../lib/fecha";
 import ConteoConsultorioAviso from "./ConteoConsultorioAviso";
+import PacienteTelefonoPrimero, { PACIENTE_VACIO, faltaParaGuardar } from "./PacienteTelefonoPrimero";
+import RecordatoriosAgenda from "./RecordatoriosAgenda";
 
 const C = C_LIGHT;
 
@@ -109,6 +111,12 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     soloProcedimiento: false,
     procedimientoId: "",
   });
+  // Teléfono primero: el paciente se elige (o se confirma nuevo) antes de escribir el nombre.
+  const [pacienteNueva, setPacienteNueva] = useState(PACIENTE_VACIO);
+  const abrirNuevaCita = (hora) => {
+    setPacienteNueva(PACIENTE_VACIO);
+    setSlotNuevo(hora);
+  };
   const [guardando, setGuard] = useState(false);
 
   const [kpiPer, setKpiPer] = useState("semana");
@@ -453,7 +461,13 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast("No se pueden agendar citas en fechas pasadas.", "warning");
       return;
     }
-    if (!slotNuevo || !formNueva.nombre?.trim() || !formNueva.telefono?.trim()) {
+    const faltaPaciente = faltaParaGuardar(pacienteNueva);
+    if (faltaPaciente) {
+      showToast(faltaPaciente, "warning");
+      return;
+    }
+    const formPac = { ...formNueva, nombre: pacienteNueva.nombre, telefono: pacienteNueva.telefono };
+    if (!slotNuevo || !formPac.nombre?.trim() || !formPac.telefono?.trim()) {
       showToast("Nombre y teléfono son obligatorios.", "warning");
       return;
     }
@@ -461,11 +475,11 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast("Ese horario ya no está disponible (hora pasada).", "warning");
       return;
     }
-    if (!nombreCompletoPacienteValido(formNueva.nombre)) {
+    if (!nombreCompletoPacienteValido(formPac.nombre)) {
       showToast("Indica nombre y apellido (al menos dos palabras).", "warning");
       return;
     }
-    if (!telefonoMxValido(formNueva.telefono)) {
+    if (!telefonoMxValido(formPac.telefono)) {
       showToast("Teléfono: al menos 10 dígitos.", "warning");
       return;
     }
@@ -491,8 +505,8 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       if (formNueva.soloProcedimiento) {
         const { data: respSp, error: errSp } = await supabase.rpc("empleado_crear_cita_solo_procedimiento", {
           p_session_token: tok,
-          p_nombre: formNueva.nombre.trim(),
-          p_telefono: normalizarTelefonoMxGuardar(formNueva.telefono),
+          p_nombre: formPac.nombre.trim(),
+          p_telefono: normalizarTelefonoMxGuardar(formPac.telefono),
           p_fecha: diaSel,
           p_hora: slotNuevo,
           p_procedimiento_id: Number(formNueva.procedimientoId),
@@ -504,25 +518,27 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         showToast("Cita de procedimiento agendada. El cobro queda pendiente en mostrador.", "success");
         setSlotNuevo(null);
         setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
+      setPacienteNueva(PACIENTE_VACIO);
         await cargarMes();
         setGuard(false);
         return;
       }
       const { data: resp, error } = await supabase.rpc("crear_cita", {
         p_session_token: tok,
-        p_nombre: formNueva.nombre.trim(),
-        p_telefono: normalizarTelefonoMxGuardar(formNueva.telefono),
+        p_nombre: formPac.nombre.trim(),
+        p_telefono: normalizarTelefonoMxGuardar(formPac.telefono),
         p_fecha: diaSel,
         p_hora: slotNuevo,
         p_motivo: formNueva.motivo.trim() || null,
         p_canal: canal,
-        p_paciente_id: null,
+        p_paciente_id: pacienteNueva.pacienteId || null,
       });
       if (error) throw error;
       if (!resp?.success) throw new Error(resp?.error || "No se pudo crear la cita");
       showToast("Cita agendada.", "success");
       setSlotNuevo(null);
       setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
+      setPacienteNueva(PACIENTE_VACIO);
       await cargarMes();
     } catch (e) {
       console.error(e);
@@ -624,6 +640,8 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       {mode !== "vendedor" && (
         <ConteoConsultorioAviso onIr={() => onNavigate?.("insumos_cons")} />
       )}
+
+      {mode !== "doctora" && <RecordatoriosAgenda onAgendado={cargarMes} />}
 
       {mode === "doctora" && vista === "dia" && (
         <Box
@@ -865,14 +883,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
 
       <Modal open={!!slotNuevo} onClose={() => setSlotNuevo(null)} title={`Nueva cita · ${slotNuevo || ""}`} ac={C.green}>
         <div style={{ display: "grid", gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Paciente</div>
-            <Inp value={formNueva.nombre} onChange={(e) => setFormNueva((p) => ({ ...p, nombre: e.target.value }))} placeholder="Nombre y apellido" />
-          </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Teléfono</div>
-            <Inp value={formNueva.telefono} onChange={(e) => setFormNueva((p) => ({ ...p, telefono: e.target.value }))} placeholder="10+ dígitos" />
-          </div>
+          {slotNuevo && <PacienteTelefonoPrimero value={pacienteNueva} onChange={setPacienteNueva} />}
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Motivo (opcional)</div>
             <Inp value={formNueva.motivo} onChange={(e) => setFormNueva((p) => ({ ...p, motivo: e.target.value }))} placeholder="Motivo de consulta" />
@@ -1287,7 +1298,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <span style={{ color: C.green, fontWeight: 700, fontSize: 13 }}>Disponible</span>
                         {(mode === "admin" || mode === "vendedor") && (
-                          <Btn sm col={BRAND.primary} onClick={() => setSlotNuevo(hora)}>
+                          <Btn sm col={BRAND.primary} onClick={() => abrirNuevaCita(hora)}>
                             Agendar
                           </Btn>
                         )}
