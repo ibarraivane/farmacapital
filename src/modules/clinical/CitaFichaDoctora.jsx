@@ -197,10 +197,14 @@ export function CitaFichaModal({ cita, open, onClose, prodList, procsList, onSav
         }));
       }
     }
-    if (data.telefono) {
+    // Historial del paciente (no de todos los que comparten teléfono, p. ej. mamá e hijo).
+    const porPaciente = data.cliente_id != null
+      ? { p_cliente_id: data.cliente_id }
+      : { p_telefono: data.telefono };
+    if (data.cliente_id != null || data.telefono) {
       const [{ data: cs }, { data: rs }] = await Promise.all([
-        supabase.rpc("empleado_listar_citas_expediente_paciente", { p_session_token: tok, p_telefono: data.telefono }),
-        supabase.rpc("medico_listar_recetas_paciente", { p_session_token: tok, p_telefono: data.telefono, p_limite: 10 }),
+        supabase.rpc("empleado_listar_citas_expediente_paciente", { p_session_token: tok, ...porPaciente }),
+        supabase.rpc("medico_listar_recetas_paciente", { p_session_token: tok, ...porPaciente, p_limite: 10 }),
       ]);
       setCitasPrevias(Array.isArray(cs) ? cs : []);
       setRecetasPrevias(Array.isArray(rs) ? rs : []);

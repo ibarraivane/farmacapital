@@ -14,20 +14,27 @@ import {
 
 const C = C_LIGHT;
 
+/** Un renglón por paciente: cliente_id; por teléfono solo si la cita vieja no tiene paciente. */
+export function clavePaciente(r) {
+  return r?.cliente_id != null ? `c${r.cliente_id}` : `t${String(r?.telefono || "").trim()}`;
+}
+
 function agruparPacientesDesdeCitas(data) {
   const byPhone = new Map();
   for (const c of data || []) {
     const t = String(c.telefono || "").trim();
-    if (!t) continue;
+    if (!t && c.cliente_id == null) continue;
     const completada =
       c.estado === "completada" ||
       c.estado === "en_consulta" ||
       (c.diagnostico && String(c.diagnostico).trim()) ||
       c.consulta_fin_at;
     if (!completada) continue;
-    const cur = byPhone.get(t);
+    const k = clavePaciente(c);
+    const cur = byPhone.get(k);
     if (!cur) {
-      byPhone.set(t, {
+      byPhone.set(k, {
+        cliente_id: c.cliente_id ?? null,
         telefono: t,
         nombre: (c.nombre || "").trim() || "—",
         ultima: c.fecha,
@@ -75,7 +82,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
   }, [busq]);
 
   const verExpediente = async (r) => {
-    setAbriendo(r.telefono);
+    setAbriendo(clavePaciente(r));
     try {
       const clienteId = await resolverClienteId(r);
       onNavigate?.("expediente", { clienteId });
@@ -89,7 +96,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
   const borrarPaciente = async (r) => {
     const typed = pedirConfirmacionBorradoExpediente(r.nombre);
     if (typed == null) return;
-    setBorrandoTel(r.telefono);
+    setBorrandoTel(clavePaciente(r));
     setLoadErr("");
     try {
       const clienteId = await resolverClienteId(r);
@@ -103,7 +110,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
         setLoadErr(resp.error || "No se pudo borrar el paciente.");
         return;
       }
-      setPacientes((prev) => prev.filter((p) => p.telefono !== r.telefono));
+      setPacientes((prev) => prev.filter((p) => clavePaciente(p) !== clavePaciente(r)));
     } catch (e) {
       setLoadErr(e?.message || "No se pudo borrar el paciente.");
     } finally {
@@ -167,7 +174,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
     const s = busq.trim();
     if (!s) return true;
     const dig = s.replace(/\D/g, "");
-    if (dig.length >= 3 && r.telefono.replace(/\D/g, "").includes(dig)) return true;
+    if (dig.length >= 3 && String(r.telefono || "").replace(/\D/g, "").includes(dig)) return true;
     return productMatchesSearchQuery(r, busq, [(x) => x.nombre]);
   });
 
@@ -177,7 +184,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
         <div style={{ flex: "1 1 240px", minWidth: 0 }}>
           <PageHero Icon={FolderOpen}>Expedientes</PageHero>
           <p style={{ color: C.textMid, fontSize: 12, margin: "6px 0 0", maxWidth: 560, lineHeight: 1.45 }}>
-            Pacientes que ya tuvieron consulta (completada, en curso o con diagnóstico), agrupados por teléfono.
+            Pacientes que ya tuvieron consulta (completada, en curso o con diagnóstico). Cada paciente tiene su expediente, aunque comparta teléfono con otro.
           </p>
         </div>
         <Inp value={busq} onChange={(e) => setBusq(e.target.value)} placeholder="🔍 Buscar por nombre o teléfono…" style={{ flex: "1 1 200px", minWidth: 0, maxWidth: "100%", width: "100%" }} />
@@ -211,9 +218,9 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
             </thead>
             <tbody>
               {filtrados.map((r) => (
-                <tr key={r.telefono} style={{ borderBottom: `1px solid ${C.border}` }}>
+                <tr key={clavePaciente(r)} style={{ borderBottom: `1px solid ${C.border}` }}>
                   <td style={{ padding: "10px 14px", color: C.text, fontWeight: 700, fontSize: 13 }}>{r.nombre}</td>
-                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{formatTelefonoMx(r.telefono) || r.telefono}</td>
+                  <td style={{ padding: "10px 14px", color: C.textMid, fontSize: 12 }}>{formatTelefonoMx(r.telefono) || r.telefono || "—"}{r.telefono_es_contacto ? " (contacto)" : ""}</td>
                   <td style={{ padding: "10px 14px" }}>
                     <Tag col={C.blue} sm>{r.n_completadas ?? r.n}</Tag>
                   </td>
@@ -224,7 +231,7 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
                       <button
                         type="button"
                         onClick={() => verExpediente(r)}
-                        disabled={abriendo === r.telefono || borrandoTel === r.telefono}
+                        disabled={abriendo === clavePaciente(r) || borrandoTel === clavePaciente(r)}
                         style={{
                           minHeight: 44,
                           padding: "6px 14px",
@@ -237,14 +244,14 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
                           cursor: "pointer",
                         }}
                       >
-                        {abriendo === r.telefono ? "Abriendo…" : "Ver expediente"}
+                        {abriendo === clavePaciente(r) ? "Abriendo…" : "Ver expediente"}
                       </button>
                       {esAdmin && (
                         <button
                           type="button"
                           data-testid={`borrar-paciente-${r.telefono}`}
                           onClick={() => borrarPaciente(r)}
-                          disabled={borrandoTel === r.telefono || abriendo === r.telefono}
+                          disabled={borrandoTel === clavePaciente(r) || abriendo === clavePaciente(r)}
                           style={{
                             minHeight: 44,
                             padding: "6px 14px",
@@ -255,10 +262,10 @@ export default function ExpedientesDoctora({ usuario, onNavigate }) {
                             fontWeight: 700,
                             fontSize: 11,
                             cursor: "pointer",
-                            opacity: borrandoTel === r.telefono ? 0.7 : 1,
+                            opacity: borrandoTel === clavePaciente(r) ? 0.7 : 1,
                           }}
                         >
-                          {borrandoTel === r.telefono ? "Borrando…" : "Borrar"}
+                          {borrandoTel === clavePaciente(r) ? "Borrando…" : "Borrar"}
                         </button>
                       )}
                     </div>
