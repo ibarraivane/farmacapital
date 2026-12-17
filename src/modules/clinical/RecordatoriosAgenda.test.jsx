@@ -71,6 +71,10 @@ test("mensajes: texto listo, sin datos clínicos", () => {
     "Hola Ana, te recordamos tu cita con el médico el jueves 17 de diciembre a las 16:30. Si no puedes asistir, responde este mensaje para cambiarla. ¡Te esperamos!"
   );
   expect(mensajeRecordatorio(SEG_JUANA)).not.toMatch(/diabetes|diagn/i);
+  // Niño registrado con el teléfono de mamá: se le escribe a quien lo acompaña.
+  expect(mensajeRecordatorio({ ...CITA_MANANA, nombre: "Pedrito Ramirez Lopez", es_contacto: true })).toBe(
+    "Hola, le recordamos la cita de Pedrito con el médico el jueves 17 de diciembre a las 16:30. Si no pueden asistir, responda este mensaje para cambiarla. ¡Los esperamos!"
+  );
   expect(enlaceWhatsApp({ telefono: "123" })).toBeNull();
 });
 

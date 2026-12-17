@@ -19,7 +19,7 @@ import {
 } from "../../utils/citasAgenda";
 import { addDaysISO, hoyISOMexico, ymdLocalDate } from "../../lib/fecha";
 import ConteoConsultorioAviso from "./ConteoConsultorioAviso";
-import PacienteTelefonoPrimero, { PACIENTE_VACIO, faltaParaGuardar } from "./PacienteTelefonoPrimero";
+import BuscarPaciente, { PACIENTE_VACIO, faltaParaGuardar, datosCita } from "./BuscarPaciente";
 import RecordatoriosAgenda from "./RecordatoriosAgenda";
 
 const C = C_LIGHT;
@@ -111,7 +111,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     soloProcedimiento: false,
     procedimientoId: "",
   });
-  // Teléfono primero: el paciente se elige (o se confirma nuevo) antes de escribir el nombre.
+  // Paciente: se busca por nombre o teléfono; si no aparece, se registra (niños con el teléfono de quien los acompaña).
   const [pacienteNueva, setPacienteNueva] = useState(PACIENTE_VACIO);
   const abrirNuevaCita = (hora) => {
     setPacienteNueva(PACIENTE_VACIO);
@@ -466,7 +466,8 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast(faltaPaciente, "warning");
       return;
     }
-    const formPac = { ...formNueva, nombre: pacienteNueva.nombre, telefono: pacienteNueva.telefono };
+    const elegido = datosCita(pacienteNueva);
+    const formPac = { ...formNueva, nombre: elegido.nombre, telefono: elegido.telefono };
     if (!slotNuevo || !formPac.nombre?.trim() || !formPac.telefono?.trim()) {
       showToast("Nombre y teléfono son obligatorios.", "warning");
       return;
@@ -491,6 +492,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     try {
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) throw new Error("Sesión expirada");
+      let pacienteId = elegido.pacienteId;
       const { data: ocupadoCount } = await supabase.rpc("empleado_agenda_contar_slot_ocupado", {
         p_session_token: tok,
         p_fecha: diaSel,
@@ -502,6 +504,19 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         return;
       }
       const canal = "mostrador";
+      if (!pacienteId && elegido.nuevo) {
+        const { data: reg, error: errReg } = await supabase.rpc("empleado_registrar_paciente", {
+          p_session_token: tok,
+          p_nombre: elegido.nuevo.nombre.trim(),
+          p_telefono: normalizarTelefonoMxGuardar(elegido.nuevo.telefono),
+          p_fecha_nacimiento: elegido.nuevo.fechaNacimiento || null,
+        });
+        if (errReg) throw errReg;
+        if (!reg?.success || !reg?.cliente_id) throw new Error(reg?.error || "No se pudo registrar al paciente");
+        pacienteId = reg.cliente_id;
+        // Si la cita falla después, al reintentar ya no se vuelve a registrar.
+        setPacienteNueva((v) => ({ ...v, nuevo: null, paciente: reg.paciente || { cliente_id: reg.cliente_id, nombre: elegido.nombre, telefono: reg.telefono } }));
+      }
       if (formNueva.soloProcedimiento) {
         const { data: respSp, error: errSp } = await supabase.rpc("empleado_crear_cita_solo_procedimiento", {
           p_session_token: tok,
@@ -512,6 +527,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
           p_procedimiento_id: Number(formNueva.procedimientoId),
           p_medico_id: null,
           p_notas: formNueva.motivo.trim() || null,
+          p_paciente_id: pacienteId || null,
         });
         if (errSp) throw errSp;
         if (!respSp?.success) throw new Error(respSp?.error || "No se pudo crear la cita");
@@ -531,7 +547,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         p_hora: slotNuevo,
         p_motivo: formNueva.motivo.trim() || null,
         p_canal: canal,
-        p_paciente_id: pacienteNueva.pacienteId || null,
+        p_paciente_id: pacienteId || null,
       });
       if (error) throw error;
       if (!resp?.success) throw new Error(resp?.error || "No se pudo crear la cita");
@@ -883,7 +899,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
 
       <Modal open={!!slotNuevo} onClose={() => setSlotNuevo(null)} title={`Nueva cita · ${slotNuevo || ""}`} ac={C.green}>
         <div style={{ display: "grid", gap: 10 }}>
-          {slotNuevo && <PacienteTelefonoPrimero value={pacienteNueva} onChange={setPacienteNueva} />}
+          {slotNuevo && <BuscarPaciente value={pacienteNueva} onChange={setPacienteNueva} />}
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Motivo (opcional)</div>
             <Inp value={formNueva.motivo} onChange={(e) => setFormNueva((p) => ({ ...p, motivo: e.target.value }))} placeholder="Motivo de consulta" />
