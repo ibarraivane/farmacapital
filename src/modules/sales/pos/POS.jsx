@@ -1049,9 +1049,18 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     const digits = q.replace(/\D/g, "");
     return digits.length >= 3 && blob.replace(/\D/g, "").includes(digits);
   }, [buscaConsulta]);
+  // Una receta que ya está en el ticket no sale en la lista; si vacían el ticket sin cobrar, vuelve a salir.
+  const recetaIdsEnTicket = useMemo(
+    () => new Set(cart.map((c) => c.rxI?.recetaId ?? c.rxRecetaId).filter((id) => id != null).map(Number)),
+    [cart]
+  );
+  const recetasPorSurtirVis = useMemo(
+    () => recetasPorSurtir.filter((r) => !recetaIdsEnTicket.has(Number(r.id))),
+    [recetasPorSurtir, recetaIdsEnTicket]
+  );
   const recetasConsultaVis = useMemo(
-    () => recetasPorSurtir.filter((r) => consultaMatch(r.paciente_nombre, r.paciente_telefono, r.folio, r.medico_nombre)),
-    [recetasPorSurtir, consultaMatch]
+    () => recetasPorSurtirVis.filter((r) => consultaMatch(r.paciente_nombre, r.paciente_telefono, r.folio, r.medico_nombre)),
+    [recetasPorSurtirVis, consultaMatch]
   );
   const citasAdeudoSinReceta = useMemo(() => {
     const cubiertas = new Set();
@@ -1792,7 +1801,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     setCart((p) => (p.some((c) => c.esCargo) ? p.filter((c) => !c.esCargo) : p));
   }, [cli?.id]);
 
-  const agregarCargoConsultorio = (g) => {
+  const agregarCargoConsultorio = (g, recetaId = null) => {
     setCart((p) =>
       p.some((c) => c.cargo_id === g.id)
         ? p
@@ -1807,6 +1816,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               precio: Number(g.precio) || 0,
               qty: 1,
               rxI: null,
+              rxRecetaId: recetaId != null ? Number(recetaId) : null,
               esUnidad: false,
               esBlister: false,
             },
@@ -2094,7 +2104,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
       );
     }
     if (cargosAnexados.length) {
-      cargosAnexados.forEach((g) => agregarCargoConsultorio(g));
+      cargosAnexados.forEach((g) => agregarCargoConsultorio(g, rxRow.id));
       const cliente = citaCargosRow?.cliente;
       if (cliente?.id) {
         setCli(cliente);
@@ -2130,6 +2140,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     } else {
       showToast("Esa receta no trae renglones.", "warning");
     }
+    return { enTicket: plan.lineas.length + cargosAnexados.length };
   };
 
   const cerrarAlertaReceta = async (rxRow, decision) => {
@@ -2146,7 +2157,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     }
     setResolviendoRecetaId(rxRow.id);
     try {
-      if (decision === "surtida") await surtirRecetaEnMostrador(rxRow);
+      if (decision === "surtida") {
+        // Sí solo pasa la receta al ticket. Se marca surtida al cobrar, ligada a esa venta.
+        // Si no se cobra, la receta vuelve a la lista.
+        await surtirRecetaEnMostrador(rxRow);
+        return;
+      }
       const tokRx = sessionStorage.getItem("farmacapital_session_token");
       let cerrado = false;
       if (tokRx) {
@@ -2156,14 +2172,6 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           decision,
         });
         cerrado = out.ok;
-        if (!cerrado && decision === "surtida") {
-          const { error } = await supabase.rpc("empleado_marcar_receta_surtida", {
-            p_session_token: tokRx,
-            p_receta_id: rxRow.id,
-            p_pedido_id: null,
-          });
-          cerrado = !error;
-        }
       }
       if (!cerrado) {
         showToast("No se pudo actualizar la lista. Recarga e intenta otra vez.", "error");
@@ -2808,7 +2816,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         if (uErr) console.warn("[POS] receta_origen:", uErr);
       }
 
-      const recetaIds = [...new Set(cart.map((c) => c.rxI?.recetaId).filter((id) => id != null))];
+      const recetaIds = [...new Set(cart.map((c) => c.rxI?.recetaId ?? c.rxRecetaId).filter((id) => id != null).map(Number))];
       if (recetaIds.length) {
         setRecetasPorSurtir((prev) => prev.filter((r) => !recetaIds.includes(Number(r.id)) && !recetaIds.includes(r.id)));
       }
@@ -3986,7 +3994,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           marginRight: isMobilePos ? -4 : 0,
           width: isMobilePos ? "100%" : undefined,
         }}>
-          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtir.length ? ` · Rx ${recetasPorSurtir.length}` : ""}`],["servicios","Servicios"],["pedidos_cons",`Pedidos del consultorio${pedidosConsN ? ` (${pedidosConsN})` : ""}`]].map(([v,l])=>(
+          {[["venta","Venta"],["online",`Online (${pedOnline.length})`],["consultas",`Consultas${consPendientesCount ? ` (${consPendientesCount})` : ""}${recetasPorSurtirVis.length ? ` · Rx ${recetasPorSurtirVis.length}` : ""}`],["servicios","Servicios"],["pedidos_cons",`Pedidos del consultorio${pedidosConsN ? ` (${pedidosConsN})` : ""}`]].map(([v,l])=>(
             <button key={v} type="button" onClick={()=>setTab(v)} style={{
               padding:isMobilePos ? "8px 12px" : "6px 12px",
               borderRadius:8,
@@ -4429,7 +4437,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
         <>
         <RecetaColaMostrador
           compact
-          recetas={recetasPorSurtir}
+          recetas={recetasPorSurtirVis}
           citasCargos={citasCargos}
           onVerTodas={() => setTab("consultas")}
         />
