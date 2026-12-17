@@ -11,6 +11,19 @@ export function citaPagoPendiente(c) {
   return !!c && !citaEstaPagada(c);
 }
 
+/**
+ * Citas que la caja debe cobrar: no canceladas, sin pagar y de hoy o antes.
+ * Una cita futura (p. ej. un seguimiento) se cobra el día que llega el paciente, no por adelantado.
+ */
+export function citasPorCobrarEnCaja(citas, hoySv) {
+  return (Array.isArray(citas) ? citas : []).filter((c) => {
+    const est = String(c?.estado || "").toLowerCase();
+    if (est === "cancelada" || est === "no_asistio") return false;
+    if (String(c?.fecha || "").slice(0, 10) > hoySv) return false;
+    return citaPagoPendiente(c);
+  });
+}
+
 /** La doctora puede actuar como si la consulta estuviera pagada (expediente, etc.). */
 export function citaPagoOk(c) {
   return citaEstaPagada(c);

@@ -19,6 +19,8 @@ import {
 } from "../../utils/citasAgenda";
 import { addDaysISO, hoyISOMexico, ymdLocalDate } from "../../lib/fecha";
 import ConteoConsultorioAviso from "./ConteoConsultorioAviso";
+import BuscarPaciente, { PACIENTE_VACIO, faltaParaGuardar, datosCita } from "./BuscarPaciente";
+import RecordatoriosAgenda from "./RecordatoriosAgenda";
 
 const C = C_LIGHT;
 
@@ -109,6 +111,12 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     soloProcedimiento: false,
     procedimientoId: "",
   });
+  // Paciente: se busca por nombre o teléfono; si no aparece, se registra (niños con el teléfono de quien los acompaña).
+  const [pacienteNueva, setPacienteNueva] = useState(PACIENTE_VACIO);
+  const abrirNuevaCita = (hora) => {
+    setPacienteNueva(PACIENTE_VACIO);
+    setSlotNuevo(hora);
+  };
   const [guardando, setGuard] = useState(false);
 
   const [kpiPer, setKpiPer] = useState("semana");
@@ -453,7 +461,14 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast("No se pueden agendar citas en fechas pasadas.", "warning");
       return;
     }
-    if (!slotNuevo || !formNueva.nombre?.trim() || !formNueva.telefono?.trim()) {
+    const faltaPaciente = faltaParaGuardar(pacienteNueva);
+    if (faltaPaciente) {
+      showToast(faltaPaciente, "warning");
+      return;
+    }
+    const elegido = datosCita(pacienteNueva);
+    const formPac = { ...formNueva, nombre: elegido.nombre, telefono: elegido.telefono };
+    if (!slotNuevo || !formPac.nombre?.trim() || !formPac.telefono?.trim()) {
       showToast("Nombre y teléfono son obligatorios.", "warning");
       return;
     }
@@ -461,11 +476,11 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       showToast("Ese horario ya no está disponible (hora pasada).", "warning");
       return;
     }
-    if (!nombreCompletoPacienteValido(formNueva.nombre)) {
+    if (!nombreCompletoPacienteValido(formPac.nombre)) {
       showToast("Indica nombre y apellido (al menos dos palabras).", "warning");
       return;
     }
-    if (!telefonoMxValido(formNueva.telefono)) {
+    if (!telefonoMxValido(formPac.telefono)) {
       showToast("Teléfono: al menos 10 dígitos.", "warning");
       return;
     }
@@ -477,6 +492,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
     try {
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) throw new Error("Sesión expirada");
+      let pacienteId = elegido.pacienteId;
       const { data: ocupadoCount } = await supabase.rpc("empleado_agenda_contar_slot_ocupado", {
         p_session_token: tok,
         p_fecha: diaSel,
@@ -488,41 +504,57 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
         return;
       }
       const canal = "mostrador";
+      if (!pacienteId && elegido.nuevo) {
+        const { data: reg, error: errReg } = await supabase.rpc("empleado_registrar_paciente", {
+          p_session_token: tok,
+          p_nombre: elegido.nuevo.nombre.trim(),
+          p_telefono: normalizarTelefonoMxGuardar(elegido.nuevo.telefono),
+          p_fecha_nacimiento: elegido.nuevo.fechaNacimiento || null,
+        });
+        if (errReg) throw errReg;
+        if (!reg?.success || !reg?.cliente_id) throw new Error(reg?.error || "No se pudo registrar al paciente");
+        pacienteId = reg.cliente_id;
+        // Si la cita falla después, al reintentar ya no se vuelve a registrar.
+        setPacienteNueva((v) => ({ ...v, nuevo: null, paciente: reg.paciente || { cliente_id: reg.cliente_id, nombre: elegido.nombre, telefono: reg.telefono } }));
+      }
       if (formNueva.soloProcedimiento) {
         const { data: respSp, error: errSp } = await supabase.rpc("empleado_crear_cita_solo_procedimiento", {
           p_session_token: tok,
-          p_nombre: formNueva.nombre.trim(),
-          p_telefono: normalizarTelefonoMxGuardar(formNueva.telefono),
+          p_nombre: formPac.nombre.trim(),
+          p_telefono: normalizarTelefonoMxGuardar(formPac.telefono),
           p_fecha: diaSel,
           p_hora: slotNuevo,
           p_procedimiento_id: Number(formNueva.procedimientoId),
           p_medico_id: null,
           p_notas: formNueva.motivo.trim() || null,
+          p_paciente_id: pacienteId || null,
         });
         if (errSp) throw errSp;
         if (!respSp?.success) throw new Error(respSp?.error || "No se pudo crear la cita");
         showToast("Cita de procedimiento agendada. El cobro queda pendiente en mostrador.", "success");
         setSlotNuevo(null);
         setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
+      setPacienteNueva(PACIENTE_VACIO);
         await cargarMes();
         setGuard(false);
         return;
       }
       const { data: resp, error } = await supabase.rpc("crear_cita", {
         p_session_token: tok,
-        p_nombre: formNueva.nombre.trim(),
-        p_telefono: normalizarTelefonoMxGuardar(formNueva.telefono),
+        p_nombre: formPac.nombre.trim(),
+        p_telefono: normalizarTelefonoMxGuardar(formPac.telefono),
         p_fecha: diaSel,
         p_hora: slotNuevo,
         p_motivo: formNueva.motivo.trim() || null,
         p_canal: canal,
-        p_paciente_id: null,
+        p_paciente_id: pacienteId || null,
       });
       if (error) throw error;
       if (!resp?.success) throw new Error(resp?.error || "No se pudo crear la cita");
       showToast("Cita agendada.", "success");
       setSlotNuevo(null);
       setFormNueva({ nombre: "", telefono: "", motivo: "", soloProcedimiento: false, procedimientoId: "" });
+      setPacienteNueva(PACIENTE_VACIO);
       await cargarMes();
     } catch (e) {
       console.error(e);
@@ -624,6 +656,8 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
       {mode !== "vendedor" && (
         <ConteoConsultorioAviso onIr={() => onNavigate?.("insumos_cons")} />
       )}
+
+      {mode !== "doctora" && <RecordatoriosAgenda onAgendado={cargarMes} />}
 
       {mode === "doctora" && vista === "dia" && (
         <Box
@@ -865,14 +899,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
 
       <Modal open={!!slotNuevo} onClose={() => setSlotNuevo(null)} title={`Nueva cita · ${slotNuevo || ""}`} ac={C.green}>
         <div style={{ display: "grid", gap: 10 }}>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Paciente</div>
-            <Inp value={formNueva.nombre} onChange={(e) => setFormNueva((p) => ({ ...p, nombre: e.target.value }))} placeholder="Nombre y apellido" />
-          </div>
-          <div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Teléfono</div>
-            <Inp value={formNueva.telefono} onChange={(e) => setFormNueva((p) => ({ ...p, telefono: e.target.value }))} placeholder="10+ dígitos" />
-          </div>
+          {slotNuevo && <BuscarPaciente value={pacienteNueva} onChange={setPacienteNueva} />}
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: C.textMid, marginBottom: 4 }}>Motivo (opcional)</div>
             <Inp value={formNueva.motivo} onChange={(e) => setFormNueva((p) => ({ ...p, motivo: e.target.value }))} placeholder="Motivo de consulta" />
@@ -1287,7 +1314,7 @@ export default function AgendaConsultasModule({ usuario, onNavigate }) {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <span style={{ color: C.green, fontWeight: 700, fontSize: 13 }}>Disponible</span>
                         {(mode === "admin" || mode === "vendedor") && (
-                          <Btn sm col={BRAND.primary} onClick={() => setSlotNuevo(hora)}>
+                          <Btn sm col={BRAND.primary} onClick={() => abrirNuevaCita(hora)}>
                             Agendar
                           </Btn>
                         )}

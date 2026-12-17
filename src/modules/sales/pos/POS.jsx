@@ -63,6 +63,7 @@ import { useProductoImagenes, productoTieneFotoInventario, fotoGuardadaMandaEnTi
 import {
   CONSULTA_PRECIO_DEFAULT,
   citaPagoPendiente,
+  citasPorCobrarEnCaja,
   citaEstaPagada,
   labelCanal,
   labelEstadoPagoCita,
@@ -1262,13 +1263,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     } else {
     const citas = Array.isArray(data) ? data : [];
     setCitasVentana(citas);
-    setConsCobrar(
-      citas.filter((c) => {
-        const est = String(c.estado || "").toLowerCase();
-        if (est === "cancelada" || est === "no_asistio") return false;
-        return citaPagoPendiente(c);
-      })
-    );
+    // Las citas futuras (p. ej. un seguimiento) se cobran el día que llega el paciente, no antes.
+    setConsCobrar(citasPorCobrarEnCaja(citas, toSv(hoy)));
     }
     try {
       const { data: cc, error: ccErr } = await supabase.rpc("empleado_listar_citas_cargos_pendientes", {
