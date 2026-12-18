@@ -16,6 +16,12 @@ export const CLAVE_ESTADO = "farmacapital_pantalla_cliente_estado";
 export const CLAVE_EXTRAS = "farmacapital_pantalla_cliente_extras";
 export const RUTA_PANTALLA = "/pantalla-cliente";
 
+/**
+ * Consultorio en la pantalla del cliente (anuncio «Consulta médica», procedimientos
+ * y franja verde/ámbar/gris). false = apagado (médico renunció). Pon true para volver.
+ */
+export const MOSTRAR_CONSULTORIO = false;
+
 const centavos = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /** "María Guadalupe Pérez" → "María G." (no se muestra el nombre completo en el mostrador). */

@@ -3,16 +3,16 @@
 Página: **https://www.farmacapital.mx/pantalla-cliente**
 
 ## Qué muestra
-Siempre dividida en tres partes:
+Siempre dividida en dos o tres partes:
 
-- **Izquierda, grande:** en rotación, las imágenes y videos de la zona «🖥 Pantalla del cliente» (imágenes 9 s; videos completos y sin sonido) y las promos de mostrador del día. Si no hay banners de esa zona, usa los del carrusel de la tienda.
-- **Abajo a la izquierda, el médico:** nombre, especialidad, horario, precio de la consulta y su estado:
-  - **Disponible ahora**: dentro del horario;
-  - **Atendiendo a un paciente**: hay una consulta iniciada sin terminar;
-  - **Fuera de horario**: dice cuándo regresa.
+- **Izquierda / arriba, grande:** en rotación, las imágenes y videos de la zona «🖥 Pantalla del cliente» (imágenes 9 s; videos completos y sin sonido) y las promos de mostrador del día. Si no hay banners de esa zona, usa los del carrusel de la tienda.
+- **Abajo, el médico** (solo si `MOSTRAR_CONSULTORIO` en `src/lib/pantallaCliente.js` es `true`): nombre, especialidad, horario, precio de la consulta y su estado:
+    - **Disponible ahora**: dentro del horario;
+    - **Atendiendo a un paciente**: hay una consulta iniciada sin terminar;
+    - **Fuera de horario**: dice cuándo regresa.
 
-  El horario es el mismo de la agenda (`src/utils/citasAgenda.js`): lunes a viernes de 15:00 a 22:30 y sábado de 8:00 a 15:00.
-- **Derecha, el reflejo de la caja:**
+  Hoy está en `false` (médico renunció). Pon `true` para volver a mostrar franja, anuncio de consulta y procedimientos. El horario es el de la agenda (`src/utils/citasAgenda.js`): lun–vie 15:00–22:30 y sáb 8:00–15:00.
+- **Derecha / cobro, el reflejo de la caja:**
   - sin venta: bienvenida e invitación a los puntos;
   - al escanear: cada producto, las promociones, el total y los puntos;
   - cuando la vendedora teclea el efectivo: **«Pagas con» y «Tu cambio»** en vivo, o «Faltan» si no alcanza;
@@ -27,17 +27,17 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 - **Base (la normal):** la publicidad grande arriba y, pegados abajo:
   - «Miércoles de promos» (172 px), **todos los días**: el miércoles dice «Hoy»; los demás días, «Este miércoles 16 de diciembre» con los descuentos de esa semana.
   - «Tu compra» (420 px), solo mientras se cobra: últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
-  - El médico (240 px): estado, nombre, consulta y horario.
-  Sin venta, la publicidad baja hasta el médico (sin hueco).
+  - El médico (240 px), solo con `MOSTRAR_CONSULTORIO`: estado, nombre, consulta y horario. Sin él, ese hueco lo ocupa el anuncio.
+  Sin venta, la publicidad baja hasta la franja inferior (sin hueco).
 - **Protector:** a los **2 minutos** sin escanear (y sin cuenta abierta), la publicidad pasa a **pantalla completa**. En cuanto escanean algo, regresa la base.
 - **Gracias:** al cobrar, «¡Gracias por tu visita!» en verde durante **8 s**: arriba la palomita y el gracias; abajo, más chico, total, pagaste, cambio y ahorro. Puntos solo con cliente registrado con teléfono.
 
 **Rotación de anuncios** (16–18 s cada uno, animados):
-1. Consulta médica: precio, médico, horario. **Nunca «Sin cita».**
+1. Consulta médica (solo con `MOSTRAR_CONSULTORIO`): precio, médico, horario. **Nunca «Sin cita».**
 2. Recargas de celular: las compañías de `CATALOGO_SERVICIOS` (Telcel, Movistar, AT&T, Unefon), «Sin cargo extra».
 3. Transporte público: Tarjeta de Movilidad Integrada CDMX (Metro, Metrobús, Tren Ligero, Cablebús).
 4. Pago de servicios: luz (CFE), teléfono (Telmex), internet y TV (Izzi, Totalplay), TV de paga (Sky), agua y gas.
-5. Procedimientos: precios de `pantalla_servicios_publicos()`, «entre otros».
+5. Procedimientos (solo con `MOSTRAR_CONSULTORIO`): precios de `pantalla_servicios_publicos()`, «entre otros».
 6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente».
 
 **Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.

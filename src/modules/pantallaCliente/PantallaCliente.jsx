@@ -6,6 +6,7 @@ import {
   CLAVE_ESTADO,
   CLAVE_EXTRAS,
   HORARIO_MEDICO_TEXTO,
+  MOSTRAR_CONSULTORIO,
   armarDiapositivas,
   cuandoPromos,
   escucharPantalla,
@@ -20,15 +21,16 @@ import {
 /**
  * Pantalla del cliente: /pantalla-cliente
  * Se abre en el segundo monitor, en el mismo Chrome donde está el POS. Siempre dividida:
- * - Izquierda, grande: videos, banners y promos del día, en rotación.
- * - Abajo a la izquierda: el médico, su horario y si está disponible.
- * - Derecha: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
+ * - Izquierda / arriba, grande: videos, banners y promos del día, en rotación.
+ * - Abajo (si MOSTRAR_CONSULTORIO): el médico, su horario y si está disponible.
+ * - Derecha / cobro: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
  * No pide sesión: solo lee los banners públicos y lo que el POS de esta computadora le manda.
  *
  * Si la pantalla está de pie (más alta que ancha) usa el diseño vertical 1080×1920:
- * sin venta, los anuncios ocupan toda la pantalla (menos la barra del médico); al escanear
+ * sin venta, los anuncios ocupan toda la pantalla (menos la franja de abajo); al escanear
  * se comprimen y entra la cuenta desde abajo; al cobrar, «¡Gracias por tu visita!» 8 s.
  * Se puede forzar con ?modo=vertical o ?modo=horizontal. ?musica=0 apaga la música.
+ * Consultorio: bandera MOSTRAR_CONSULTORIO en pantallaCliente.js (false = apagado).
  */
 
 const W = 1920;
@@ -903,7 +905,7 @@ function iniciales(nombre) {
   return ((partes[0]?.[0] || "") + (partes[1]?.[0] || "")).toUpperCase() || "+";
 }
 
-/** Fotos recortadas (PNG/WebP con fondo transparente) de los médicos, por una palabra de su nombre. */
+/** Fotos de médicos (solo se usan si MOSTRAR_CONSULTORIO). Clave = palabra del nombre. */
 const FOTOS_MEDICO = [{ clave: "andrik", src: "/pantalla/medico-andrik.webp?v=2" }];
 
 function fotoDelMedico(nombre) {
@@ -1019,8 +1021,8 @@ function PiezaServicios({ servicios, navidad }) {
 }
 
 /**
- * Rotación: consulta, recargas de celular, transporte, pagos de servicios y procedimientos;
- * después los videos e imágenes que se suban en Admin → Banners → Pantalla del cliente.
+ * Rotación: (si MOSTRAR_CONSULTORIO) consulta y procedimientos; siempre recargas, transporte
+ * y pago de servicios; después videos/imágenes de Admin → Banners → Pantalla del cliente.
  */
 // ---------- Temporada navideña ----------
 /** Copos fijos (posición, tamaño, duración y retraso) para que la nevada no cambie en cada render. */
@@ -1221,11 +1223,16 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
   const lista = useMemo(() => {
     const out = [];
     if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
-    out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
+    // Consulta médica y procedimientos: solo con MOSTRAR_CONSULTORIO (fácil de reactivar).
+    if (MOSTRAR_CONSULTORIO) {
+      out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
+    }
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas navidad={navidad} /> });
     if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte navidad={navidad} /> });
     if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos navidad={navidad} /> });
-    if (servicios?.length) out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} navidad={navidad} /> });
+    if (MOSTRAR_CONSULTORIO && servicios?.length) {
+      out.push({ key: "p-servicios", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaServicios servicios={servicios} navidad={navidad} /> });
+    }
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
   }, [extras, servicios, banners, navidad]);
@@ -1556,8 +1563,9 @@ function LogoOficial({ claro = false, alto = 44 }) {
 
 /**
  * Dos modos:
- * - Base: la publicidad grande arriba; abajo, pegados, la franja de promos (solo miércoles), la cuenta
- *   mientras se cobra (420) y el médico (240). Sin venta, la publicidad baja hasta el médico.
+ * - Base: la publicidad grande arriba; abajo, pegados, la franja de promos, la cuenta
+ *   mientras se cobra (420) y, si MOSTRAR_CONSULTORIO, el médico (240). Sin venta, la
+ *   publicidad baja hasta la franja inferior (o a pantalla completa si no hay franja).
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
@@ -1565,7 +1573,8 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
   const conCuenta = Boolean(carrito?.items?.length) && !gracias;
   const protector = reposo && !conCuenta && !gracias;
   const franja = franjaDeLaSemana(extras, hoy);
-  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + 240;
+  const altoMedico = MOSTRAR_CONSULTORIO ? 240 : 0;
+  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + altoMedico;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
@@ -1592,7 +1601,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
         <div style={{ height: conCuenta ? 420 : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
           {carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
         </div>
-        <MedicoBase extras={extras} reloj={reloj} />
+        {MOSTRAR_CONSULTORIO ? <MedicoBase extras={extras} reloj={reloj} /> : null}
       </div>
       {gracias ? <GraciasVerde venta={venta} vertical navidad={navidad} /> : null}
     </div>
@@ -1607,10 +1616,11 @@ function Reloj({ ahora, corto = false, estilo }) {
   return <div style={{ fontSize: 22, color: T.gris, ...estilo }}>{fecha.charAt(0).toUpperCase() + fecha.slice(1)} · {hora}</div>;
 }
 
-/** Precios públicos de los servicios que anuncia la pantalla (sin sesión). */
+/** Precios públicos de procedimientos (solo si MOSTRAR_CONSULTORIO; sin sesión). */
 function useServicios() {
   const [servicios, setServicios] = useState([]);
   useEffect(() => {
+    if (!MOSTRAR_CONSULTORIO) return undefined;
     let vivo = true;
     const cargar = async () => {
       const { data, error } = await supabase.rpc("pantalla_servicios_publicos");
@@ -1886,7 +1896,7 @@ export default function PantallaCliente() {
           <div style={{ flex: "1 1 auto", borderRadius: 24, overflow: "hidden", minHeight: 0 }}>
             <Carrusel diapositivas={diapositivas} compacta />
           </div>
-          <FranjaMedico extras={extrasV} reloj={reloj} />
+          {MOSTRAR_CONSULTORIO ? <FranjaMedico extras={extrasV} reloj={reloj} /> : null}
         </div>
         <div style={{ width: 640, boxSizing: "border-box", padding: "40px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
           <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5, paddingBottom: 18, borderBottom: `1px solid ${T.borde}` }}>Tu compra</div>
