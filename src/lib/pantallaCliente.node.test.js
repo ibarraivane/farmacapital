@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -222,5 +222,9 @@ describe("pantallaCliente", async () => {
     assert.equal(esTemporadaNavidad("2026-11-30"), false);
     assert.equal(esTemporadaNavidad("2026-07-15", "navidad"), true);
     assert.equal(esTemporadaNavidad("2026-12-15", "normal"), false);
+  });
+
+  it("consultorio en pantalla apagado: se reactiva con MOSTRAR_CONSULTORIO = true", () => {
+    assert.equal(MOSTRAR_CONSULTORIO, false);
   });
 });
