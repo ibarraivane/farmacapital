@@ -309,7 +309,7 @@ function TuServicio({ estado, compacto = false }) {
         {estado?.proveedor || "Servicio"}
       </div>
       <div style={{ fontSize: compacto ? 22 : 26, fontWeight: 700, color: T.gris }}>
-        {celular && estado?.confirmado ? "Número confirmado" : (estado?.pregunta || (celular ? "Revisa tu número" : "Revisa tu referencia"))}
+        {estado?.pregunta || (celular ? "Revisa tu número" : "Revisa tu referencia")}
       </div>
       <div style={{
         fontSize: compacto ? (celular ? 52 : 36) : (celular ? 64 : 42),
@@ -322,11 +322,9 @@ function TuServicio({ estado, compacto = false }) {
       }}>
         {textoReferenciaServicio(estado)}
       </div>
-      <div style={{ fontSize: compacto ? 20 : 22, color: estado?.confirmado && celular ? T.verdeOscuro : T.gris, lineHeight: 1.35, fontWeight: estado?.confirmado && celular ? 700 : 400 }}>
+      <div style={{ fontSize: compacto ? 20 : 22, color: T.gris, lineHeight: 1.35 }}>
         {celular
-          ? (estado?.confirmado
-            ? "Número confirmado. Ya se puede cobrar."
-            : "Si el número no es el tuyo, avísale a quien te atiende. Luego te lo van a pedir otra vez.")
+          ? "Si el número no es el tuyo, avísale a quien te atiende antes de pagar."
           : "Si la referencia no es la tuya, avísale a quien te atiende antes de pagar."}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 8, borderTop: `2px solid ${T.tinta}` }}>
@@ -1398,7 +1396,7 @@ function CobroServicioV({ estado, alto = 520 }) {
           <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>{estado?.titulo || "Tu recarga"}</div>
           <div style={{ fontSize: 20, fontWeight: 700, color: T.azul }}>{estado?.proveedor}</div>
         </div>
-        <div style={{ fontSize: 24, fontWeight: 700, color: estado?.confirmado && celular ? T.verdeOscuro : T.gris }}>{celular && estado?.confirmado ? "Número confirmado" : (estado?.pregunta || "Revisa tu número")}</div>
+        <div style={{ fontSize: 24, fontWeight: 700, color: T.gris }}>{estado?.pregunta || "Revisa tu número"}</div>
         <div style={{
           fontSize: celular ? 72 : 44,
           fontWeight: 800,
@@ -1409,11 +1407,9 @@ function CobroServicioV({ estado, alto = 520 }) {
         }}>
           {textoReferenciaServicio(estado)}
         </div>
-        <div style={{ fontSize: 22, color: estado?.confirmado && celular ? T.verdeOscuro : T.gris, lineHeight: 1.35, fontWeight: estado?.confirmado && celular ? 700 : 400 }}>
+        <div style={{ fontSize: 22, color: T.gris, lineHeight: 1.35 }}>
           {celular
-            ? (estado?.confirmado
-              ? "Número confirmado. Ya se puede cobrar."
-              : "Si el número no es el tuyo, avísale a quien te atiende. Luego te lo van a pedir otra vez.")
+            ? "Si el número no es el tuyo, avísale a quien te atiende antes de pagar."
             : "Si la referencia no es la tuya, avísale a quien te atiende antes de pagar."}
         </div>
       </div>
@@ -1856,14 +1852,13 @@ const DEMO_RECARGA = {
   recargaCelular: true,
   referencia: "5512345678",
   referenciaFmt: "55 1234 5678",
-  pregunta: "Número confirmado",
+  pregunta: "Revisa tu número",
   titulo: "Tu recarga",
   monto: 100,
   recargo: 0,
   total: 100,
   metodo: "efectivo",
   etiquetaPago: "Efectivo",
-  confirmado: true,
 };
 const DEMO_RECARGA_LISTA = { ...DEMO_RECARGA, tipo: "servicio_terminado", atendio: "Raquel", folio: "SRV-DEMO" };
 
