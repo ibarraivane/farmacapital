@@ -138,7 +138,7 @@ export function Btn({children,onClick,col,sm,ol,outline,dis,disabled,full,style,
   );
 };
 
-export function Inp({value,onChange,placeholder,style,type,onKeyDown,onBlur,disabled,name,autoComplete,className="",invalid=false,inputMode,autoFocus,"aria-label":ariaLabel}){
+export function Inp({value,onChange,placeholder,style,type,onKeyDown,onBlur,onPaste,disabled,readOnly,name,autoComplete,className="",invalid=false,inputMode,autoFocus,"aria-label":ariaLabel}){
   const C = C_LIGHT;
   return(
 
@@ -147,12 +147,14 @@ export function Inp({value,onChange,placeholder,style,type,onKeyDown,onBlur,disa
     value={value}
     onChange={onChange}
     disabled={disabled}
+    readOnly={readOnly}
     placeholder={placeholder}
     type={type||"text"}
     inputMode={inputMode}
     autoFocus={autoFocus}
     aria-label={ariaLabel}
     onKeyDown={onKeyDown}
+    onPaste={onPaste}
     name={name}
     autoComplete={autoComplete}
     style={{
