@@ -8,7 +8,7 @@ import { leerConfigServicios } from "../../../lib/configServiciosApi";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
 import { rolEsAdmin } from "../../../utils/permissions";
 import { printServicioTicket } from "../../../utils/servicioTicket";
-import { digitosRecargaCelular, esRecargaCelular, snapshotServicio, snapshotServicioTerminado, telefonosRecargaCoinciden } from "../../../lib/pantallaCliente";
+import { snapshotServicio, snapshotServicioTerminado } from "../../../lib/pantallaCliente";
 
 const parseMonto = (s) => {
   const n = parseFloat(String(s || "").replace(/,/g, "").trim());
@@ -82,8 +82,6 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
   const C = C_LIGHT;
   const [selId, setSelId] = useState("telcel");
   const [referencia, setReferencia] = useState("");
-  const [confirmacion, setConfirmacion] = useState("");
-  const [numeroBloqueado, setNumeroBloqueado] = useState(false);
   const [montoStr, setMontoStr] = useState("");
   const [notas, setNotas] = useState("");
   const [liquidado, setLiquidado] = useState(false);
@@ -113,10 +111,6 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
   const compensacionMp = Number.isFinite(monto) ? compensacionMpDe(monto) : 0;
   const utilidad = Number.isFinite(comision) ? utilidadServicio({ comision, compensacionMp }) : 0;
   const mixtoParts = metodoSel === "mixto" && total > 0 ? desgloseMixto(total, mixtoEfectivoStr) : null;
-  const pideDobleNumero = esRecargaCelular(servicio);
-  const numeroConfirmado = !pideDobleNumero || telefonosRecargaCoinciden(referencia, confirmacion);
-  const confirmacionEscrita = digitosRecargaCelular(confirmacion).length > 0;
-  const numerosNoCoinciden = pideDobleNumero && confirmacionEscrita && digitosRecargaCelular(confirmacion).length >= 10 && !numeroConfirmado;
 
   const fetchSaldoMp = useCallback(async () => {
     try {
@@ -152,25 +146,11 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
 
   const limpiarForm = () => {
     setReferencia("");
-    setConfirmacion("");
-    setNumeroBloqueado(false);
     setMontoStr("");
     setNotas("");
     setLiquidado(false);
     setMetodoSel("efectivo");
     setMixtoEfectivoStr("");
-  };
-
-  const corregirNumero = () => {
-    setNumeroBloqueado(false);
-    setConfirmacion("");
-  };
-
-  const alCambiarNumero = (valor) => {
-    setReferencia(valor);
-    setConfirmacion("");
-    if (pideDobleNumero && digitosRecargaCelular(valor).length === 10) setNumeroBloqueado(true);
-    else setNumeroBloqueado(false);
   };
 
   useEffect(() => {
@@ -196,9 +176,8 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
       comision,
       total,
       metodo: metodoSel,
-      confirmado: pideDobleNumero ? numeroConfirmado : true,
     }));
-  }, [onPantalla, servicio, referencia, monto, comision, total, metodoSel, pideDobleNumero, numeroConfirmado]);
+  }, [onPantalla, servicio, referencia, monto, comision, total, metodoSel]);
 
   const historialHoy = useMemo(
     () => historial.filter((row) => !row.created_at || esMismoDiaMexico(row.created_at)),
@@ -208,21 +187,6 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
   const resumenDia = useMemo(() => resumenPagosServicioDia(historialHoy), [historialHoy]);
 
   const validarForm = () => {
-    if (pideDobleNumero) {
-      if (digitosRecargaCelular(referencia).length !== 10) {
-        showToast("Pide el número de celular a 10 dígitos", "error");
-        return false;
-      }
-      if (!telefonosRecargaCoinciden(referencia, confirmacion)) {
-        showToast(
-          confirmacionEscrita
-            ? "Los números no coinciden. Pídelo otra vez y escríbelo de nuevo."
-            : "Pide el número una segunda vez y escríbelo para confirmar.",
-          "error",
-        );
-        return false;
-      }
-    }
     if (!Number.isFinite(monto) || monto <= 0) {
       showToast("Ingresa el monto del servicio o recarga", "error");
       return false;
@@ -604,11 +568,7 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
               <button
                 key={s.id}
                 type="button"
-                onClick={() => {
-                  setSelId(s.id);
-                  setConfirmacion("");
-                  setNumeroBloqueado(false);
-                }}
+                onClick={() => setSelId(s.id)}
                 style={{
                   padding: "6px 10px",
                   borderRadius: 8,
@@ -626,53 +586,17 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
           </div>
 
           <div style={{ marginBottom: 12 }}>
-            <div style={{ color: C.textMid, fontSize: 11, marginBottom: 4 }}>
-              {pideDobleNumero ? "Teléfono (primera vez)" : "Referencia / teléfono / número de servicio"}
-            </div>
+            <div style={{ color: C.textMid, fontSize: 11, marginBottom: 4 }}>Referencia / teléfono / número de servicio</div>
             <Inp
-              value={pideDobleNumero && numeroBloqueado ? "••••••••••" : referencia}
-              onChange={(e) => alCambiarNumero(e.target.value)}
+              value={referencia}
+              onChange={(e) => setReferencia(e.target.value)}
               placeholder="Ej. 5512345678, número de servicio CFE..."
-              readOnly={pideDobleNumero && numeroBloqueado}
-              inputMode={pideDobleNumero ? "numeric" : undefined}
-              autoComplete="off"
-              style={{ width: "100%", boxSizing: "border-box", background: pideDobleNumero && numeroBloqueado ? "#f1f5f9" : "#ffffff" }}
+              style={{ width: "100%", boxSizing: "border-box" }}
             />
             <div style={{ color: C.textDim, fontSize: 11, marginTop: 4, lineHeight: 1.4 }}>
-              {pideDobleNumero
-                ? "Al completar 10 dígitos el número se bloquea y se oculta. El cliente lo ve en su pantalla; hay que pedírselo otra vez. Si no coincide, no se cobra."
-                : "El cliente ve este número en la pantalla del mostrador para confirmarlo."}
+              El cliente ve este número en la pantalla del mostrador para confirmarlo.
             </div>
-            {pideDobleNumero && numeroBloqueado ? (
-              <button type="button" onClick={corregirNumero} style={{ marginTop: 6, border: "none", background: "none", color: BRAND.secondary, fontSize: 12, fontWeight: 700, cursor: "pointer", padding: 0 }}>
-                Corregir número
-              </button>
-            ) : null}
           </div>
-
-          {pideDobleNumero && numeroBloqueado ? (
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ color: C.textMid, fontSize: 11, marginBottom: 4 }}>Confirma el teléfono (segunda vez) *</div>
-              <Inp
-                value={confirmacion}
-                onChange={(e) => setConfirmacion(e.target.value)}
-                onPaste={(e) => e.preventDefault()}
-                placeholder="Escríbelo otra vez"
-                inputMode="numeric"
-                autoComplete="off"
-                autoFocus
-                invalid={numerosNoCoinciden}
-                style={{ width: "100%", boxSizing: "border-box" }}
-              />
-              <div style={{ marginTop: 4, fontSize: 11, fontWeight: 700, lineHeight: 1.4, color: numeroConfirmado ? (C.green || "#15803d") : numerosNoCoinciden ? (C.red || "#dc2626") : C.textDim }}>
-                {numeroConfirmado
-                  ? "Los números coinciden."
-                  : numerosNoCoinciden
-                    ? "No coinciden. Pide el número otra vez."
-                    : "No se puede pegar: hay que teclearlo de nuevo."}
-              </div>
-            </div>
-          ) : null}
 
           <div style={{ marginBottom: 12 }}>
             <div style={{ color: C.textMid, fontSize: 11, marginBottom: 4 }}>Monto de la recarga *</div>
@@ -763,29 +687,29 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPant
           )}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {metodoSel === "efectivo" && (
-              <Btn col={C.green} onClick={cobrarEfectivo} dis={guardando || !numeroConfirmado}>
+              <Btn col={C.green} onClick={cobrarEfectivo} dis={guardando}>
                 Registrar efectivo
               </Btn>
             )}
             {metodoSel === "tarjeta" && (
-              <Btn col={C.blue} onClick={cobrarTarjeta} dis={guardando || !numeroConfirmado}>
+              <Btn col={C.blue} onClick={cobrarTarjeta} dis={guardando}>
                 Registrar tarjeta
               </Btn>
             )}
             {metodoSel === "mixto" && (
-              <Btn col={BRAND.secondary} onClick={cobrarMixto} dis={guardando || !mixtoParts?.ok || !numeroConfirmado}>
+              <Btn col={BRAND.secondary} onClick={cobrarMixto} dis={guardando || !mixtoParts?.ok}>
                 Registrar mixto
               </Btn>
             )}
             {typeof onCobrarBbva === "function" && (metodoSel === "tarjeta" || metodoSel === "mixto") && (
-              <Btn col="#1a237e" onClick={cobrarTarjetaBbva} dis={guardando || !numeroConfirmado || (metodoSel === "mixto" && !mixtoParts?.ok)}>
+              <Btn col="#1a237e" onClick={cobrarTarjetaBbva} dis={guardando || (metodoSel === "mixto" && !mixtoParts?.ok)}>
                 {metodoSel === "mixto" && mixtoParts?.ok
                   ? `Cobrar ${$(mixtoParts.tarjeta)} en terminal BBVA`
                   : "Cobrar en terminal BBVA"}
               </Btn>
             )}
             {typeof onCobrarPoint === "function" && (metodoSel === "tarjeta" || metodoSel === "mixto") && (
-              <Btn ol col={BRAND.secondary} onClick={cobrarTarjetaPoint} dis={guardando || !numeroConfirmado || (metodoSel === "mixto" && !mixtoParts?.ok)}>
+              <Btn ol col={BRAND.secondary} onClick={cobrarTarjetaPoint} dis={guardando || (metodoSel === "mixto" && !mixtoParts?.ok)}>
                 {metodoSel === "mixto" && mixtoParts?.ok
                   ? `Cobrar tarjeta ${$(mixtoParts.tarjeta)} en Point`
                   : "Cobrar en Point"}
