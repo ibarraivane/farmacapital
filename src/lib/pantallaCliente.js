@@ -166,19 +166,6 @@ export function esRecargaCelular(servicio) {
   return String(servicio?.categoria || "").toLowerCase() === "recarga";
 }
 
-/** 10 dígitos del celular; si vienen con 52, se quedan los últimos 10. */
-export function digitosRecargaCelular(referencia) {
-  const d = String(referencia || "").replace(/\D/g, "");
-  return d.length > 10 ? d.slice(-10) : d;
-}
-
-/** Las dos capturas coinciden solo si ambas tienen 10 dígitos iguales. */
-export function telefonosRecargaCoinciden(primero, segundo) {
-  const a = digitosRecargaCelular(primero);
-  const b = digitosRecargaCelular(segundo);
-  return a.length === 10 && a === b;
-}
-
 /** Teléfono MX mientras se teclea: «55», «55 1234», «55 1234 5678». */
 export function formatoTelefonoRecarga(referencia) {
   const d = String(referencia || "").replace(/\D/g, "");
@@ -213,26 +200,23 @@ export function tituloServicioPantalla(servicio) {
  * El número va a la pantalla para que el cliente lo confirme en el mostrador.
  * No viajan notas, saldo MP ni utilidad.
  */
-export function snapshotServicio({ servicio, referencia, monto, comision, total, metodo, confirmado }) {
+export function snapshotServicio({ servicio, referencia, monto, comision, total, metodo }) {
   const s = servicio || {};
   const montoN = centavos(monto);
   const recargo = Math.max(0, centavos(comision));
   const totalN = Number.isFinite(Number(total)) ? centavos(total) : centavos(montoN + recargo);
   const metodoN = String(metodo || "").toLowerCase();
-  const celular = esRecargaCelular(s);
-  const numeroConfirmado = Boolean(confirmado);
   return {
     tipo: "servicio",
     ts: Date.now(),
     servicioId: String(s.id || s.servicioId || ""),
     categoria: String(s.categoria || ""),
     proveedor: String(s.proveedor || "Servicio"),
-    recargaCelular: celular,
+    recargaCelular: esRecargaCelular(s),
     referencia: String(referencia || "").trim(),
     referenciaFmt: formatoReferenciaPantalla(referencia, s),
-    pregunta: celular && numeroConfirmado ? "Número confirmado" : preguntaConfirmacionServicio(s),
+    pregunta: preguntaConfirmacionServicio(s),
     titulo: tituloServicioPantalla(s),
-    confirmado: numeroConfirmado,
     monto: montoN > 0 ? montoN : 0,
     recargo,
     total: totalN > 0 ? totalN : 0,
@@ -254,7 +238,6 @@ export function snapshotServicioTerminado(src, { atendio } = {}) {
     comision: src?.comision,
     total: src?.total ?? src?.total_cobrado,
     metodo: src?.metodoPago ?? src?.metodo_pago ?? src?.metodo,
-    confirmado: true,
   });
   return {
     ...base,
