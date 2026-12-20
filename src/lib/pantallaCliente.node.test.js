@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, snapshotServicio, snapshotServicioTerminado, formatoTelefonoRecarga, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -226,5 +226,64 @@ describe("pantallaCliente", async () => {
 
   it("consultorio en pantalla apagado: se reactiva con MOSTRAR_CONSULTORIO = true", () => {
     assert.equal(MOSTRAR_CONSULTORIO, false);
+  });
+
+  it("la recarga de celular lleva el número para que el cliente lo confirme", () => {
+    assert.equal(formatoTelefonoRecarga("55"), "55");
+    assert.equal(formatoTelefonoRecarga("551234"), "55 1234");
+    assert.equal(formatoTelefonoRecarga("55 1234 5678"), "55 1234 5678");
+    assert.equal(formatoTelefonoRecarga("525512345678"), "55 1234 5678");
+    const s = snapshotServicio({
+      servicio: { id: "telcel", categoria: "recarga", proveedor: "Telcel" },
+      referencia: "5512345678",
+      monto: 100,
+      comision: 0,
+      total: 100,
+      metodo: "efectivo",
+    });
+    assert.equal(s.tipo, "servicio");
+    assert.equal(s.recargaCelular, true);
+    assert.equal(s.referenciaFmt, "55 1234 5678");
+    assert.equal(s.pregunta, "Revisa tu número");
+    assert.equal(s.titulo, "Tu recarga");
+    assert.equal(s.total, 100);
+    assert.equal(s.etiquetaPago, "Efectivo");
+    const json = JSON.stringify(s);
+    for (const prohibido of ["notas", "saldo", "utilidad", "compensacion"]) {
+      assert.ok(!json.includes(prohibido), `no debe viajar "${prohibido}"`);
+    }
+  });
+
+  it("un recibo pide revisar la referencia, no un teléfono de puntos", () => {
+    const s = snapshotServicio({
+      servicio: { id: "cfe", categoria: "luz", proveedor: "CFE" },
+      referencia: "123456789012",
+      monto: 350,
+      comision: 8,
+      total: 358,
+      metodo: "tarjeta",
+    });
+    assert.equal(s.recargaCelular, false);
+    assert.equal(s.pregunta, "Revisa tu referencia");
+    assert.equal(s.titulo, "Tu pago");
+    assert.equal(s.recargo, 8);
+    assert.equal(s.referenciaFmt, "123456789012");
+  });
+
+  it("al terminar la recarga el número sigue visible", () => {
+    const t = snapshotServicioTerminado({
+      proveedor: "Telcel",
+      categoria: "recarga",
+      referencia: "5512345678",
+      montoServicio: 50,
+      comision: 0,
+      total: 50,
+      metodoPago: "tarjeta",
+      folio: "SRV-1",
+    }, { atendio: "Raquel" });
+    assert.equal(t.tipo, "servicio_terminado");
+    assert.equal(t.referenciaFmt, "55 1234 5678");
+    assert.equal(t.atendio, "Raquel");
+    assert.equal(t.folio, "SRV-1");
   });
 });

@@ -9,6 +9,8 @@ import { urlImagenPublicaTienda } from "./imagenCompetencia.js";
  *
  * Regla: a la pantalla solo viaja lo que el cliente puede ver en su ticket.
  * Nunca costo, margen, lote, proveedor ni stock.
+ * El teléfono de puntos no se muestra. El número de una recarga sí: el cliente
+ * lo confirma en el mostrador antes de que se mande el tiempo aire.
  */
 
 export const CANAL_PANTALLA = "farmacapital-pantalla-cliente";
@@ -153,6 +155,97 @@ export function resumenPago(pago, total) {
  */
 export function clienteRegistrado(cli) {
   return Boolean(cli) && String(cli.telefono || "").replace(/\D/g, "").length >= 10;
+}
+
+const METODOS_SERVICIO = { efectivo: "Efectivo", tarjeta: "Tarjeta", mixto: "Efectivo y tarjeta" };
+
+/** Recarga de celular (Telcel, Movistar, AT&T, Unefon). La tarjeta de movilidad no es un teléfono. */
+export function esRecargaCelular(servicio) {
+  if (String(servicio?.id || servicio?.servicioId || "") === "movilidad-cdmx") return false;
+  if (/movilidad/i.test(String(servicio?.proveedor || ""))) return false;
+  return String(servicio?.categoria || "").toLowerCase() === "recarga";
+}
+
+/** Teléfono MX mientras se teclea: «55», «55 1234», «55 1234 5678». */
+export function formatoTelefonoRecarga(referencia) {
+  const d = String(referencia || "").replace(/\D/g, "");
+  const diez = d.length > 10 ? d.slice(-10) : d;
+  if (!diez) return "";
+  if (diez.length <= 2) return diez;
+  if (diez.length <= 6) return `${diez.slice(0, 2)} ${diez.slice(2)}`;
+  return `${diez.slice(0, 2)} ${diez.slice(2, 6)} ${diez.slice(6)}`;
+}
+
+export function formatoReferenciaPantalla(referencia, servicio) {
+  const raw = String(referencia || "").trim();
+  if (!raw) return "";
+  if (esRecargaCelular(servicio)) return formatoTelefonoRecarga(raw) || raw;
+  return raw;
+}
+
+export function preguntaConfirmacionServicio(servicio) {
+  if (esRecargaCelular(servicio)) return "Revisa tu número";
+  if (String(servicio?.id || servicio?.servicioId || "") === "movilidad-cdmx" || /movilidad/i.test(String(servicio?.proveedor || ""))) {
+    return "Revisa tu tarjeta";
+  }
+  return "Revisa tu referencia";
+}
+
+export function tituloServicioPantalla(servicio) {
+  return String(servicio?.categoria || "").toLowerCase() === "recarga" ? "Tu recarga" : "Tu pago";
+}
+
+/**
+ * Recarga o pago de servicio que el POS está capturando.
+ * El número va a la pantalla para que el cliente lo confirme en el mostrador.
+ * No viajan notas, saldo MP ni utilidad.
+ */
+export function snapshotServicio({ servicio, referencia, monto, comision, total, metodo }) {
+  const s = servicio || {};
+  const montoN = centavos(monto);
+  const recargo = Math.max(0, centavos(comision));
+  const totalN = Number.isFinite(Number(total)) ? centavos(total) : centavos(montoN + recargo);
+  const metodoN = String(metodo || "").toLowerCase();
+  return {
+    tipo: "servicio",
+    ts: Date.now(),
+    servicioId: String(s.id || s.servicioId || ""),
+    categoria: String(s.categoria || ""),
+    proveedor: String(s.proveedor || "Servicio"),
+    recargaCelular: esRecargaCelular(s),
+    referencia: String(referencia || "").trim(),
+    referenciaFmt: formatoReferenciaPantalla(referencia, s),
+    pregunta: preguntaConfirmacionServicio(s),
+    titulo: tituloServicioPantalla(s),
+    monto: montoN > 0 ? montoN : 0,
+    recargo,
+    total: totalN > 0 ? totalN : 0,
+    metodo: metodoN,
+    etiquetaPago: METODOS_SERVICIO[metodoN] || "",
+  };
+}
+
+/** Recarga o servicio ya cobrado: la pantalla deja el número a la vista unos segundos. */
+export function snapshotServicioTerminado(src, { atendio } = {}) {
+  const base = snapshotServicio({
+    servicio: {
+      id: src?.servicioId || src?.id,
+      categoria: src?.categoria,
+      proveedor: src?.proveedor,
+    },
+    referencia: src?.referencia,
+    monto: src?.montoServicio ?? src?.monto_servicio ?? src?.monto,
+    comision: src?.comision,
+    total: src?.total ?? src?.total_cobrado,
+    metodo: src?.metodoPago ?? src?.metodo_pago ?? src?.metodo,
+  });
+  return {
+    ...base,
+    tipo: "servicio_terminado",
+    ts: Date.now(),
+    atendio: String(atendio || "").trim().split(/\s+/).slice(0, 2).join(" ").slice(0, 24),
+    folio: String(src?.folio || ""),
+  };
 }
 
 /** Mensaje al terminar el cobro: la pantalla muestra el "gracias" con el cambio. */
@@ -409,7 +502,7 @@ export function escucharPantalla(onMensaje) {
   const canal = abrirCanal();
   const onCanal = (ev) => {
     const m = ev?.data;
-    if (m && (m.tipo === "carrito" || m.tipo === "venta_terminada" || m.tipo === "extras")) onMensaje(m);
+    if (m && (m.tipo === "carrito" || m.tipo === "venta_terminada" || m.tipo === "extras" || m.tipo === "servicio" || m.tipo === "servicio_terminado")) onMensaje(m);
   };
   const onStorage = (ev) => {
     if (ev.key !== CLAVE_ESTADO && ev.key !== CLAVE_EXTRAS) return;
