@@ -17,8 +17,9 @@ Siempre dividida en dos o tres partes:
   - al escanear: cada producto, las promociones, el total y los puntos;
   - cuando la vendedora teclea el efectivo: **«Pagas con» y «Tu cambio»** en vivo, o «Faltan» si no alcanza;
   - al cobrar: «¡Gracias!» con total, lo que pagó y su cambio, durante 10 s.
+  - en **Servicios / recarga**: compañía, **número de celular grande** para que el cliente lo confirme, monto y total. Al registrar, «¡Recarga lista!» con el mismo número. El teléfono de puntos sigue sin mostrarse.
 
-Nunca muestra costos, márgenes, lotes, existencias, teléfonos ni cómo se le paga al médico.
+Nunca muestra costos, márgenes, lotes, existencias, el teléfono de puntos ni cómo se le paga al médico. El número de la recarga sí se muestra: es el que el cliente acaba de dictar.
 
 ## Pantalla vertical (32", 1080×1920)
 La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana esté acostada; el diseño horizontal anterior solo con `?modo=horizontal`. Nunca usa los banners de la tienda: solo los de la zona «🖥 Pantalla del cliente». Diseño de los anuncios: paquete de ChatGPT del 14-dic-2026, con los datos reales del sistema.
@@ -27,6 +28,7 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 - **Base (la normal):** la publicidad grande arriba y, pegados abajo:
   - «Miércoles de promos» (172 px), **todos los días**: el miércoles dice «Hoy»; los demás días, «Este miércoles 16 de diciembre» con los descuentos de esa semana.
   - «Tu compra» (420 px), solo mientras se cobra: últimas 4 líneas, cantidad × precio, importe, descuentos, total, forma de pago, «Pagas con» y «Tu cambio» o «Faltan».
+  - «Tu recarga» (520 px), mientras se captura en POS → Servicios: compañía, número grande (`55 1234 5678`), monto y total, para que el cliente confirme el teléfono.
   - El médico (240 px), solo con `MOSTRAR_CONSULTORIO`: estado, nombre, consulta y horario. Sin él, ese hueco lo ocupa el anuncio.
   Sin venta, la publicidad baja hasta la franja inferior (sin hueco).
 - **Protector:** a los **2 minutos** sin escanear (y sin cuenta abierta), la publicidad pasa a **pantalla completa**. En cuanto escanean algo, regresa la base.
@@ -42,7 +44,7 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 
 **Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
 
-**Demostración:** `?demo=1` recorre base sin venta → protector (a los 8 s) → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño).
+**Demostración:** `?demo=1` recorre base sin venta → protector (a los 8 s) → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño). `?demo=recarga` muestra una recarga Telcel con el número `55 1234 5678` para revisar que el cliente pueda confirmarlo.
 
 ## Cómo funciona
 - El POS y la pantalla son **dos ventanas del mismo Chrome**, en la misma computadora y con la misma cuenta de Chrome. Se comunican dentro de la computadora (`BroadcastChannel`), así que la venta se sigue viendo aunque se caiga el internet.

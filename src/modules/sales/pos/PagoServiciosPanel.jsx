@@ -8,6 +8,7 @@ import { leerConfigServicios } from "../../../lib/configServiciosApi";
 import { desgloseMixto, mensajeErrorMixto } from "../../../utils/pagoMixto";
 import { rolEsAdmin } from "../../../utils/permissions";
 import { printServicioTicket } from "../../../utils/servicioTicket";
+import { snapshotServicio, snapshotServicioTerminado } from "../../../lib/pantallaCliente";
 
 const parseMonto = (s) => {
   const n = parseFloat(String(s || "").replace(/,/g, "").trim());
@@ -77,7 +78,7 @@ export async function rpcRegistrarPagoServicio(payload) {
   return data;
 }
 
-export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, isNarrow, refreshToken = 0, usuario = null, config = null }) {
+export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, onPantalla, isNarrow, refreshToken = 0, usuario = null, config = null, atendio = "" }) {
   const C = C_LIGHT;
   const [selId, setSelId] = useState("telcel");
   const [referencia, setReferencia] = useState("");
@@ -165,6 +166,19 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, isNarr
     }
   }, [refreshToken, fetchHistorial, fetchSaldoMp]);
 
+  // Pantalla del cliente: el número y el monto, en vivo, para que confirme antes de cobrar.
+  useEffect(() => {
+    if (typeof onPantalla !== "function") return;
+    onPantalla(snapshotServicio({
+      servicio,
+      referencia,
+      monto: Number.isFinite(monto) ? monto : 0,
+      comision,
+      total,
+      metodo: metodoSel,
+    }));
+  }, [onPantalla, servicio, referencia, monto, comision, total, metodoSel]);
+
   const historialHoy = useMemo(
     () => historial.filter((row) => !row.created_at || esMismoDiaMexico(row.created_at)),
     [historial]
@@ -235,6 +249,15 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, isNarr
         montoEfectivo: payload.montoEfectivo,
         montoTarjeta: payload.montoTarjeta,
       }, config);
+      if (typeof onPantalla === "function") {
+        onPantalla(snapshotServicioTerminado({
+          ...payload,
+          folio: data.folio,
+          total: data.total_cobrado,
+          comision: data.comision ?? payload.comision,
+          metodoPago,
+        }, { atendio }));
+      }
       limpiarForm();
       fetchHistorial();
       fetchSaldoMp();
@@ -570,6 +593,9 @@ export default function PagoServiciosPanel({ onCobrarPoint, onCobrarBbva, isNarr
               placeholder="Ej. 5512345678, número de servicio CFE..."
               style={{ width: "100%", boxSizing: "border-box" }}
             />
+            <div style={{ color: C.textDim, fontSize: 11, marginTop: 4, lineHeight: 1.4 }}>
+              El cliente ve este número en la pantalla del mostrador para confirmarlo.
+            </div>
           </div>
 
           <div style={{ marginBottom: 12 }}>

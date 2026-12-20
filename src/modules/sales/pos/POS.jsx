@@ -39,7 +39,7 @@ import PosAtencionRapida from "./PosAtencionRapida";
 import { IconoAnaquel, IconoBlister, IconoBolsa, IconoBuscar, IconoCaja, IconoChevron, IconoPieza, filaIconoBtn } from "../../../components/pos/PosIconos";
 import { cobroLinea, pesoPublico } from "../../../utils/pesoPublico";
 import { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, cartItemsConPromo, faltanteParaPromo, promosParaFranja, debeRecordarPromos } from "../../../lib/promoPaquetePos";
-import { crearEmisorPantalla, snapshotCarrito, snapshotVentaTerminada, snapshotExtras, firmaMensaje, hayConsultaEnCurso, RUTA_PANTALLA } from "../../../lib/pantallaCliente";
+import { crearEmisorPantalla, snapshotCarrito, snapshotVentaTerminada, snapshotServicioTerminado, snapshotExtras, firmaMensaje, hayConsultaEnCurso, RUTA_PANTALLA } from "../../../lib/pantallaCliente";
 import PosPromosHoy from "./PosPromosHoy";
 import PrecioOferta from "../../../components/PrecioOferta";
 import { precioLineaCajaPos, ordenarLotesFefo, resumenFefoMostrador } from "../../../lib/precioVentaExclusivo";
@@ -2577,12 +2577,17 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     if (canal === "estado") pantallaFirmaRef.current.tipo = msg.tipo;
     pantallaRef.current?.enviar(msg);
   };
+  const enviarPantallaRef = useRef(enviarPantalla);
+  enviarPantallaRef.current = enviarPantalla;
+  const onPantallaServicio = useCallback((msg) => enviarPantallaRef.current(msg, "estado"), []);
   useEffect(() => {
-    if (!cart.length && pantallaFirmaRef.current.tipo === "venta_terminada") return; // deja ver el «gracias»
+    if (tab === "servicios") return; // la recarga la manda PagoServiciosPanel
+    const tipo = pantallaFirmaRef.current.tipo;
+    if (!cart.length && (tipo === "venta_terminada" || tipo === "servicio_terminado")) return; // deja ver el «gracias»
     const pago = cart.length ? { metodo: pay, recibido: recibidoNum, aCobrar, parteEfectivo: mixtoEfectivoParte } : null;
     enviarPantalla(snapshotCarrito({ cart, desglose: desglosePromos, importeLinea: importeLineaNormal, total: sub, ahorro: ahorroPromos, puntos: ptsG, cliente: cli, pago }), "estado");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart, desglosePromos, sub, ahorroPromos, ptsG, cli, pay, recibidoNum, aCobrar, mixtoEfectivoParte]);
+  }, [tab, cart, desglosePromos, sub, ahorroPromos, ptsG, cli, pay, recibidoNum, aCobrar, mixtoEfectivoParte]);
   useEffect(() => {
     if (ticket) enviarPantalla(snapshotVentaTerminada(ticket, { atendio: nombreAtiende }), "estado");
     else if (!cart.length) pantallaFirmaRef.current.tipo = "";
@@ -4216,6 +4221,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                 total: data.total_cobrado,
                 comision: data.comision ?? servMp.comision,
               }, config);
+              enviarPantalla(snapshotServicioTerminado({
+                ...servMp,
+                folio: data.folio,
+                total: data.total_cobrado,
+                comision: data.comision ?? servMp.comision,
+              }, { atendio: nombreAtiende }), "estado");
               setServiciosRefresh((n) => n + 1);
             } catch (e) {
               showToast(e?.message || "Tarjeta cobrada pero no se registró el servicio. Regístralo manualmente.", "error");
@@ -4321,6 +4332,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                 comision: data.comision ?? servBbva.comision,
                 canalTarjeta: "bbva",
               }, config);
+              enviarPantalla(snapshotServicioTerminado({
+                ...servBbva,
+                folio: data.folio,
+                total: data.total_cobrado,
+                comision: data.comision ?? servBbva.comision,
+              }, { atendio: nombreAtiende }), "estado");
               setServiciosRefresh((n) => n + 1);
             } catch (e) {
               showToast(e?.message || "La terminal BBVA ya cobró, pero no se registró el servicio. Regístralo en Mixto.", "error");
@@ -5337,6 +5354,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
           isNarrow={isNarrow}
           config={config}
           refreshToken={serviciosRefresh}
+          atendio={nombreAtiende}
+          onPantalla={onPantallaServicio}
           onCobrarPoint={(payload) => {
             mpCitaRef.current = null;
             bbvaServicioRef.current = null;

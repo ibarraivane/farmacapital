@@ -24,6 +24,7 @@ import {
  * - Izquierda / arriba, grande: videos, banners y promos del día, en rotación.
  * - Abajo (si MOSTRAR_CONSULTORIO): el médico, su horario y si está disponible.
  * - Derecha / cobro: el reflejo de la caja (productos, total, con cuánto paga y su cambio).
+ *   En una recarga de celular muestra el número grande para que el cliente lo confirme.
  * No pide sesión: solo lee los banners públicos y lo que el POS de esta computadora le manda.
  *
  * Si la pantalla está de pie (más alta que ancha) usa el diseño vertical 1080×1920:
@@ -288,6 +289,50 @@ function Pago({ pago }) {
     return <div style={{ marginTop: 8, fontSize: 22, fontWeight: 600, color: T.gris }}>Pago con {pago.etiqueta.toLowerCase()}</div>;
   }
   return null;
+}
+
+function textoReferenciaServicio(estado) {
+  if (estado?.referenciaFmt) return estado.referenciaFmt;
+  if (estado?.recargaCelular) return "Esperando tu número";
+  return "Esperando la referencia";
+}
+
+/** Recarga o pago de servicio: el número grande para que el cliente lo confirme. */
+function TuServicio({ estado, compacto = false }) {
+  const celular = Boolean(estado?.recargaCelular);
+  const listo = Boolean(estado?.referenciaFmt);
+  return (
+    <div style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", justifyContent: "center", gap: compacto ? 14 : 22, minHeight: 0 }}>
+      <div style={{ fontSize: compacto ? 20 : 22, fontWeight: 700, color: T.azul, letterSpacing: 0.4 }}>
+        {estado?.proveedor || "Servicio"}
+      </div>
+      <div style={{ fontSize: compacto ? 22 : 26, fontWeight: 700, color: T.gris }}>
+        {estado?.pregunta || (celular ? "Revisa tu número" : "Revisa tu referencia")}
+      </div>
+      <div style={{
+        fontSize: compacto ? (celular ? 52 : 36) : (celular ? 64 : 42),
+        fontWeight: 800,
+        letterSpacing: celular ? 1 : 0,
+        lineHeight: 1.05,
+        color: listo ? T.tinta : T.grisClaro,
+        fontVariantNumeric: "tabular-nums",
+        wordBreak: "break-word",
+      }}>
+        {textoReferenciaServicio(estado)}
+      </div>
+      <div style={{ fontSize: compacto ? 20 : 22, color: T.gris, lineHeight: 1.35 }}>
+        {celular
+          ? "Si el número no es el tuyo, avísale a quien te atiende antes de pagar."
+          : "Si la referencia no es la tuya, avísale a quien te atiende antes de pagar."}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 8, borderTop: `2px solid ${T.tinta}` }}>
+        {estado?.monto > 0 ? <Fila izq={celular ? "Recarga" : "Servicio"} der={formatoPesos(estado.monto)} estilo={{ fontSize: 22, color: T.gris }} /> : null}
+        {estado?.recargo > 0 ? <Fila izq="Recargo" der={formatoPesos(estado.recargo)} estilo={{ fontSize: 22, color: T.gris }} /> : null}
+        <Fila izq={<span style={{ fontSize: 26, fontWeight: 700 }}>Total</span>} der={<span style={{ fontSize: compacto ? 48 : 56, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</span>} />
+        {estado?.etiquetaPago ? <div style={{ fontSize: 22, fontWeight: 600, color: T.gris }}>Pago con {estado.etiquetaPago.toLowerCase()}</div> : null}
+      </div>
+    </div>
+  );
 }
 
 function TuCompra({ estado }) {
@@ -1339,6 +1384,49 @@ function PanelPago({ pago }) {
   );
 }
 
+function CobroServicioV({ estado, alto = 520 }) {
+  const celular = Boolean(estado?.recargaCelular);
+  const listo = Boolean(estado?.referenciaFmt);
+  return (
+    <div style={{ height: alto, flexShrink: 0, boxSizing: "border-box", padding: "28px 40px", display: "flex", gap: 32 }}>
+      <div style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", paddingBottom: 10, borderBottom: `2px solid ${T.tinta}` }}>
+          <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>{estado?.titulo || "Tu recarga"}</div>
+          <div style={{ fontSize: 20, fontWeight: 700, color: T.azul }}>{estado?.proveedor}</div>
+        </div>
+        <div style={{ fontSize: 24, fontWeight: 700, color: T.gris }}>{estado?.pregunta || "Revisa tu número"}</div>
+        <div style={{
+          fontSize: celular ? 72 : 44,
+          fontWeight: 800,
+          letterSpacing: celular ? 1.5 : 0,
+          lineHeight: 1.05,
+          color: listo ? T.tinta : T.grisClaro,
+          fontVariantNumeric: "tabular-nums",
+        }}>
+          {textoReferenciaServicio(estado)}
+        </div>
+        <div style={{ fontSize: 22, color: T.gris, lineHeight: 1.35 }}>
+          {celular
+            ? "Si el número no es el tuyo, avísale a quien te atiende antes de pagar."
+            : "Si la referencia no es la tuya, avísale a quien te atiende antes de pagar."}
+        </div>
+      </div>
+      <div style={{ width: 360, flexShrink: 0, display: "flex", flexDirection: "column", gap: 12, justifyContent: "center" }}>
+        <div style={{ background: T.fondo, borderRadius: 20, padding: "18px 22px", display: "flex", flexDirection: "column", gap: 6 }}>
+          {estado?.monto > 0 ? <Fila izq={celular ? "Recarga" : "Servicio"} der={formatoPesos(estado.monto)} estilo={{ fontSize: 19, color: T.gris }} /> : null}
+          {estado?.recargo > 0 ? <Fila izq="Recargo" der={formatoPesos(estado.recargo)} estilo={{ fontSize: 19, color: T.gris }} /> : null}
+          <Fila izq={<span style={{ fontSize: 24, fontWeight: 700 }}>Total</span>} der={<span style={{ fontSize: 56, lineHeight: 1.05, fontWeight: 800, letterSpacing: -1 }}>{formatoPesos(estado?.total)}</span>} />
+        </div>
+        {estado?.etiquetaPago ? (
+          <div style={{ padding: "14px 20px", borderRadius: 16, background: "#EAF1FF", fontSize: 19, fontWeight: 600, color: T.azul }}>
+            Pago con {estado.etiquetaPago.toLowerCase()}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function CobroV({ estado, alto = 420, maxLineas = 4 }) {
   const items = estado?.items || [];
   const visibles = items.slice(-maxLineas);
@@ -1513,7 +1601,11 @@ function GraciasVerde({ venta, vertical, navidad = false }) {
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16, animation: "fcpAparece .6s ease-out 1s both" }}>
           {atendio ? (
             <>
-              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>{navidad ? `¡Gracias${nombre ? `, ${nombre}` : ""}, y felices fiestas!` : `¡Gracias por tu visita${nombre ? `, ${nombre}` : ""}!`}</div>
+              <div style={{ fontSize: vertical ? 40 : 30, fontWeight: 700, opacity: 0.92 }}>
+                {venta?.tipo === "servicio_terminado"
+                  ? (venta.recargaCelular ? "¡Recarga lista!" : "¡Pago listo!")
+                  : (navidad ? `¡Gracias${nombre ? `, ${nombre}` : ""}, y felices fiestas!` : `¡Gracias por tu visita${nombre ? `, ${nombre}` : ""}!`)}
+              </div>
               <div style={{ fontSize: vertical ? 104 : 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>Te atendió<br /><span style={{ color: "#B8F5CF" }}>{atendio}</span></div>
               {navidad ? (
                 <div className="fcp-regalos" aria-hidden="true">
@@ -1525,22 +1617,44 @@ function GraciasVerde({ venta, vertical, navidad = false }) {
             </>
           ) : (
             <>
-              <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</div>
-              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>{navidad ? "¡Felices fiestas! Aquí estamos para cuidarte." : "Que te mejores pronto. Aquí estamos para cuidarte."}</div>
+              <div style={{ fontSize: vertical ? 96 : 68, lineHeight: 1.02, fontWeight: 800, letterSpacing: -2.5 }}>
+                {venta?.tipo === "servicio_terminado"
+                  ? (venta.recargaCelular ? <>¡Recarga<br />lista!</> : <>¡Pago<br />listo!</>)
+                  : <>¡Gracias por<br />tu visita{nombre ? `, ${nombre}` : ""}!</>}
+              </div>
+              <div style={{ fontSize: vertical ? 32 : 24, opacity: 0.9 }}>
+                {venta?.tipo === "servicio_terminado"
+                  ? (venta.referenciaFmt ? `Número ${venta.referenciaFmt}` : "Revisa tu ticket en mostrador.")
+                  : (navidad ? "¡Felices fiestas! Aquí estamos para cuidarte." : "Que te mejores pronto. Aquí estamos para cuidarte.")}
+              </div>
             </>
           )}
         </div>
       </div>
       <div style={{ position: "relative", width: vertical ? 620 : 560, background: "#FFFFFF", color: T.tinta, borderRadius: 24, padding: "22px 30px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 10, animation: "fcpAparece .6s ease-out 1.6s both" }}>
-        {fila(<span style={{ color: T.gris, fontSize: 22 }}>Total</span>, <b style={{ fontSize: 26 }}>{formatoPesos(venta?.total)}</b>)}
-        {venta?.recibido != null ? fila(<span style={{ color: T.gris, fontSize: 22 }}>Pagaste</span>, <b style={{ fontSize: 26 }}>{formatoPesos(venta.recibido)}</b>) : null}
-        {venta?.cambio != null && venta.cambio > 0
-          ? fila(<b style={{ color: T.verdeOscuro, fontSize: 24 }}>Tu cambio</b>, <span style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1, color: T.verdeOscuro }}>{formatoPesos(venta.cambio)}</span>, { paddingTop: 8, borderTop: `1px solid ${T.borde}` })
-          : null}
-        {venta?.ahorro > 0 ? <div style={{ fontSize: 19, fontWeight: 700, color: T.azul }}>Hoy ahorraste {formatoPesos(venta.ahorro)}</div> : null}
-        {registrado && venta?.puntos > 0
-          ? <div style={{ fontSize: 19, fontWeight: 700, color: T.azul }}>Ganaste {venta.puntos.toLocaleString("es-MX")} puntos FarmaCapital</div>
-          : <div style={{ fontSize: 17, color: T.gris }}>Regístrate con tu teléfono en mostrador y acumula puntos.</div>}
+        {venta?.tipo === "servicio_terminado" ? (
+          <>
+            {fila(<span style={{ color: T.gris, fontSize: 22 }}>{venta.proveedor || "Servicio"}</span>, <b style={{ fontSize: 26 }}>{formatoPesos(venta?.total)}</b>)}
+            {venta?.referenciaFmt ? (
+              <div style={{ paddingTop: 8, borderTop: `1px solid ${T.borde}` }}>
+                <div style={{ fontSize: 18, color: T.gris }}>{venta.pregunta || "Número"}</div>
+                <div style={{ fontSize: venta.recargaCelular ? 40 : 28, fontWeight: 800, letterSpacing: venta.recargaCelular ? 1 : 0, fontVariantNumeric: "tabular-nums" }}>{venta.referenciaFmt}</div>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {fila(<span style={{ color: T.gris, fontSize: 22 }}>Total</span>, <b style={{ fontSize: 26 }}>{formatoPesos(venta?.total)}</b>)}
+            {venta?.recibido != null ? fila(<span style={{ color: T.gris, fontSize: 22 }}>Pagaste</span>, <b style={{ fontSize: 26 }}>{formatoPesos(venta.recibido)}</b>) : null}
+            {venta?.cambio != null && venta.cambio > 0
+              ? fila(<b style={{ color: T.verdeOscuro, fontSize: 24 }}>Tu cambio</b>, <span style={{ fontSize: 44, fontWeight: 800, letterSpacing: -1, color: T.verdeOscuro }}>{formatoPesos(venta.cambio)}</span>, { paddingTop: 8, borderTop: `1px solid ${T.borde}` })
+              : null}
+            {venta?.ahorro > 0 ? <div style={{ fontSize: 19, fontWeight: 700, color: T.azul }}>Hoy ahorraste {formatoPesos(venta.ahorro)}</div> : null}
+            {registrado && venta?.puntos > 0
+              ? <div style={{ fontSize: 19, fontWeight: 700, color: T.azul }}>Ganaste {venta.puntos.toLocaleString("es-MX")} puntos FarmaCapital</div>
+              : <div style={{ fontSize: 17, color: T.gris }}>Regístrate con tu teléfono en mostrador y acumula puntos.</div>}
+          </>
+        )}
       </div>
       <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, marginTop: vertical ? 40 : 20, animation: "fcpAparece .6s ease-out 2s both" }}>
         <div style={{ fontSize: 24, fontWeight: 600 }}>Te esperamos pronto</div>
@@ -1569,12 +1683,14 @@ function LogoOficial({ claro = false, alto = 44 }) {
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
-function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gracias, venta, servicios, reposo, navidad }) {
-  const conCuenta = Boolean(carrito?.items?.length) && !gracias;
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, servicio, gracias, venta, servicios, reposo, navidad }) {
+  const conServicio = Boolean(servicio) && !gracias;
+  const conCuenta = (Boolean(carrito?.items?.length) || conServicio) && !gracias;
+  const altoCuenta = conServicio ? 520 : 420;
   const protector = reposo && !conCuenta && !gracias;
   const franja = franjaDeLaSemana(extras, hoy);
   const altoMedico = MOSTRAR_CONSULTORIO ? 240 : 0;
-  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? 420 : 0) + altoMedico;
+  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? altoCuenta : 0) + altoMedico;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
@@ -1598,8 +1714,8 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, gr
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: altoAbajo, zIndex: 40, display: "flex", flexDirection: "column", overflow: "hidden", transform: protector ? `translateY(${altoAbajo + 40}px)` : "none", transition: `transform .7s ${curva}, height .7s ${curva}` }}>
         <FranjaPromosV datos={franja} />
-        <div style={{ height: conCuenta ? 420 : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
-          {carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
+        <div style={{ height: conCuenta ? altoCuenta : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
+          {conServicio ? <CobroServicioV estado={servicio} alto={altoCuenta} /> : carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
         </div>
         {MOSTRAR_CONSULTORIO ? <MedicoBase extras={extras} reloj={reloj} /> : null}
       </div>
@@ -1725,20 +1841,39 @@ const DEMO_CARRITO = {
   pago: { metodo: "efectivo", tipo: "efectivo", etiqueta: "Efectivo", aCobrar: 264, recibido: 300, cambio: 36, falta: null },
 };
 const DEMO_VENTA = { tipo: "venta_terminada", atendio: "Raquel", total: 264, recibido: 300, cambio: 36, ahorro: 15, puntos: 0, cliente: null };
+const DEMO_RECARGA = {
+  tipo: "servicio",
+  servicioId: "telcel",
+  categoria: "recarga",
+  proveedor: "Telcel",
+  recargaCelular: true,
+  referencia: "5512345678",
+  referenciaFmt: "55 1234 5678",
+  pregunta: "Revisa tu número",
+  titulo: "Tu recarga",
+  monto: 100,
+  recargo: 0,
+  total: 100,
+  metodo: "efectivo",
+  etiquetaPago: "Efectivo",
+};
+const DEMO_RECARGA_LISTA = { ...DEMO_RECARGA, tipo: "servicio_terminado", atendio: "Raquel", folio: "SRV-DEMO" };
 
-/** ?demo=1: recorre sin venta → cobrando → gracias con una venta de ejemplo, sin el POS. */
+/** ?demo=1: recorre sin venta → cobrando → gracias. ?demo=recarga: recarga Telcel para confirmar el número. */
 function useDemo() {
-  const activo = useMemo(() => {
-    try { return new URLSearchParams(window.location.search).get("demo") === "1"; } catch (_) { return false; }
+  const modo = useMemo(() => {
+    try { return new URLSearchParams(window.location.search).get("demo"); } catch (_) { return null; }
   }, []);
+  const activo = modo === "1" || modo === "recarga";
   const [paso, setPaso] = useState(0);
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => { if (paso === 0) setVuelta((v) => v + 1); }, [paso]);
   useEffect(() => {
     if (!activo) return undefined;
-    const t = setTimeout(() => setPaso((x) => (x + 1) % 3), [16000, 14000, SEG_GRACIAS][paso]);
+    const tiempos = modo === "recarga" ? [8000, 14000, SEG_GRACIAS] : [16000, 14000, SEG_GRACIAS];
+    const t = setTimeout(() => setPaso((x) => (x + 1) % 3), tiempos[paso]);
     return () => clearTimeout(t);
-  }, [activo, paso]);
+  }, [activo, modo, paso]);
   // Mientras cobra, el carrito de ejemplo se llena de uno en uno, como al escanear.
   const [cuantos, setCuantos] = useState(1);
   useEffect(() => {
@@ -1757,6 +1892,9 @@ function useDemo() {
     return { ...DEMO_CARRITO, items, total, ahorro: items.some((it) => it.promo) ? 15 : 0, pago: null };
   }, [cuantos, vuelta]);
   if (!activo) return null;
+  if (modo === "recarga") {
+    return { estado: paso === 1 ? DEMO_RECARGA : paso === 2 ? DEMO_RECARGA_LISTA : null };
+  }
   return { estado: paso === 1 ? carritoDemo : paso === 2 ? DEMO_VENTA : null };
 }
 
@@ -1787,13 +1925,24 @@ export default function PantallaCliente() {
 
   useEffect(() => escucharPantalla((m) => {
     if (m.tipo === "extras") setExtras(m);
-    else setEstado(m);
+    else setEstado((prev) => {
+      // Al registrar, el POS limpia el formulario: no tapes el número del «gracias».
+      if (prev?.tipo === "servicio_terminado" && Date.now() - (prev.ts || 0) < SEG_GRACIAS && (m.tipo === "servicio" || m.tipo === "carrito")) {
+        return prev;
+      }
+      return m;
+    });
   }), []);
 
   // El «gracias» se quita solo.
   useEffect(() => {
-    if (estado?.tipo !== "venta_terminada") return undefined;
-    const t = setTimeout(() => setEstado(null), SEG_GRACIAS);
+    if (estado?.tipo !== "venta_terminada" && estado?.tipo !== "servicio_terminado") return undefined;
+    const t = setTimeout(() => {
+      const g = leerGuardado(CLAVE_ESTADO);
+      // Si el POS sigue en Servicios, vuelve a mostrar la recarga en curso (aunque el formulario ya esté vacío).
+      if (g?.tipo === "servicio" || g?.tipo === "carrito") setEstado(g);
+      else setEstado(null);
+    }, SEG_GRACIAS);
     return () => clearTimeout(t);
   }, [estado]);
 
@@ -1815,16 +1964,17 @@ export default function PantallaCliente() {
   const reloj = relojMexico(ahora);
   const estadoV = demo ? demo.estado : estado;
   const extrasV = demo && !extras?.medico ? DEMO_EXTRAS : extras;
-  const gracias = estadoV?.tipo === "venta_terminada";
+  const gracias = estadoV?.tipo === "venta_terminada" || estadoV?.tipo === "servicio_terminado";
   const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
+  const servicioVivo = estadoV?.tipo === "servicio" ? estadoV : null;
   // Navidad: sola del 1 de diciembre al 6 de enero; ?tema=navidad o ?tema=normal para forzarla.
   const navidad = useMemo(() => esTemporadaNavidad(hoy, temaForzado()), [hoy]);
-  useMusica(gracias ? "gracias" : carrito?.items?.length ? "cobro" : "reposo", navidad);
+  useMusica(gracias ? "gracias" : carrito?.items?.length || servicioVivo ? "cobro" : "reposo", navidad);
 
   // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
   const [reposo, setReposo] = useState(false);
-  const actividad = estadoV ? `${estadoV.tipo}-${estadoV.ts || ""}-${estadoV.items?.length || 0}` : "nada";
-  const ocupada = Boolean(carrito?.items?.length) || gracias;
+  const actividad = estadoV ? `${estadoV.tipo}-${estadoV.ts || ""}-${estadoV.items?.length || 0}-${estadoV.referencia || ""}-${estadoV.total || 0}` : "nada";
+  const ocupada = Boolean(carrito?.items?.length) || Boolean(servicioVivo) || gracias;
   useEffect(() => {
     setReposo(false);
     if (ocupada) return undefined;
@@ -1864,6 +2014,7 @@ export default function PantallaCliente() {
             ahora={ahora}
             hoy={hoy}
             carrito={carrito}
+            servicio={servicioVivo}
             gracias={gracias}
             venta={estadoV}
             servicios={servicios}
@@ -1899,8 +2050,8 @@ export default function PantallaCliente() {
           {MOSTRAR_CONSULTORIO ? <FranjaMedico extras={extrasV} reloj={reloj} /> : null}
         </div>
         <div style={{ width: 640, boxSizing: "border-box", padding: "40px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
-          <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5, paddingBottom: 18, borderBottom: `1px solid ${T.borde}` }}>Tu compra</div>
-          {gracias ? <Gracias venta={estadoV} /> : <TuCompra estado={carrito} />}
+          <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: -0.5, paddingBottom: 18, borderBottom: `1px solid ${T.borde}` }}>{servicioVivo ? (servicioVivo.titulo || "Tu recarga") : "Tu compra"}</div>
+          {gracias ? (estadoV?.tipo === "servicio_terminado" ? <TuServicio estado={estadoV} /> : <Gracias venta={estadoV} />) : servicioVivo ? <TuServicio estado={servicioVivo} /> : <TuCompra estado={carrito} />}
         </div>
         {gracias ? <GraciasVerde venta={estadoV} /> : null}
       </div>
