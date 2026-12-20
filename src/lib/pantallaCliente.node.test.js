@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO, MUSICA_PANTALLA, musicaPantallaActiva } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -226,5 +226,14 @@ describe("pantallaCliente", async () => {
 
   it("consultorio en pantalla apagado: se reactiva con MOSTRAR_CONSULTORIO = true", () => {
     assert.equal(MOSTRAR_CONSULTORIO, false);
+  });
+
+  it("música de la pantalla apagada: ?musica=1 la enciende solo en esa ventana", () => {
+    assert.equal(MUSICA_PANTALLA, false);
+    assert.equal(musicaPantallaActiva(""), false);
+    assert.equal(musicaPantallaActiva("?demo=1"), false);
+    assert.equal(musicaPantallaActiva("?musica=0"), false);
+    assert.equal(musicaPantallaActiva("?musica=1"), true);
+    assert.equal(musicaPantallaActiva("demo=1&musica=1"), true);
   });
 });

@@ -40,7 +40,7 @@ La página se dibuja **siempre en vertical** (1080×1920), aunque la ventana est
 5. Procedimientos (solo con `MOSTRAR_CONSULTORIO`): precios de `pantalla_servicios_publicos()`, «entre otros».
 6. Después, los videos e imágenes de Admin → Banners → zona «🖥 Pantalla del cliente».
 
-**Música:** `public/pantalla/farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias», con una campanita al terminar. `?musica=0` la apaga. Sin locución.
+**Música:** apagada. La bandera `MUSICA_PANTALLA` en `src/lib/pantallaCliente.js` está en `false` (19-dic-2026). Con eso tampoco suena la campanita del «gracias». `?musica=1` la enciende solo en esa ventana. Para dejarla prendida otra vez, pon `MUSICA_PANTALLA = true`; entonces `?musica=0` la apaga. Los archivos siguen en `public/pantalla/`: `farmacapital_brand_bed.mp3` en bucle, volumen 16 % sin venta, 5.5 % cobrando y 8 % en el «gracias». Sin locución.
 
 **Demostración:** `?demo=1` recorre base sin venta → protector (a los 8 s) → cobrando → gracias con una venta de ejemplo, sin el POS (para revisar el diseño).
 
@@ -61,7 +61,7 @@ Crear un acceso directo en la carpeta de inicio (`Win + R` → `shell:startup`) 
 "C:\Program Files\Google\Chrome\Application\chrome.exe" --app=https://www.farmacapital.mx/pantalla-cliente --start-fullscreen --autoplay-policy=no-user-gesture-required
 ```
 
-Chrome recuerda en qué monitor quedó la ventana. `--autoplay-policy=no-user-gesture-required` deja que la música suene sin tocar la pantalla; sin esa opción empieza al primer clic. No usar `--user-data-dir` ni una ventana de incógnito: la pantalla tiene que estar en el mismo perfil de Chrome que el POS, o no recibe la venta.
+Chrome recuerda en qué monitor quedó la ventana. `--autoplay-policy=no-user-gesture-required` solo hace falta si la música está encendida: deja que suene sin tocar la pantalla; sin esa opción empieza al primer clic. No usar `--user-data-dir` ni una ventana de incógnito: la pantalla tiene que estar en el mismo perfil de Chrome que el POS, o no recibe la venta.
 
 ## Cambiar lo que se ve
 Admin → **Banners** → «+ Nuevo banner» → Zona: **🖥 Pantalla del cliente (mostrador)**.
@@ -73,4 +73,4 @@ Admin → **Banners** → «+ Nuevo banner» → Zona: **🖥 Pantalla del clien
 ## Navidad (desde 15-dic-2026)
 - Se activa sola del 1 de diciembre al 6 de enero (fecha de México). Forzar: `?tema=navidad` o `?tema=normal`.
 - Qué cambia: nieve sobre los anuncios, serie de foquitos entre los anuncios y la parte de abajo, pieza «¡Felices fiestas!» (árbol hecho con las cruces de la marca) al inicio de la rotación, y el gracias con nieve y «felices fiestas».
-- Música: `public/pantalla/farmacapital_navidad_tarareo.mp3` (3:10, en bucle). Popurrí tarareado de villancicos de dominio público (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Noche de paz), sintetizado con `scripts/pantalla/tarareo_navidad.py` (numpy/scipy, sin muestras de terceros). Misma sonoridad que la música normal (-15 LUFS).
+- Música de temporada: `public/pantalla/farmacapital_navidad_tarareo.mp3` (3:10, en bucle). Hoy no suena: `MUSICA_PANTALLA` está en `false`. Popurrí tarareado de villancicos de dominio público (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Noche de paz), sintetizado con `scripts/pantalla/tarareo_navidad.py` (numpy/scipy, sin muestras de terceros). Misma sonoridad que la música normal (-15 LUFS).
