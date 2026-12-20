@@ -36,6 +36,8 @@ test("la parte de tarjeta del mixto se puede cobrar en la terminal BBVA", async 
   fireEvent.click(await screen.findByRole("button", { name: /Mixto/ }));
   expect(screen.getByRole("button", { name: /terminal BBVA/ })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: /^💳 Tarjeta$/ }));
+  fireEvent.change(screen.getByPlaceholderText(/5512345678/), { target: { value: "5512345678" } });
+  fireEvent.change(screen.getByPlaceholderText(/Escríbelo otra vez/), { target: { value: "5512345678" } });
   expect(screen.getByRole("button", { name: /Cobrar en terminal BBVA/ })).toBeEnabled();
 });
 
@@ -60,7 +62,27 @@ test("al teclear el teléfono, la pantalla del cliente lo recibe para confirmarl
     expect(ultimo?.tipo).toBe("servicio");
     expect(ultimo?.referenciaFmt).toBe("55 1234 5678");
     expect(ultimo?.pregunta).toBe("Revisa tu número");
+    expect(ultimo?.confirmado).toBe(false);
     expect(ultimo?.total).toBe(100);
+  });
+});
+
+test("la recarga pide el número dos veces y solo cobra si coinciden", async () => {
+  const vistos = [];
+  render(<PagoServiciosPanel isNarrow onPantalla={(m) => vistos.push(m)} />);
+  fireEvent.change(await screen.findByPlaceholderText(/5512345678/), { target: { value: "5512345678" } });
+  expect(screen.getByDisplayValue("••••••••••")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Registrar efectivo/ })).toBeDisabled();
+  const confirma = screen.getByPlaceholderText(/Escríbelo otra vez/);
+  fireEvent.change(confirma, { target: { value: "5512345670" } });
+  expect(screen.getByText(/No coinciden/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Registrar efectivo/ })).toBeDisabled();
+  fireEvent.change(confirma, { target: { value: "5512345678" } });
+  expect(screen.getByText(/Los números coinciden/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Registrar efectivo/ })).toBeEnabled();
+  await waitFor(() => {
+    expect(vistos[vistos.length - 1]?.confirmado).toBe(true);
+    expect(vistos[vistos.length - 1]?.pregunta).toBe("Número confirmado");
   });
 });
 

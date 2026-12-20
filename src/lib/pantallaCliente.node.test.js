@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, snapshotServicio, snapshotServicioTerminado, formatoTelefonoRecarga, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, snapshotServicio, snapshotServicioTerminado, formatoTelefonoRecarga, telefonosRecargaCoinciden, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -245,6 +245,19 @@ describe("pantallaCliente", async () => {
     assert.equal(s.recargaCelular, true);
     assert.equal(s.referenciaFmt, "55 1234 5678");
     assert.equal(s.pregunta, "Revisa tu número");
+    assert.equal(s.confirmado, false);
+    assert.equal(telefonosRecargaCoinciden("55 1234 5678", "5512345678"), true);
+    assert.equal(telefonosRecargaCoinciden("5512345678", "5512345670"), false);
+    assert.equal(telefonosRecargaCoinciden("5512345678", "551234567"), false);
+    const ok = snapshotServicio({
+      servicio: { id: "telcel", categoria: "recarga", proveedor: "Telcel" },
+      referencia: "5512345678",
+      monto: 100,
+      total: 100,
+      confirmado: true,
+    });
+    assert.equal(ok.confirmado, true);
+    assert.equal(ok.pregunta, "Número confirmado");
     assert.equal(s.titulo, "Tu recarga");
     assert.equal(s.total, 100);
     assert.equal(s.etiquetaPago, "Efectivo");
