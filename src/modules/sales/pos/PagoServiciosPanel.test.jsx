@@ -49,6 +49,21 @@ test("Izzi suma $10 por default y el admin puede editar los recargos", async () 
   expect(izzi).toHaveValue("10");
 });
 
+test("al teclear el teléfono, la pantalla del cliente lo recibe para confirmarlo", async () => {
+  const vistos = [];
+  render(<PagoServiciosPanel isNarrow onPantalla={(m) => vistos.push(m)} />);
+  const campo = await screen.findByPlaceholderText(/5512345678/);
+  fireEvent.change(campo, { target: { value: "5512345678" } });
+  fireEvent.change(screen.getByPlaceholderText("100"), { target: { value: "100" } });
+  await waitFor(() => {
+    const ultimo = vistos[vistos.length - 1];
+    expect(ultimo?.tipo).toBe("servicio");
+    expect(ultimo?.referenciaFmt).toBe("55 1234 5678");
+    expect(ultimo?.pregunta).toBe("Revisa tu número");
+    expect(ultimo?.total).toBe(100);
+  });
+});
+
 test("el piso no edita recargos", async () => {
   render(<PagoServiciosPanel isNarrow usuario={{ rol: "vendedor", nombre: "Cynthia" }} />);
   expect(await screen.findByRole("button", { name: /Efectivo/ })).toBeInTheDocument();
