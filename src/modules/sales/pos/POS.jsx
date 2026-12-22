@@ -11,6 +11,9 @@ import PedidosConsultorioPanel, { contarPedidosConsultorioPendientes } from "../
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
+import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "../../../lib/filtroPresentacion";
+import FiltroPresentacionChips from "../../../components/FiltroPresentacionChips";
+import PosAjusteStock from "./PosAjusteStock";
 import { cargarAliasBusqueda } from "../../../lib/busqueda/alias";
 import { etiquetaIntencionMostrador } from "../../../utils/intencionMostrador";
 import { filasDeltaAnaquel, mergeCatalogoDelta } from "../../../lib/catalogoDeltaPos";
@@ -411,6 +414,7 @@ function PosProductoFichaPanel({
   onAddBlister,
   onAbrirCaja,
   onAbrirBlister,
+  onToast,
   getStockCajasPOS,
   productoSinLotesPEPS,
   enCarrito = 0,
@@ -602,6 +606,9 @@ function PosProductoFichaPanel({
               )}
               {!servicio && (sinLotes ? <Tag col={C.red} sm>Sin lotes</Tag> : agotado ? <Tag col={C.red} sm>Agotado</Tag> : <Tag col={C.green} sm>{etiquetaStock}</Tag>)}
             </div>
+            {!servicio && (
+              <PosAjusteStock producto={item} stockCajas={stockCajas} C={C} onToast={onToast} />
+            )}
             <h2 style={{ margin: 0, fontSize: stack ? 17 : 20, fontWeight: 900, color: C.text, lineHeight: 1.25 }}>
               {tituloPublicoProducto(item)}
             </h2>
@@ -978,6 +985,8 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     return () => setBloqueaReloadApp(false, "pos-cart");
   }, [cart.length]);
   const [srch,setSrch]       = useState("");
+  const [filtroForma, setFiltroForma] = useState("");
+  const [filtroDosis, setFiltroDosis] = useState("");
   const srchRef = useRef(null);
   const busquedaTimerRef = useRef(null);
   const forzarBusquedaN = useRef(0);
@@ -1622,6 +1631,17 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     return buscarProductos(productos, s, { modo: "tienda", exacto: false });
   }, [productos, srch]);
 
+  useEffect(() => {
+    setFiltroForma("");
+    setFiltroDosis("");
+  }, [srch]);
+
+  const opcionesPresentacion = React.useMemo(() => opcionesFiltroPresentacion(fil), [fil]);
+  const filPresentacion = React.useMemo(
+    () => fil.filter((p) => productoPasaFiltroPresentacion(p, { forma: filtroForma, dosis: filtroDosis })),
+    [fil, filtroForma, filtroDosis],
+  );
+
   const srchEsEscaneo = isAllDigitsInput(srch);
 
   /**
@@ -1629,9 +1649,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
    * NUNCA sustituyen la lista: lo que coincidió por nombre/marca/PA siempre se ve.
    */
   const grupoEquivalentes = React.useMemo(() => {
-    if (srchEsEscaneo || !srch.trim() || !fil.length) return null;
-    return grupoEquivalentesDeBusqueda(productos, fil, srch);
-  }, [productos, fil, srch, srchEsEscaneo]);
+    if (srchEsEscaneo || !srch.trim() || !filPresentacion.length) return null;
+    return grupoEquivalentesDeBusqueda(productos, filPresentacion, srch);
+  }, [productos, filPresentacion, srch, srchEsEscaneo]);
 
   const idsEnGrupoEquivalentes = React.useMemo(() => {
     if (!grupoEquivalentes) return null;
@@ -1648,9 +1668,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   }, [grupoEquivalentes]);
 
   const filFueraDelGrupo = React.useMemo(() => {
-    if (!idsEnGrupoEquivalentes) return fil;
-    return fil.filter((p) => !idsEnGrupoEquivalentes.has(p.id));
-  }, [fil, idsEnGrupoEquivalentes]);
+    if (!idsEnGrupoEquivalentes) return filPresentacion;
+    return filPresentacion.filter((p) => !idsEnGrupoEquivalentes.has(p.id));
+  }, [filPresentacion, idsEnGrupoEquivalentes]);
 
   const clearPosSearch = useCallback(() => {
     fijarTextoBusqueda("");
@@ -1759,7 +1779,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const etiquetaIntencion = etiquetaIntencionMostrador(queryCatalogoDesdeInputPos(srch));
   const tituloResultados = etiquetaIntencion
     ? `Para ${etiquetaIntencion}`
-    : `${fil.length} resultado${fil.length !== 1 ? "s" : ""} · mejores primero`;
+    : `${filPresentacion.length} resultado${filPresentacion.length !== 1 ? "s" : ""} · mejores primero`;
 
   const paymentLabel = (method) => ({
     efectivo:       "Efectivo",
@@ -4697,6 +4717,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               onAddBlister={(it) => add(it, "blister")}
               onAbrirCaja={abrirCaja}
               onAbrirBlister={abrirBlister}
+              onToast={showToast}
               getStockCajasPOS={getStockCajasPOS}
               productoSinLotesPEPS={productoSinLotesPEPS}
               enCarrito={fichaProd ? getCantidadEnCarrito(cart, fichaProd.id, false) : 0}
@@ -4713,6 +4734,17 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             />
             ) : srch.trim() && !srchEsEscaneo && fil.length > 0 && !looksLikeBarcodeInput(normalizeBarcodeRaw(srch) || srch) ? (
               <>
+                <FiltroPresentacionChips
+                  opciones={opcionesPresentacion}
+                  forma={filtroForma}
+                  dosis={filtroDosis}
+                  onForma={setFiltroForma}
+                  onDosis={setFiltroDosis}
+                  C={C}
+                />
+                {filPresentacion.length === 0 ? (
+                  <div style={{ padding: 16, color: C.textMid, fontWeight: 700 }}>Ningún resultado con ese filtro.</div>
+                ) : null}
                 {grupoEquivalentes ? (
                   <TableroEquivalentes
                     grupo={grupoEquivalentes}
@@ -4747,6 +4779,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
               onAddBlister={(it) => add(it, "blister")}
               onAbrirCaja={abrirCaja}
               onAbrirBlister={abrirBlister}
+              onToast={showToast}
               getStockCajasPOS={getStockCajasPOS}
               productoSinLotesPEPS={productoSinLotesPEPS}
               enCarrito={0}

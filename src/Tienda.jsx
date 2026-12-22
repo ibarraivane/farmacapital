@@ -13,6 +13,8 @@ import {
   navigateToCita,
 } from "./utils/clienteSession";
 import { tiendaProductMatchesBusqueda, spellSuggestFromProducts, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "./lib/filtroPresentacion";
+import FiltroPresentacionChips from "./components/FiltroPresentacionChips";
 import { tituloPublicoProducto } from "./utils/posProductDisplay";
 import { CONSULTA_PRECIO_DEFAULT, citaPagoOk, labelEstadoPagoCita } from "./utils/consultaConstants";
 import { fetchPrecioConsultaConfig } from "./utils/consumiblesConsultorio";
@@ -209,7 +211,11 @@ function tiendaEffectiveStockFromDb(dbp, sumLotesMap) {
 // Recibir sube lotes → trigger → productos.stock. Compra online (SQL
  // patch_online_stock_al_crear) baja el mismo stock al crear el pedido.
 // Bajo pedido no es agotado: es vitrina /conseguir a propósito.
-const productoAgotadoTienda = (p) => Number(p?.stock) <= 0 && !esBajoPedido(p);
+const productoAgotadoTienda = (p) =>
+  Number(p?.stock) <= 0
+  && Number(p?.stock_unidades) <= 0
+  && Number(p?.stock_blisters) <= 0
+  && !esBajoPedido(p);
 
 /** Catálogo de anaquel. La vitrina (suplementos y dermatología) vive en /conseguir. */
 const poolCatalogoTienda = (productos) =>
@@ -3482,6 +3488,8 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     }
   });
   const [busq,setBusq]=useState(busqHero||sessionStorage.getItem("farmacapital_busq")||"");
+  const [filtroForma, setFiltroForma] = useState("");
+  const [filtroDosis, setFiltroDosis] = useState("");
   const [tipo,setTipo]=useState(()=>sessionStorage.getItem("farmacapital_tipo")||"todos");
   const [busqFocus,setBusqFocus]=useState(false);
   const [visibles, setVisibles] = useState(() => leerVisiblesCatalogo(CATALOGO_PAGE_SIZE));
@@ -3553,10 +3561,22 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     .filter(p=>tipo==="todos"||p.tipo===tipo)
     .filter(p=>!filtroRx || p.requiere_receta || esCategoriaAntibiotico(p.categoria)),
   [v2, productos, seccion, chip, busq, cat, tipo, filtroRx]);
-  const fil = useMemo(()=>{
+  const filBusqueda = useMemo(()=>{
     const arr = basePool.filter((p)=>tiendaProductMatchesBusqueda(p, busq));
     return sortCatalogoTienda(arr, busq);
   }, [basePool, busq]);
+  const opcionesPresentacion = useMemo(
+    () => (String(busq || "").trim() ? opcionesFiltroPresentacion(filBusqueda) : { formas: [], dosis: [] }),
+    [busq, filBusqueda],
+  );
+  const fil = useMemo(
+    () => filBusqueda.filter((p) => productoPasaFiltroPresentacion(p, { forma: filtroForma, dosis: filtroDosis })),
+    [filBusqueda, filtroForma, filtroDosis],
+  );
+  useEffect(() => {
+    setFiltroForma("");
+    setFiltroDosis("");
+  }, [busq]);
   const pageFil = useMemo(() => fil.slice(0, visibles), [fil, visibles]);
   const hayMasCatalogo = fil.length > visibles;
   const bandasVista = useMemo(
@@ -3751,6 +3771,16 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
           setPage={setPage}
           stack={stack}
         />
+        {busq.trim() ? (
+          <FiltroPresentacionChips
+            opciones={opcionesPresentacion}
+            forma={filtroForma}
+            dosis={filtroDosis}
+            onForma={setFiltroForma}
+            onDosis={setFiltroDosis}
+            C={C}
+          />
+        ) : null}
         {fil.length===0&&busq.trim()&&hayCoincidenciasSinFiltrosLaterales&&filtrosLateralesActivos&&(
           <div style={{marginBottom:14,padding:"10px 12px",borderRadius:10,background:"#fef3c7",border:"1px solid #f59e0b40",fontSize:13,color:"#92400e",lineHeight:1.5}}>
             Hay resultados para tu búsqueda pero los filtros de categoría o tipo los ocultan.{" "}

@@ -46,6 +46,8 @@ export const COLUMNAS_TIENDA = [
   "grupo_controlado",
   "visible_tienda",
   "venta_unidad",
+  "stock_unidades",
+  "stock_blisters",
   "tipo",
 ].join(",");
 
