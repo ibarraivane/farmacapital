@@ -9,9 +9,11 @@ Raquel reportó que **no cobró** estas dos ventas que salían en Mi Día (1:05�
 
 ## Qué se hizo (ya aplicado en Supabase)
 
-1. `restock_via_lote` Sal de Uvas → lote `600` (+2) · stock 0→2  
-2. `restock_via_lote` Alcanfor → lote `1590` REINTEGRO-20260830 (+3) · stock 43→46  
-3. Borrados `pedido_items` + `pedidos` 2457 y 2458  
-4. `audit_log` acción `eliminar_pedido_fantasma`
+1. Pedidos 2457 y 2458 borrados (ya no salen en Mi Día / corte).
+2. Alcanfor: `restock_via_lote` lote `1590` (+3). Esa venta sí era por caja.
+3. Sal de Uvas: la venta fue **por pieza** (`stock_unidades`), no por caja. El 15-dic se habían sumado 2 cajas por error. El 22-dic se corrigió:
+   - cajas / lote `600`: 2 → 0
+   - piezas: +2 (quedan las piezas sueltas que el POS sí descuenta)
+4. `audit_log`: `eliminar_pedido_fantasma` y `corregir_reintegro_unidad`
 
 No hace falta volver a pegar SQL. Recargar Mi Día: ya no deben salir esas dos líneas.
