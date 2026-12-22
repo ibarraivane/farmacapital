@@ -78,13 +78,32 @@ export function existenciaMostradorPos(p, stockCajas) {
   if (sinCajas && sinPiezas && sinBlisters) {
     return { agotado: true, etiqueta: "Agotado", texto: "Agotado" };
   }
+  const abierta = textoCajaAbierta(p);
   if (sinCajas && sueltas > 0) {
-    return { agotado: false, etiqueta: `${sueltas} pzas`, texto: `${sueltas} piezas` };
+    return { agotado: false, etiqueta: abierta || `${sueltas} pzas`, texto: abierta || `${sueltas} piezas` };
   }
   if (sinCajas && blisters > 0) {
-    return { agotado: false, etiqueta: `${blisters} blister`, texto: `${blisters} blister(s)` };
+    return { agotado: false, etiqueta: abierta || `${blisters} blister`, texto: abierta || `${blisters} blister(s)` };
+  }
+  if (abierta) {
+    return {
+      agotado: false,
+      etiqueta: `${cajas} cajas · abierta`,
+      texto: `${cajas} en stock · ${abierta}`,
+    };
   }
   return { agotado: false, etiqueta: `${cajas} disp.`, texto: `${cajas} en stock` };
+}
+
+/** Lo que queda en la caja ya abierta, aunque el número de cajas cerradas sea 0. */
+export function textoCajaAbierta(p) {
+  const sueltas = Math.max(0, Math.floor(num(p?.stock_unidades)));
+  const blisters = Math.max(0, Math.floor(num(p?.stock_blisters)));
+  if (sueltas <= 0 && blisters <= 0) return "";
+  const partes = [];
+  if (blisters > 0) partes.push(`${blisters} blister${blisters === 1 ? "" : "s"}`);
+  if (sueltas > 0) partes.push(`${sueltas} pieza${sueltas === 1 ? "" : "s"}`);
+  return `Caja abierta · ${partes.join(" · ")}`;
 }
 
 export function precioMostradorPos(p) {

@@ -2989,7 +2989,7 @@ function renderInventarioColumnCell(colId, ctx) {
           field="stock"
           value={String(stockVisibleInventario(p))}
           type="number"
-          display={<span style={{ fontWeight: 700, color: bajo ? C.amber : cubierto ? C.textMid : C.green }}>{stockVisibleInventario(p)}</span>}
+          display={<span style={{ fontWeight: 700, color: bajo ? C.amber : cubierto ? C.textMid : C.green }}>{stockVisibleInventario(p)}{(Number(p.stock_unidades) > 0 || Number(p.stock_blisters) > 0) ? ` · abierta ${Number(p.stock_unidades) || 0} pzas` : ""}</span>}
           tdStyle={{ padding: "8px 12px", borderBottom: `1px solid ${C.border}`, background: stickyRowBg, ...w("stock") }}
         />
       );

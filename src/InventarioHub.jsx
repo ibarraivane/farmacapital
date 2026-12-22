@@ -4,7 +4,7 @@ import React, { lazy, Suspense, useState, useEffect } from "react";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { SkeletonCard } from "./ui";
 import { C_LIGHT, BRAND } from "./constants";
-import { Package, Truck, Tags, TrendingUp, ShoppingBag, Percent, Boxes } from "lucide-react";
+import { Package, Truck, Tags, TrendingUp, ShoppingBag, Percent, Boxes, ClipboardCheck } from "lucide-react";
 import PedidosConsultorioPanel from "./modules/clinical/PedidosConsultorioPanel";
 
 import RecepcionModule from "./RecepcionModule";
@@ -15,11 +15,13 @@ const LotesModule      = lazy(() => import("./LotesModule"));
 const PreciosReferenciaModule = lazy(() => import("./PreciosReferenciaModule"));
 const RappiSyncPanel   = lazy(() => import("./RappiSyncPanel"));
 const DescuentoCaducidadModule = lazy(() => import("./DescuentoCaducidadModule"));
+const AjustesStockPanel = lazy(() => import("./modules/inventario/AjustesStockPanel"));
 
 const TABS_VENDEDOR = ["catalogo", "pedidos_cons"];
 
 const TABS = [
   { id: "catalogo", label: "Catálogo",   icon: Package },
+  { id: "ajustes", label: "Ajustes de stock", icon: ClipboardCheck, labelMobile: "Ajustes" },
   { id: "pedidos_cons", label: "Pedidos del consultorio", icon: Boxes, labelMobile: "Consultorio" },
   { id: "reabasto", label: "Reabasto",   icon: Truck },
   { id: "lotes",    label: "Lotes PEPS", icon: Tags },
@@ -45,9 +47,10 @@ export default function InventarioHub({ initialTab, usuario, onNavigate }) {
   const C = C_LIGHT;
   const isMobile = useMediaQuery("(max-width: 768px)");
   const modoConsulta = usuario?.rol === "vendedor";
+  const puedeAjustes = ["admin", "gerente"].includes(usuario?.rol);
   const tabsVisibles = modoConsulta
     ? TABS_VENDEDOR.map((id) => TABS.find((t) => t.id === id)).filter(Boolean)
-    : TABS;
+    : TABS.filter((t) => t.id !== "ajustes" || puedeAjustes);
   const tabPermitida = (id) => tabsVisibles.some((t) => t.id === id);
   const [tab, setTab] = useState(() => tabInicial({ initialTab, tabPermitida }));
   const enRecibir = tab === "recibir";
@@ -151,6 +154,7 @@ export default function InventarioHub({ initialTab, usuario, onNavigate }) {
       }>
         {enRecibir && <RecepcionModule ocultarMontos={modoConsulta} puedeAutorizar={["admin", "gerente"].includes(usuario?.rol)} />}
         {tab === "pedidos_cons" && <PedidosConsultorioPanel usuario={usuario} />}
+        {tab === "ajustes" && puedeAjustes && <AjustesStockPanel />}
         {tab === "catalogo" && (
           <InventarioModule
             modoConsulta={modoConsulta}
