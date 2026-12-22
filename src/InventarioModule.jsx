@@ -2823,7 +2823,7 @@ function renderInventarioColumnCell(colId, ctx) {
                   sin sustancia
                 </button>
               ) : null}
-              {topSust.length > 0 && (estadoAgot === "cubierto" || coberturaInfo?.nivel === "otra_dosis") ? (
+              {topSust.length > 0 && (estadoAgot === "cubierto" || estadoAgot === "comprar" || coberturaInfo?.nivel === "otra_dosis") ? (
                 <div style={{ marginTop: 4, fontSize: 10, color: C.textMid, lineHeight: 1.35 }}>
                   🔁 Hay:{" "}
                   {topSust.map((s, i) => (

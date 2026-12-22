@@ -235,7 +235,7 @@ describe("reporte", () => {
 });
 
 describe("estadoAgotado / cobertura por sustancia", () => {
-  test("Vivradoxil cubierto por Doxiciclina alpharma; siempre_tener → comprar", () => {
+  test("Vivradoxil cubierto por Doxiciclina alpharma solo si no se vendió; con venta o siempre_tener → comprar", () => {
     const vivra = prod({
       id: 10,
       nombre: "Vivradoxil doxiciclina 100 mg",
@@ -257,13 +257,69 @@ describe("estadoAgotado / cobertura por sustancia", () => {
     const stockPorIdentidad = stockVisiblePorIdentidad([vivra, alpha]);
     const indice = indiceSustanciaConStock([vivra, alpha], stockPorIdentidad);
     expect(coberturaAgotado(vivra, indice).nivel).toBe("cubierto");
-    expect(estadoAgotado(vivra, { stockPorIdentidad, indice, senal: [true, 2, "2026-11-01"] })).toBe("cubierto");
+    expect(estadoAgotado(vivra, { stockPorIdentidad, indice, senal: [true, 0, "2026-08-01"] })).toBe("cubierto");
+    expect(estadoAgotado(vivra, { stockPorIdentidad, indice, senal: [true, 2, "2026-11-01"] })).toBe("comprar");
     expect(estadoAgotado(
       { ...vivra, siempre_tener: true },
-      { stockPorIdentidad, indice, senal: [true, 2, "2026-11-01"] },
+      { stockPorIdentidad, indice, senal: [true, 0, "2026-08-01"] },
     )).toBe("comprar");
-    expect(clasificarAlertas([vivra, alpha]).agotados.map((p) => p.id)).toEqual([]);
-    expect(clasificarAlertas([{ ...vivra, siempre_tener: true }, alpha]).agotados.map((p) => p.id)).toEqual([10]);
+    const senalesSinVenta = { 10: [true, 0, "2026-08-01"], 11: [true, 1, "2026-11-01"] };
+    expect(clasificarAlertas([vivra, alpha], senalesSinVenta).agotados.map((p) => p.id)).toEqual([]);
+    expect(clasificarAlertas([vivra, alpha], { 10: [true, 2, "2026-11-01"] }).agotados.map((p) => p.id)).toEqual([10]);
+    expect(clasificarAlertas([{ ...vivra, siempre_tener: true }, alpha], senalesSinVenta).agotados.map((p) => p.id)).toEqual([10]);
+  });
+
+  test("Ardosons en 0 con venta sigue en agotados aunque Veratrin tenga piezas", () => {
+    const ardosons = prod({
+      id: 1007,
+      nombre: "Ardosons 215/25/0.75 mg cápsulas C/20",
+      principio_activo: "Indometacina / Betametasona / Metocarbamol",
+      concentracion: "215/25/0.75 mg",
+      forma_farmaceutica: "Cápsulas",
+      presentacion: "Caja con 20 cápsulas",
+      stock: 0,
+      stock_minimo: 1,
+    });
+    const veratrin = prod({
+      id: 975,
+      nombre: "Veratrin",
+      principio_activo: "Betametasona / Indometacina / Metocarbamol",
+      concentracion: "215/25/0.75 mg",
+      forma_farmaceutica: "Cápsula",
+      presentacion: "C/20",
+      stock: 1,
+      stock_minimo: 1,
+    });
+    const stockPorIdentidad = stockVisiblePorIdentidad([ardosons, veratrin]);
+    const indice = indiceSustanciaConStock([ardosons, veratrin], stockPorIdentidad);
+    expect(coberturaAgotado(ardosons, indice).nivel).toBe("cubierto");
+    expect(estadoAgotado(ardosons, { stockPorIdentidad, indice, senal: [true, 2, "2026-12-19"] })).toBe("comprar");
+    expect(clasificarAlertas([ardosons, veratrin], { 1007: [true, 2, "2026-12-19"] }).agotados.map((p) => p.id)).toEqual([1007]);
+  });
+
+  test("otra caja de la misma sustancia no cubre el agotado", () => {
+    const c30 = prod({
+      id: 50,
+      nombre: "Omeprazol 20 mg cápsulas C/30",
+      principio_activo: "Omeprazol",
+      concentracion: "20 mg",
+      forma_farmaceutica: "Cápsula",
+      presentacion: "Caja con 30 cápsulas",
+      stock: 0,
+    });
+    const c14 = prod({
+      id: 51,
+      nombre: "Sarox 20 mg cápsulas C/14",
+      principio_activo: "Omeprazol",
+      concentracion: "20 mg",
+      forma_farmaceutica: "Cápsula",
+      presentacion: "Caja con 14 cápsulas",
+      stock: 8,
+    });
+    const stockPorIdentidad = stockVisiblePorIdentidad([c30, c14]);
+    const indice = indiceSustanciaConStock([c30, c14], stockPorIdentidad);
+    expect(coberturaAgotado(c30, indice).nivel).toBe("otra_dosis");
+    expect(estadoAgotado(c30, { stockPorIdentidad, indice, senal: [true, 0, null] })).toBe("comprar");
   });
 
   test("Advil 200 mg cápsula agotado + Adopren 600 mg tableta → comprar (otra dosis no cubre)", () => {
