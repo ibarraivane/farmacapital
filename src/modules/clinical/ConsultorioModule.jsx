@@ -257,33 +257,37 @@ function ListaEspera({ onLlamoPaciente, onAbrirFicha }) {
 
   const fetchCitas = useCallback(async () => {
     const hoy = hoyISOMexico();
+    const tok = sessionStorage.getItem("farmacapital_session_token");
+    // La tabla `citas` ya no se lee directo desde el navegador (permisos): se usa la misma RPC que la Agenda médica.
     // crear_cita / tienda guardan estado "agendada"; al cobrar en POS solo cambia pago_estado (no a "confirmada").
-    // Sin incluir "agendada" las citas pagadas desaparecían de esta lista.
-    const { data, error } = await supabase
-      .from("citas")
-      .select("*")
-      .eq("fecha", hoy)
-      .in("estado", ["agendada", "confirmada", "en_consulta", "completada", "pagada"])
-      .order("hora");
+    const { data, error } = tok
+      ? await supabase.rpc("empleado_agenda_listar_citas_rango_fecha", {
+          p_session_token: tok,
+          p_fecha_desde: hoy,
+          p_fecha_hasta: hoy,
+        })
+      : { data: null, error: { message: "Sesión expirada" } };
     if (error) {
       console.error("[Consultorio] citas hoy:", error);
       setCitas([]);
     } else {
-      const list = data || [];
+      const visibles = new Set(["agendada", "confirmada", "en_consulta", "completada", "pagada"]);
+      const list = (Array.isArray(data) ? data : [])
+        .filter((c) => visibles.has(String(c.estado || "")))
+        .sort((a, b) => String(a.hora || "").localeCompare(String(b.hora || "")));
       setCitas(list);
-      // L1: Cargar historial de cada paciente
+      // L1: historial de cada paciente
       const tels = [...new Set(list.map((c) => c.telefono).filter(Boolean))];
       const map = {};
       await Promise.all(
         tels.map(async (tel) => {
-          const { data: hist } = await supabase
-            .from("citas")
-            .select("fecha,diagnostico")
-            .eq("telefono", tel)
-            .eq("estado", "completada")
-            .order("fecha", { ascending: false })
-            .limit(5);
-          if (hist && hist.length) map[tel] = { count: hist.length, ultima: hist[0].fecha, dx: hist[0].diagnostico };
+          const { data: hist } = await supabase.rpc("empleado_listar_citas_previas_completadas", {
+            p_session_token: tok,
+            p_telefono: tel,
+            p_limite: 5,
+          });
+          const filas = (Array.isArray(hist) ? hist : []).filter((h) => String(h.fecha || "").slice(0, 10) !== hoy);
+          if (filas.length) map[tel] = { count: filas.length, ultima: filas[0].fecha, dx: filas[0].diagnostico };
         })
       );
       setHistorialMap(map);
@@ -308,13 +312,7 @@ function ListaEspera({ onLlamoPaciente, onAbrirFicha }) {
       return;
     }
     if (nuevoEstado === "en_consulta") {
-      // Igual que la Agenda médica: guarda la hora de inicio (cronómetro y duración del corte).
-      const { error: upErr } = await supabase
-        .from("citas")
-        .update({ confirmada_inicio_at: new Date().toISOString() })
-        .eq("id", id)
-        .is("confirmada_inicio_at", null);
-      if (upErr) console.warn("[Consultorio] confirmada_inicio_at:", upErr);
+      // actualizar_estado_cita ya guarda la hora de inicio (confirmada_inicio_at).
       if (onAbrirFicha) {
         onAbrirFicha(id);
         return;
