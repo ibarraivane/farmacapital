@@ -65,6 +65,47 @@ describe("Buscador A", () => {
   });
 });
 
+describe("alternativas para el médico", () => {
+  it("albendazol sin existencia: muestra combinados y mebendazol de la misma clase, y se pueden elegir", async () => {
+    mockRpc.mockImplementation((fn) => {
+      if (fn === "empleado_alternativas_medicamento_receta") {
+        return Promise.resolve({
+          data: {
+            grupo: "albendazol",
+            clase: { atc: "P02CA", nombre: "Antiparasitarios derivados del bencimidazol" },
+            combinados: [
+              { id: 1024, nombre: "Lo Bruquin quinfamida, albendazol", principio_activo: "Quinfamida / Albendazol", marca: "Bruluagsa", forma_farmaceutica: "Tableta", existencia: 10, precio: 25 },
+            ],
+            misma_clase: [
+              { id: 20036, nombre: "Exbenzol mebendazol 100 mg", principio_activo: "Mebendazol", marca: "Exbenzol", concentracion: "100 mg", forma_farmaceutica: "Tableta", existencia: 3, precio: 30 },
+            ],
+          },
+          error: null,
+        });
+      }
+      return Promise.resolve({
+        data: [{ id: 863, nombre: "Vermisen 200 mg tabletas C/6", principio_activo: "Albendazol 200 mg", grupo: "albendazol", marca: "Novag", forma_farmaceutica: "Tableta", existencia: 0, precio: 22 }],
+        error: null,
+      });
+    });
+    const onElegir = jest.fn();
+    render(
+      <BuscadorMedicamentoPanel open onClose={() => {}} alergias="" idsEnReceta={[]} onResultados={() => {}} onElegir={onElegir} onEscribirAMano={() => {}} porCaducar={[]} />
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Busca por nombre/i), { target: { value: "alb" } });
+    await waitFor(() => expect(screen.getByTestId("alternativas-misma_clase")).toBeInTheDocument());
+    expect(screen.getAllByText("Albendazol").length).toBeGreaterThan(0);
+    expect(screen.getByText("También contienen albendazol")).toBeInTheDocument();
+    expect(screen.getByTestId("alternativas-misma_clase")).toHaveTextContent("Antiparasitarios derivados del bencimidazol");
+    expect(screen.getByTestId("alternativas-misma_clase")).toHaveTextContent("Mebendazol");
+    expect(screen.getByTestId("aviso-sin-existencia")).toBeInTheDocument();
+    expect(mockRpc).toHaveBeenCalledWith("empleado_alternativas_medicamento_receta", expect.objectContaining({ p_grupo: "albendazol" }));
+    const botones = screen.getAllByText("Elegir");
+    fireEvent.click(botones[botones.length - 1]);
+    expect(onElegir).toHaveBeenCalledWith(expect.objectContaining({ id: 20036 }), { alergiaConfirmada: false });
+  });
+});
+
 describe("línea por caducar", () => {
   const porCaducar = [
     { id: 20513, nombre: "Exbufen apixabán", marca: "Exbufen", forma_farmaceutica: "Tabletas", requiere_receta: true, existencia: 2, caducidad_proxima: "2027-02-28", dias_para_vencer: 76 },
