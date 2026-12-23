@@ -435,8 +435,9 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
     });
   };
 
-  const fetchAll = useCallback(async () => {
-    setLoading(true);
+  const fetchAll = useCallback(async (opts = {}) => {
+    // Recarga silenciosa (al volver a la pestaña): sin esqueleto, cambia solo la cifra.
+    if (!opts.silencioso) setLoading(true);
     // Tras editar metas en Config, el cache de 60s no debe pintar cifras viejas.
     invalidarCacheMetas();
 
@@ -646,11 +647,15 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
       ((pedMes || []).length > 0 && ventasMesPedEarly > 0)
       || Object.keys(ventasPorDia || {}).length > 0;
     const rpcDetail = [bundleErr?.message, homeErr?.message].filter(Boolean).join(" · ");
+    // Las ventas salen de la serie; consultas, alertas, Top 10 y recetas salen del bundle.
+    // Si el bundle falla, avisar aunque las ventas sí carguen (antes quedaba en 0 sin aviso).
     const dashboardLoadWarning = !adminTok
       ? "Sesión expirada. Vuelve a iniciar sesión."
       : !ventasCargadas && (bundleErr || homeErr)
         ? `No se pudieron cargar ventas del dashboard.${rpcDetail ? ` ${rpcDetail}` : " Revisa sesión o RPCs en Supabase."}`
-        : null;
+        : bundleErr
+          ? `Consultas, alertas, Top 10 y recetas no cargaron; las ventas sí. ${bundleErr.message || ""}`.trim()
+          : null;
     if (errOnlinePend) console.warn("[Dashboard] online pendientes:", errOnlinePend.message);
     if (errAlertasCof) console.warn("[Dashboard] alertas legales cofepris:", errAlertasCof.message);
 
@@ -892,6 +897,19 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
   }, [periodo]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
+  // En el teléfono la pestaña se queda abierta horas: al volver a ella, recargar
+  // para que «Consultas hoy» y las ventas no se queden con la foto vieja.
+  useEffect(() => {
+    let ultima = Date.now();
+    const alVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - ultima < 60000) return;
+      ultima = Date.now();
+      fetchAll({ silencioso: true });
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, [fetchAll]);
   useEffect(() => {
     if (panelTab === "resumen" || panelTab === "margen") fetchRep();
   }, [panelTab, periodo, fetchRep]);
@@ -1403,9 +1421,9 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
       </div>
 
       <div style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:12,padding:20,marginBottom:24}}>
-        <div style={{color:C.textDim,fontSize:10,fontWeight:700,letterSpacing:1.5,marginBottom:16}}>🏆 TOP 10 PRODUCTOS MÁS VENDIDOS</div>
+        <div style={{color:C.textDim,fontSize:10,fontWeight:700,letterSpacing:1.5,marginBottom:16}}>🏆 TOP 10 PRODUCTOS DEL MES (PIEZAS)</div>
         {topProductos.length===0
-          ? <div style={{color:C.textMid,fontSize:12,textAlign:"center",padding:20}}>Sin datos de ventas</div>
+          ? <div style={{color:C.textMid,fontSize:12,textAlign:"center",padding:20}}>Sin ventas de productos este mes</div>
           : <div style={{overflowX:"auto"}}>
               <table className="fc-tabla-compact" style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
                 <thead><tr style={{background:C.bg}}>{["#","Producto","Unidades","Ingreso total"].map(h=><th key={h} style={{padding:"8px 12px",textAlign:"left",color:C.textMid,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{h}</th>)}</tr></thead>
