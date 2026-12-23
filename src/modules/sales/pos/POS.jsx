@@ -3572,7 +3572,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             <div style={{color:C.red,fontSize:11,fontWeight:700}}>Falta ${(aCobrar-recibidoNum).toFixed(2)}</div>
           )}
           <div style={{color:C.textDim,fontSize:9,marginTop:6,lineHeight:1.35}}>
-            Consejo caja: si te quedas sin billetes chicos, pide al cliente pagar con el monto exacto o con billetes que dejen un cambio “redondo” (usa los botones de arriba). Para control fino por denominación usa el corte de caja al cerrar turno.
+            Consejo caja: si te quedas sin billetes chicos, pide al cliente pagar con el monto exacto o con billetes que dejen un cambio “redondo” (usa los botones de arriba). Para control fino por denominación usa el corte de caja al cerrar.
           </div>
         </Box>
       )}
@@ -4048,7 +4048,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             cursor:"pointer",
             whiteSpace:"nowrap",
             flexShrink:0,
-          }}>⊞ Cerrar turno</button>
+          }}>⊞ Cerrar caja</button>
           {!isMobilePos && (
             <button type="button" onClick={abrirPantallaCliente} title="Abre la pantalla del cliente para el segundo monitor" style={{
               padding:"6px 12px",

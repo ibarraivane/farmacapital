@@ -6,7 +6,7 @@ import { PageHero, RefreshButton } from "./components/AdminChrome";
 import { supabase } from "./supabase";
 import { showToast } from "./ui";
 import OnboardingTour from "./components/OnboardingTour";
-import { TURNOS, TURNOS_LISTA, rangoTurno, inferirTurno, turnoDePerfil } from "./constants/turnos";
+import { rangoTurno } from "./constants/turnos";
 import { esVendedor, fetchSesionCajaAbierta, fetchJornadaHoy } from "./utils/cajaSesion";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { GRID_STACK_2COL } from "./constants/layout";
@@ -51,9 +51,21 @@ const mkInputStyle = (C) => ({
 const mkLabelStyle = (C) => ({ color:C.textMid, fontSize:11, fontWeight:700, marginBottom:4, display:"block", letterSpacing:.5 });
 const mkBtnSecondary = (C) => ({ padding:"10px 22px", borderRadius:8, cursor:"pointer", fontWeight:700, fontSize:13, border:`1px solid ${C.border}`, background:"transparent", color:C.textMid });
 
-const getRango = (turno) => {
-  const { inicio, fin } = rangoTurno(new Date(), turno);
-  return { inicio: inicio.toISOString(), fin: fin.toISOString() };
+// Sin turnos: lo que se ve antes de guardar va desde que se abrió la caja
+// (o desde el inicio del día si no hay caja abierta) hasta ahora. Es la
+// misma ventana que usa la base al guardar el corte.
+const getRangoCaja = (sesion) => {
+  const ahora = new Date();
+  const inicio = sesion?.abierta_at
+    ? new Date(sesion.abierta_at)
+    : new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 0, 0, 0, 0);
+  return { inicio: inicio.toISOString(), fin: ahora.toISOString() };
+};
+
+const horaCorta = (v) => {
+  if (!v) return null;
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
 };
 
 const getRangoFiltro = (filtro) => {
@@ -74,9 +86,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   const [tab, setTab] = useState("nuevo");
 
   // Nuevo corte
-  const turnoPerfil = turnoDePerfil(usuario);
   const vendedorFijo = esVendedor(usuario);
-  const [turno,              setTurno]   = useState(() => turnoDePerfil(usuario) || inferirTurno());
   const [efectivo_declarado, setEfDec]   = useState("");
   const [tarjeta,            setTarjeta] = useState("");
   const [mercadopago,        setMp]      = useState("");
@@ -104,7 +114,6 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   // Historial
   const [cortes,      setCortes]      = useState([]);
   const [loadingHist, setLoadingHist] = useState(false);
-  const [filtroTurno, setFiltroTurno] = useState("todos");
   const [filtroFecha, setFiltroFecha] = useState("todos");
   const [ticketAbriendo, setTicketAbriendo] = useState(null);
 
@@ -118,10 +127,10 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   const fondoNum= parseFloat(fondo||0);
   const tar     = parseFloat(tarjeta||0);
   const mp      = parseFloat(mercadopago||0);
-  // El fondo no es venta, por eso se descuenta del total del turno.
+  // El fondo no es venta, por eso se descuenta del total del corte.
   const total_general = (efDec - fondoNum) + tar + mp;
   // Un vendedor sólo cierra la caja que abrió. Antes bastaba con tener turno
-  // en el perfil, y así se guardó el corte fantasma del 24-ago a las 15:19:
+  // en el perfil (ya no hay turnos), y así se guardó el corte fantasma del 24-ago a las 15:19:
   // cerró un turno que nadie había abierto y dejó a Erika fuera siete horas.
   //
   // Varias aperturas el mismo día (Cinthia corta → Iván abre) son válidas:
@@ -146,7 +155,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       if (!tok) return;
       const { data, error } = await supabase.rpc("empleado_totales_electronicos_turno", {
         p_session_token: tok,
-        p_turno: turno,
+        p_turno: null,
         p_fecha: new Date().toLocaleDateString("sv-SE"),
       });
       // Un fallo silencioso aquí dejaba tarjeta en $0.00 sin que nadie
@@ -167,7 +176,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       console.error("[CorteCaja]", e);
       setElectronicosError("No se pudieron leer los cobros electrónicos.");
     }
-  }, [turno]);
+  }, []);
 
   useEffect(() => { fetchTotalesElectronicos(); }, [fetchTotalesElectronicos]);
 
@@ -181,11 +190,6 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   }, [fetchTotalesElectronicos, resultado]);
 
   useEffect(() => {
-    if (sesionAbierta?.turno) return;
-    if (turnoPerfil) setTurno(turnoPerfil);
-  }, [turnoPerfil, sesionAbierta]);
-
-  useEffect(() => {
     (async () => {
       const [{ sesion }, { jornada: j }] = await Promise.all([
         fetchSesionCajaAbierta(),
@@ -194,11 +198,9 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       if (j) setJornada(j);
       if (sesion) {
         setSesionAbierta(sesion);
-        if (sesion.turno) setTurno(sesion.turno);
         if (sesion.fondo_contado != null) setFondo(String(sesion.fondo_contado));
         return;
       }
-      if (j?.turno_abrir) setTurno(j.turno_abrir);
       const tok = sessionStorage.getItem("farmacapital_session_token");
       if (!tok) return;
       const { data } = await supabase.rpc("empleado_ultimo_fondo_caja", { p_session_token: tok });
@@ -209,7 +211,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   const fetchResumenServicios = useCallback(async () => {
     try {
       const tok = sessionStorage.getItem("farmacapital_session_token");
-      const { inicio, fin } = getRango(turno);
+      const { inicio, fin } = getRangoCaja(sesionAbierta);
       const { data, error } = tok
         ? await supabase.rpc("empleado_resumen_pagos_servicio_rango", {
             p_session_token: tok,
@@ -221,7 +223,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
     } catch (e) {
       console.error("[CorteCaja servicios]", e);
     }
-  }, [turno]);
+  }, [sesionAbierta]);
 
   useEffect(() => { fetchResumenServicios(); }, [fetchResumenServicios]);
 
@@ -233,7 +235,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       const { data } = await supabase.rpc("empleado_corte_turno_en_fecha", {
         p_session_token: tok,
         p_fecha: new Date().toLocaleDateString("sv-SE"),
-        p_turno: turno,
+        p_turno: null,
       });
       if (cancelled) return;
       const parsed = parseCorteTurnoRpc(data);
@@ -251,10 +253,10 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       setCortePrevio(parsed.previo);
     })();
     return () => { cancelled = true; };
-  }, [turno, sesionAbierta]);
+  }, [sesionAbierta]);
 
   // Gerencia puede deshacer un corte del mismo día. Sin esto, un clic
-  // equivocado cierra el turno de alguien hasta mañana y sólo se arregla
+  // equivocado cierra la caja de alguien hasta mañana y sólo se arregla
   // entrando a Supabase: el 24-ago costó siete horas de caja parada.
   const puedeAnular = ["admin", "gerente"].includes(usuario?.rol || "");
 
@@ -262,8 +264,8 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
     const id = corteId || corteHoy?.id || cortePrevio?.id;
     if (!id) return;
     const motivo = window.prompt(
-      `Vas a anular el corte #${id} (${TURNOS[turno]?.label || turno}).\n` +
-      "La caja se reabre y quien lo hizo puede volver a su turno hoy.\n\n" +
+      `Vas a anular el corte #${id}.\n` +
+      "La caja se reabre y quien lo hizo puede seguir vendiendo hoy.\n\n" +
       "¿Por qué se anula? Queda en la bitácora."
     );
     if (motivo === null) return;
@@ -312,12 +314,12 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
           p_limite: 30,
           p_fecha_desde: fd,
           p_fecha_hasta: fh,
-          p_turno: filtroTurno,
+          p_turno: "todos",
         })
       : { data: [], error: null };
     if (!error) setCortes(Array.isArray(rows) ? rows : []);
     setLoadingHist(false);
-  }, [filtroFecha, filtroTurno]);
+  }, [filtroFecha]);
 
   useEffect(() => { if (tab==="historial") fetchCortes(); }, [tab, fetchCortes]);
 
@@ -360,6 +362,15 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
   const fetchVentasDeCorte = async (corte) => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
     if (!tok) throw new Error("Sesión expirada. Inicia sesión de nuevo.");
+    // La ventana real de esa caja (de la apertura al corte). Solo los cortes
+    // viejos sin sesión ligada caen al rango por hora de antes.
+    if (corte.ventana_inicio && corte.ventana_fin) {
+      return cargarVentasDetalleTurno(
+        supabase, tok,
+        new Date(corte.ventana_inicio).toISOString(),
+        new Date(corte.ventana_fin).toISOString(),
+      );
+    }
     const fecha = corte.fecha ? new Date(corte.fecha) : new Date();
     const { inicio, fin } = rangoTurno(fecha, corte.turno);
     return cargarVentasDetalleTurno(supabase, tok, inicio.toISOString(), fin.toISOString());
@@ -396,7 +407,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
     }
   };
 
-  // P3.4: Función para verificar si hay turno activo (usada desde POS)
+  // P3.4: Función para verificar si ya hubo corte hoy (usada desde POS)
   // Esta función se puede llamar externamente via ref o contexto
   const verificarTurnoActivo = async () => {
     const tok = sessionStorage.getItem("farmacapital_session_token");
@@ -405,13 +416,13 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       ? await supabase.rpc("empleado_corte_turno_en_fecha", {
           p_session_token: tok,
           p_fecha: hoy,
-          p_turno: turno,
+          p_turno: null,
         })
       : { data: null };
     return !!(data?.existe);
   };
 
-  // Detalle de las ventas del turno. Se carga DESPUÉS de guardar: si estuviera
+  // Detalle de las ventas de la caja. Se carga DESPUÉS de guardar: si estuviera
   // disponible antes, el cajero podría sumar las ventas en efectivo y deducir
   // el número que se supone que debe descubrir contando.
   const cargarReporteZ = useCallback(async (ventana) => {
@@ -424,7 +435,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
         inicio = typeof ventana.inicio === "string" ? ventana.inicio : new Date(ventana.inicio).toISOString();
         fin = typeof ventana.fin === "string" ? ventana.fin : new Date(ventana.fin).toISOString();
       } else {
-        const r = getRango(turno);
+        const r = getRangoCaja(sesionAbierta);
         inicio = r.inicio;
         fin = r.fin;
       }
@@ -437,7 +448,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       setZTransac([]);
     }
     setCargandoZ(false);
-  }, [turno]);
+  }, [sesionAbierta]);
 
   const nuevoCorte = () => {
     setResultado(null); setZTransac(null);
@@ -447,16 +458,11 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 
   const guardarCorte = async () => {
     if (vendedorFijo && !sesionAbierta) {
-      showToast(
-        turnoPerfil
-          ? "No tienes caja abierta, así que no hay turno que cortar."
-          : "RH debe asignarte un turno antes de cerrar caja.",
-        "warning"
-      );
+      showToast("No tienes caja abierta, así que no hay corte que hacer.", "warning");
       return;
     }
     if (bloqueaPorCorte) {
-      showToast("Ya cerraste este turno hoy. No se guarda otro sin abrir caja de nuevo.", "warning");
+      showToast("Ya hiciste tu corte. Para otro, abre caja de nuevo en el POS.", "warning");
       return;
     }
     if (!puedeGuardar) { showToast("Captura el efectivo contado", "warning"); return; }
@@ -467,7 +473,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       DENOMINACIONES.map(d => [d, parseInt(denoms[d],10) || 0]).filter(([,n]) => n > 0));
     const pedirCorte = (confirmar) => supabase.rpc("registrar_corte_caja", {
       p_session_token: tok,
-      p_turno: turno,
+      p_turno: null,           // ya no hay turnos; la base etiqueta sola
       p_efectivo_declarado: efDec,
       p_efectivo_sistema: 0,   // lo calcula la base; el cliente no lo conoce
       p_tarjeta: tar,
@@ -483,7 +489,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 
     let { data, error } = await pedirCorte(false);
 
-    // El corte es de ida: cerrado el turno, no se reabre en el día. Cuando la
+    // El corte cierra la caja; para seguir hay que volver a contar el fondo. Cuando la
     // base detecta que es casi seguro un clic equivocado — caja recién
     // abierta, o sin una sola venta en el periodo — no guarda: devuelve
     // confirmable y deja que la persona decida con el dato enfrente.
@@ -505,7 +511,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
         : /empleado_id_fkey|foreign key/i.test(raw)
           ? "Falta actualizar la base. Ejecuta sql/patch_cortes_caja_fk_usuarios.sql en Supabase."
           : /ya existe un corte/i.test(raw)
-            ? "Ya cerraste este turno hoy. Si necesitas otro, abre caja de nuevo tras el corte anterior."
+            ? "Ya hiciste tu corte. Si necesitas otro, abre caja de nuevo en el POS."
             : "Error al guardar corte: " + raw;
       showToast(msg, "error");
       return;
@@ -521,7 +527,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
     setSesionAbierta(null);
 
     // Recién ahora se destapa: el cajero ya se comprometió con su conteo.
-    // El RPC a veces no devuelve tarjeta/MP; se conservan los del turno para el PDF.
+    // El RPC a veces no devuelve tarjeta/MP; se conservan los de pantalla para el PDF.
     setResultado({
       ...data,
       tarjeta: data?.tarjeta ?? tar,
@@ -580,7 +586,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
     <div style={{padding:isMobile?0:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)",maxWidth:"100%",colorScheme:"light"}}>
 
       <div style={{marginBottom:24}}>
-        <PageHero Icon={Wallet} sub="Control de turnos · FarmaCapital">Corte de Caja</PageHero>
+        <PageHero Icon={Wallet} sub="Control de caja · FarmaCapital">Corte de Caja</PageHero>
       </div>
 
       <div style={{ marginBottom: 24 }}>
@@ -591,7 +597,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
           value={tab}
           onChange={setTab}
           items={esVendedor(usuario)
-            ? [{ id: "nuevo", label: "Cerrar turno", Icon: Plus }]
+            ? [{ id: "nuevo", label: "Cerrar caja", Icon: Plus }]
             : [
                 { id: "nuevo", label: "Nuevo corte", Icon: Plus },
                 { id: "historial", label: "Historial", Icon: History },
@@ -602,15 +608,13 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       {/* ══ NUEVO CORTE ══ */}
       {tab==="nuevo" && resultado && (
         <ResultadoCorte
-          C={C} resultado={resultado} turno={turno} dif={dif} difCol={difCol} difBg={difBg}
+          C={C} resultado={resultado} dif={dif} difCol={difCol} difBg={difBg}
           difTxt={difTxt} zTransac={zTransac} cargandoZ={cargandoZ}
           btnSecondary={btnSecondary} onNuevo={nuevoCorte} cajero={usuario?.nombre}
           denominaciones={resultado?.denominaciones}
           permitirOtro={!esVendedor(usuario)}
           onCerrarSesion={onCerrarSesion}
-          cierreHint={jornada?.cubre_ambos
-            ? "Hoy cubres ambos. Abre el siguiente turno en el POS."
-            : "Turno cerrado. Quien siga abre caja en el POS y hace su propio corte."}
+          cierreHint="Caja cerrada. Quien siga abre caja en el POS y hace su propio corte."
         />
       )}
 
@@ -622,50 +626,30 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               background: C.amberDim, border: `1px solid ${C.amber}50`,
               color: C.text, fontSize: 13, lineHeight: 1.45,
             }}>
-              Aún no hay caja abierta en este turno. Ábrela en el POS (conteo de billetes) para que la hora de entrada y el fondo queden registrados. Si cierras ahora, el fondo se captura aquí y la hora de apertura será la del turno, no la real.
+              Aún no tienes caja abierta. Ábrela en el POS (conteo de billetes) para que la hora de entrada y el fondo queden registrados.
             </div>
           )}
-          {/* Turno: el vendedor no elige; lo asigna RH. Admin sí puede cubrir. */}
-          <div data-tour="caja-turno" style={{marginBottom:24}}>
-            <label style={labelStyle}>TURNO</label>
-            {vendedorFijo ? (
-              <div style={{
-                padding: "14px 18px",
-                borderRadius: 10,
-                border: `2px solid ${TURNOS[turno] ? C.blue : C.amber}`,
-                background: TURNOS[turno] ? C.blueDim : C.amberDim,
-                color: TURNOS[turno] ? C.blue : C.text,
-              }}>
-                <div style={{fontWeight:800, fontSize:14}}>
-                  {TURNOS[turno]
-                    ? `${TURNOS[turno].emoji} ${TURNOS[turno].label}`
-                    : "Sin turno asignado"}
-                </div>
-                <div style={{fontSize:11, marginTop:2, opacity:.75}}>
-                  {TURNOS[turno]
-                    ? (jornada?.cubre_ambos
-                      ? `${TURNOS[turno].horario} · hoy cubres ambos; cierra este y abre el siguiente.`
-                      : `${TURNOS[turno].horario} · lo asigna RH; no puedes cerrar el otro turno.`)
-                    : "Pide a RH que te asigne matutino o vespertino."}
-                </div>
+          {/* Sin turnos: el corte va de la apertura de la caja a este momento. */}
+          <div data-tour="caja-apertura" style={{marginBottom:24}}>
+            <label style={labelStyle}>TU CAJA</label>
+            <div style={{
+              padding: "14px 18px",
+              borderRadius: 10,
+              border: `2px solid ${sesionAbierta ? C.blue : C.border}`,
+              background: sesionAbierta ? C.blueDim : C.card,
+              color: sesionAbierta ? C.blue : C.textMid,
+            }}>
+              <div style={{fontWeight:800, fontSize:14}}>
+                {sesionAbierta
+                  ? `Abierta desde las ${horaCorta(sesionAbierta.abierta_at) || "—"}`
+                  : "Sin caja abierta"}
               </div>
-            ) : (
-            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-              {TURNOS_LISTA.map(val=>[val,`${TURNOS[val].emoji} ${TURNOS[val].label}`,TURNOS[val].horario]).map(([val,label,hora])=>(
-                <button key={val} type="button" onClick={()=>!sesionAbierta && setTurno(val)} style={{
-                  flex: isMobile ? "1 1 140px" : 1,padding:isMobile?"12px 14px":"14px 20px",borderRadius:10,cursor:sesionAbierta?"default":"pointer",textAlign:"left",
-                  minWidth: isMobile ? 0 : undefined,
-                  border:turno===val?`2px solid ${C.blue}`:`2px solid ${C.border}`,
-                  background:turno===val?C.blueDim:C.card,
-                  color:turno===val?C.blue:C.textMid,transition:"all .15s",
-                  opacity: sesionAbierta && turno!==val ? 0.5 : 1,
-                }}>
-                  <div style={{fontWeight:800,fontSize:14}}>{label}</div>
-                  <div style={{fontSize:11,marginTop:2,opacity:.7}}>{hora}</div>
-                </button>
-              ))}
+              <div style={{fontSize:11, marginTop:2, opacity:.75}}>
+                {sesionAbierta
+                  ? "El corte cuenta todo lo cobrado desde que abriste hasta que guardes."
+                  : "El corte cuenta desde el corte anterior hasta ahora."}
+              </div>
             </div>
-            )}
           </div>
 
           {bloqueaPorCorte && (
@@ -674,11 +658,8 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               background: C.amberDim, border: `1px solid ${C.amber}50`,
               color: C.text, fontSize: 13, lineHeight: 1.45,
             }}>
-              Ya cerraste el turno {TURNOS[turno]?.label || turno} de hoy. No se
-              guarda otro sin abrir caja de nuevo.
-              {jornada?.cubre_ambos
-                ? " Si hoy cubres ambos, abre el siguiente turno en el POS."
-                : " Cada quien cierra el turno que abrió en caja."}
+              Ya hiciste tu corte hoy. Para otro, abre caja de nuevo en el POS
+              y cuenta el fondo. Cada quien corta la caja que abrió.
               {esVendedor(usuario)
                 ? ""
                 : <> Ábrelo en <button type="button" onClick={() => setTab("historial")}
@@ -689,7 +670,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                 <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.amber}40` }}>
                   <div style={{ color: C.textMid, fontSize: 12, marginBottom: 8 }}>
                     ¿Se guardó por error? Anularlo reabre la caja y quien lo hizo
-                    vuelve a su turno hoy mismo.
+                    sigue vendiendo hoy mismo.
                   </div>
                   <button
                     type="button"
@@ -716,7 +697,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               background: C.blueDim, border: `1px solid ${C.blue}40`,
               color: C.text, fontSize: 13, lineHeight: 1.45,
             }}>
-              Ya hubo un corte {TURNOS[turno]?.label || turno} de{" "}
+              Ya hubo un corte hoy de{" "}
               {cortePrevio.nombre || "quien abrió antes"} (#{cortePrevio.id}).
               Si abriste caja después, guarda el tuyo con normalidad. Si ese
               corte fue por error, puedes anularlo.
@@ -745,7 +726,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               background: C.blueDim, border: `1px solid ${C.blue}40`,
               color: C.textMid, fontSize: 12, lineHeight: 1.45,
             }}>
-              Antes hubo un corte {TURNOS[turno]?.label || turno}
+              Antes hubo un corte
               {cortePrevio.nombre ? ` de ${cortePrevio.nombre}` : ""} #{cortePrevio.id}.
               El tuyo es de esta apertura: cuenta y guarda con normalidad.
             </div>
@@ -756,7 +737,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 
             {/* Inputs */}
             <div data-tour="caja-declarado" style={{background:C.card,borderRadius:12,border:`1px solid ${C.border}`,padding:isMobile?14:20,minWidth:0}}>
-              <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:16}}>💵 Ingresos del turno</div>
+              <div style={{color:C.text,fontWeight:800,fontSize:14,marginBottom:16}}>💵 Ingresos de tu caja</div>
 
               <div style={{marginBottom:14}}>
                 <label style={labelStyle}>FONDO INICIAL</label>
@@ -766,7 +747,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                 <div style={{color:C.textDim,fontSize:10,marginTop:4}}>
                   {sesionAbierta
                     ? `El cambio con el que abriste a las ${new Date(sesionAbierta.abierta_at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" })}. Ya no se edita.`
-                    : "El cambio con el que abrió el turno. Cuéntalo también: va incluido abajo."}
+                    : "El cambio con el que abrió la caja. Cuéntalo también: va incluido abajo."}
                 </div>
               </div>
 
@@ -853,7 +834,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               <div>
                 <label style={labelStyle}>NOTAS</label>
                 <textarea value={notas} onChange={e=>setNotas(e.target.value)}
-                  placeholder="Observaciones del turno, incidencias, etc."
+                  placeholder="Observaciones de la caja, incidencias, etc."
                   rows={3} style={{...inputStyle,resize:"vertical",lineHeight:1.5}}/>
               </div>
             </div>
@@ -877,7 +858,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 
               {salidasTurno?.salidas?.length > 0 && (
                 <div style={{background:C.card,borderRadius:12,border:`1px solid ${C.border}`,padding:16}}>
-                  <div style={{color:C.textMid,fontSize:11,fontWeight:700,letterSpacing:.5,marginBottom:6}}>SALIDAS DE EFECTIVO DEL TURNO · {fmt(salidasTurno.total)}</div>
+                  <div style={{color:C.textMid,fontSize:11,fontWeight:700,letterSpacing:.5,marginBottom:6}}>SALIDAS DE EFECTIVO DE LA CAJA · {fmt(salidasTurno.total)}</div>
                   {salidasTurno.salidas.map((x) => (
                     <div key={x.id} style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12,color:C.text,padding:"2px 0"}}>
                       <span>{x.tipo === "pago_proveedor" ? "Pago a" : x.tipo === "gasto" ? "Gasto:" : "Retiro:"} {x.proveedor || x.concepto || ""}</span>
@@ -941,7 +922,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               {!puedeGuardar && (
                 <div style={{color:C.textDim,fontSize:11,textAlign:"center",marginTop:-4}}>
                   {bloqueaPorCorte
-                    ? "Ya cerraste este turno hoy. No se guarda otro sin abrir caja."
+                    ? "Ya hiciste tu corte. Para otro, abre caja de nuevo en el POS."
                     : "Captura el efectivo contado para poder cerrar."}
                 </div>
               )}
@@ -954,11 +935,6 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
       {tab==="historial" && !esVendedor(usuario) && (
         <div>
           <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap",alignItems:"center"}}>
-            <select value={filtroTurno} onChange={e=>setFiltroTurno(e.target.value)} style={{...inputStyle,maxWidth:160}}>
-              <option value="todos">Todos los turnos</option>
-              <option value="matutino">🌅 Matutino</option>
-              <option value="vespertino">🌆 Vespertino</option>
-            </select>
             <select value={filtroFecha} onChange={e=>setFiltroFecha(e.target.value)} style={{...inputStyle,maxWidth:160}}>
               <option value="todos">Todo el período</option>
               <option value="hoy">Hoy</option>
@@ -976,7 +952,7 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
               <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
                 <thead>
                   <tr style={{background:C.card}}>
-                    {["Fecha/Hora","Turno","Cajero","Contó","Fondo","Ef. Declarado","Ef. Sistema","Diferencia","Revisión","Tarjeta","MP","Total","Notas","Ticket"].map(h=>(
+                    {["Fecha/Hora","Horario","Cajero","Contó","Fondo","Ef. Declarado","Ef. Sistema","Diferencia","Revisión","Tarjeta","MP","Total","Notas","Ticket"].map(h=>(
                       <th key={h} style={{padding:"10px 12px",textAlign:"left",color:C.textMid,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{h}</th>
                     ))}
                   </tr>
@@ -998,12 +974,10 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
                           <div style={{fontWeight:600,color:C.text}}>{fecha.toLocaleDateString("es-MX")}</div>
                           <div style={{color:C.textMid,fontSize:10}}>{fecha.toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"})}</div>
                         </td>
-                        <td data-label="Turno" style={{padding:"9px 12px",borderBottom:`1px solid ${C.border}`}}>
-                          <span style={{padding:"2px 8px",borderRadius:20,fontSize:10,fontWeight:700,
-                            background:c.turno==="matutino"?C.blueDim:C.amberDim,
-                            color:c.turno==="matutino"?C.blue:C.amber}}>
-                            {c.turno==="matutino"?"🌅 Mat":"🌆 Vesp"}
-                          </span>
+                        <td data-label="Horario" style={{padding:"9px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
+                          {horaCorta(c.ventana_inicio) && horaCorta(c.ventana_fin)
+                            ? `${horaCorta(c.ventana_inicio)} – ${horaCorta(c.ventana_fin)}`
+                            : "—"}
                         </td>
                         <td data-label="Cajero" style={{padding:"9px 12px",color:C.text,fontWeight:600,borderBottom:`1px solid ${C.border}`}}>{c.cajero||"—"}</td>
                         <td data-label="Contó" style={{padding:"9px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{c.contado_por||"—"}</td>
@@ -1122,10 +1096,10 @@ export default function CorteCajaModule({usuario, onCerrarSesion }) {
 //
 // Aquí se destapa lo que estuvo oculto durante la captura: lo que el sistema
 // esperaba y la diferencia contra lo contado. Debajo va el reporte Z, el
-// detalle de todas las ventas del turno, que sirve para investigar cuando la
+// detalle de todas las ventas de la caja, que sirve para investigar cuando la
 // diferencia no es cero y como comprobante del relevo.
 // ══════════════════════════════════════════════════════════════
-function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
+function ResultadoCorte({ C, resultado, dif, difCol, difBg, difTxt,
                           zTransac, cargandoZ, btnSecondary, onNuevo, cajero,
                           denominaciones, permitirOtro, cierreHint, onCerrarSesion }) {
   const esperado  = parseFloat(resultado?.esperado ?? 0);
@@ -1150,7 +1124,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
       mercadopago: mpRes,
       spei: speiRes,
     },
-    turno,
+    turno: resultado?.turno,
     zTransac,
     cajero,
     denominaciones: denominaciones || resultado?.denominaciones,
@@ -1210,7 +1184,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
     <div style={{display:"flex",flexDirection:"column",gap:16,maxWidth:820}}>
       <div style={{background:difBg,borderRadius:12,border:`1px solid ${difCol}40`,padding:24}}>
         <div style={{color:C.textMid,fontSize:11,fontWeight:700,letterSpacing:.5,marginBottom:6}}>
-          CORTE CERRADO · TURNO {turno.toUpperCase()}
+          CORTE CERRADO
         </div>
         <div style={{color:difCol,fontWeight:800,fontSize:30,marginBottom:14}}>{difTxt}</div>
         {[["Fondo inicial",fondoRes],["Ventas en efectivo (sistema)",sistema],
@@ -1230,7 +1204,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
         )}
         {detalle && parseFloat(detalle.credito_otorgado || 0) > 0 && (
           <div style={{color:C.textDim,fontSize:11,marginTop:4}}>
-            Crédito otorgado en el turno: {fmt(detalle.credito_otorgado)} (no sale del cajón).
+            Crédito otorgado en esta caja: {fmt(detalle.credito_otorgado)} (no sale del cajón).
           </div>
         )}
 
@@ -1264,7 +1238,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
           )}
           <div style={{display:"flex",justifyContent:"space-between",paddingTop:8,marginTop:6,
                        borderTop:`1px solid ${C.border}`}}>
-            <span style={{color:C.text,fontSize:13,fontWeight:800}}>TOTAL DEL TURNO</span>
+            <span style={{color:C.text,fontSize:13,fontWeight:800}}>TOTAL DEL CORTE</span>
             <span style={{color:C.text,fontSize:15,fontWeight:800}}>
               {fmt(resultado?.total_general ?? 0)}
             </span>
@@ -1282,7 +1256,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
       <div style={{background:C.card,borderRadius:12,border:`1px solid ${C.border}`,padding:20}}>
         <div style={{display:"flex",alignItems:"center",marginBottom:12}}>
           <div style={{color:C.text,fontWeight:800,fontSize:14,flex:1}}>
-            🧾 Detalle del turno {cargandoZ ? "" : `· ${etiquetaDetalle}`}
+            🧾 Detalle de la caja {cargandoZ ? "" : `· ${etiquetaDetalle}`}
           </div>
           <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4}}>
           <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",justifyContent:"flex-end"}}>
@@ -1309,7 +1283,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
         {cargandoZ ? (
           <div style={{color:C.textMid,padding:20,textAlign:"center",fontSize:12}}>Cargando el detalle…</div>
         ) : (zTransac||[]).length === 0 ? (
-          <div style={{color:C.textMid,padding:20,textAlign:"center",fontSize:12}}>Sin ventas en este turno</div>
+          <div style={{color:C.textMid,padding:20,textAlign:"center",fontSize:12}}>Sin ventas en esta caja</div>
         ) : (
           <div style={{maxHeight:300,overflowY:"auto",border:`1px solid ${C.border}`,borderRadius:8}}>
             <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
@@ -1365,7 +1339,7 @@ function ResultadoCorte({ C, resultado, turno, dif, difCol, difBg, difTxt,
         </button>
       ) : (
         <div style={{color:C.textMid,fontSize:13,lineHeight:1.45}}>
-          {cierreHint || "Turno cerrado. El otro turno lo abre tu compañera."}
+          {cierreHint || "Caja cerrada. Quien siga abre caja en el POS y hace su propio corte."}
           {onCerrarSesion && (
             <div style={{marginTop:14}}>
               <button type="button" onClick={onCerrarSesion} style={{...btnSecondary,padding:"10px 18px"}}>

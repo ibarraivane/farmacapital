@@ -88,10 +88,10 @@ export const TOURS = {
     storageKey: "farmacapital_tour_caja_",
     steps: [
       {
-        target: '[data-tour="caja-turno"]',
-        title: "1. El turno",
+        target: '[data-tour="caja-apertura"]',
+        title: "1. Tu caja",
         content:
-          "El turno lo asigna RH a cada perfil. El vendedor cierra sólo el suyo (matutino 8:00–15:30 o vespertino 15:00–22:30). El relevo de caja es a las 15:30: las ventas de antes son del matutino; las de después, del vespertino.",
+          "Cada quien corta la caja que abrió. El corte cuenta todo lo cobrado desde que abriste caja en el POS hasta que guardes, sin importar la hora. Si te toca relevo, la que sale hace su corte y la que entra abre caja con su propio conteo.",
         placement: "bottom",
         disableBeacon: true,
       },
@@ -113,7 +113,7 @@ export const TOURS = {
         target: '[data-tour="caja-guardar"]',
         title: "4. Guardar corte",
         content:
-          "Al guardar, el corte queda en el historial con hora, empleado y desglose. Ya puedes cerrar turno con tranquilidad.",
+          "Al guardar, el corte queda en el historial con hora, empleado y desglose. Ya puedes cerrar caja con tranquilidad.",
         placement: "top",
       },
     ],

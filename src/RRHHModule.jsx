@@ -391,7 +391,7 @@ export default function RRHHModule() {
       <div style={S.section}>
         <div style={S.h2}>◐ Turnos de caja</div>
         <p style={{ color:C.textMid, fontSize:13, margin:'0 0 16px', lineHeight:1.45 }}>
-          Aquí se asigna el turno que permite abrir caja (usuarios.turno). El de la lista de empleados es de nómina y no basta. El día de descanso es el plan de la semana; no impide abrir caja, porque el día libre cambia.
+          Aquí queda el turno habitual de cada vendedora, solo como referencia del plan de la semana. Ya no hace falta para abrir ni cerrar caja: cada quien abre su caja cuando entra y hace su corte cuando sale.
         </p>
         {loading ? <p style={{ color:C.textMid }}>Cargando…</p> :
          !perfilesCaja.length ? (
