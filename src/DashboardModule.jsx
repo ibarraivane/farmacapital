@@ -43,7 +43,7 @@ import {
 } from "./lib/dashboardVentas";
 import { cargarConfigMetas, invalidarCacheMetas, mezclarCfgMetas } from "./utils/turnosMetas";
 import { metasDelPeriodo } from "./lib/metasDelPeriodo";
-import { indexarDias, quitarEspecialesDeSerie, ritmoAlMomento, horaMexico, variacionPct, resumenPeriodo, gastosFijosMes, sumarDias, DIAS_MES_PROM } from "./lib/finanzasDia";
+import { indexarDias, quitarEspecialesDeSerie, ritmoAlMomento, horaMexico, variacionPct, resumenPeriodo, gastosFijosMes, sumarDias, DIAS_MES_PROM, equilibrioFinanzas, pisosDelPeriodo } from "./lib/finanzasDia";
 import useFinanzasDashboard from "./modules/finanzas/useFinanzasDashboard";
 import UtilidadDiaPanel from "./modules/finanzas/UtilidadDiaPanel";
 import { acumularServiciosEnMapaEmpleado } from "./lib/serviciosEnMetas";
@@ -297,12 +297,18 @@ function BarChart({ data, colorFn }) {
 }
 
 // Tarjeta KPI "accionable": muestra valor, meta, % cumplimiento y tendencia vs período anterior.
-function InsightCard({ label, icon, value, display, meta, metaLabel, delta, deltaLabel, nota, col, formatMeta, onAction, actionLabel }) {
+function InsightCard({ label, icon, value, display, meta, metaLabel, piso, delta, deltaLabel, nota, col, formatMeta, onAction, actionLabel }) {
   const C = C_LIGHT;
   const tieneMeta = Number.isFinite(meta) && meta > 0;
+  const tienePiso = tieneMeta && Number.isFinite(piso) && piso > 0;
   const pct = tieneMeta ? pctCumplimiento(value, meta) : 0;
   const pctClamp = Math.min(pct, 100);
-  const barColor = pct >= 100 ? C.green : pct >= 70 ? (col || C.blue) : pct >= 40 ? C.amber : C.red;
+  const arribaPiso = tienePiso && (Number(value) || 0) >= piso;
+  // Con piso: abajo del piso pierdes (rojo); entre piso y meta ya cubres gastos; arriba de la meta, verde.
+  const barColor = tienePiso
+    ? (pct >= 100 ? C.green : arribaPiso ? (col || C.blue) : C.red)
+    : (pct >= 100 ? C.green : pct >= 70 ? (col || C.blue) : pct >= 40 ? C.amber : C.red);
+  const pisoPct = tienePiso ? Math.min((piso / meta) * 100, 100) : null;
   const mainCol = col || C.blue;
   const hasTrend = Number.isFinite(delta);
   const up = hasTrend && delta >= 0;
@@ -321,9 +327,25 @@ function InsightCard({ label, icon, value, display, meta, metaLabel, delta, delt
             <span>Meta {metaLabel || ""}: <strong style={{color:C.text}}>{fmtMeta(meta)}</strong></span>
             <span style={{fontWeight:800,color:barColor}}>{pct.toFixed(0)}%</span>
           </div>
-          <div style={{background:C.bg,borderRadius:4,height:6,overflow:"hidden"}}>
-            <div style={{height:"100%",width:`${pctClamp}%`,background:barColor,borderRadius:4,transition:"width .6s ease"}}/>
+          <div style={{position:"relative"}}>
+            <div style={{background:C.bg,borderRadius:4,height:6,overflow:"hidden"}}>
+              <div style={{height:"100%",width:`${pctClamp}%`,background:barColor,borderRadius:4,transition:"width .6s ease"}}/>
+            </div>
+            {tienePiso && (
+              <div title="Piso: punto de equilibrio" style={{position:"absolute",top:-3,left:`calc(${pisoPct}% - 1px)`,width:2,height:12,background:C.text,borderRadius:1}}/>
+            )}
           </div>
+          {tienePiso && (
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:10,color:C.textMid}}>
+              <span>Piso {metaLabel || ""}: <strong style={{color:C.text}}>{fmtMeta(piso)}</strong></span>
+              <span style={{fontWeight:800,color:arribaPiso?C.green:C.red}}>
+                {arribaPiso ? "arriba del piso ✓" : `faltan ${fmtMeta(piso - (Number(value) || 0))}`}
+              </span>
+            </div>
+          )}
+          {tienePiso && piso > meta && (
+            <div style={{fontSize:10,color:C.amber,fontWeight:700}}>⚠ La meta está abajo del piso: cumplirla no alcanza para cubrir gastos.</div>
+          )}
         </>
       )}
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginTop:tieneMeta?0:4}}>
@@ -924,6 +946,12 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
         metas: { dia: metasPeriodo.dia, semana: metasPeriodo.semanaCompleta, mes: metasPeriodo.mesCompleta },
       })
     : null;
+  // Piso = punto de equilibrio repartido por día de la semana, "al ritmo" igual que la meta.
+  const equilibrio = finanzas ? equilibrioFinanzas(finanzas, hoyYmdMx) : null;
+  const pisos = equilibrio?.dia ? pisosDelPeriodo({ eqDia: equilibrio.dia, promDow: finanzas.ritmo?.prom_dow, hoy: hoyYmdMx }) : null;
+  const ritmoPiso = ritmo && pisos
+    ? ritmoAlMomento({ porDia: porDiaVista, hoy: hoyYmdMx, ahora: horaMexico(), ritmo: finanzas.ritmo, metas: pisos })
+    : null;
   // Ganancia neta real de los últimos 30 días (sin especiales) para el payback del Proyecto.
   const gananciaMesReal = finIdx
     ? (() => {
@@ -1313,7 +1341,8 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
           value={ritmo ? ritmo.dia.real : ventasHoy} display={fmtK(ritmo ? ritmo.dia.real : ventasHoy)}
           meta={ritmo ? ritmo.dia.meta : metasPeriodo.dia}
           metaLabel={ritmo ? `a esta hora (${(ritmo.fraccionHoy * 100).toFixed(0)}% del día)` : "diaria"} formatMeta={fmtK}
-          nota={ritmo ? `Meta del día completo ${fmtK(ritmo.dia.metaCompleta)}${ritmo.dia.esperado != null ? ` · normal a esta hora ${fmtK(ritmo.dia.esperado)}` : ""}` : null}
+          piso={ritmoPiso?.dia.meta}
+          nota={ritmo ? `Día completo: meta ${fmtK(ritmo.dia.metaCompleta)}${ritmoPiso ? ` · piso ${fmtK(ritmoPiso.dia.metaCompleta)}` : ""}${ritmo.dia.esperado != null ? ` · normal a esta hora ${fmtK(ritmo.dia.esperado)}` : ""}` : null}
           delta={ritmo ? variacionPct(ritmo.dia.real, ritmo.dia.anterior) : trends?.ventasHoy}
           deltaLabel={ritmo ? "vs mismo día y hora semana pasada" : undefined}
           onAction={() => goToPage("pos")} actionLabel="Ir a POS →"
@@ -1323,7 +1352,8 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
           value={ritmo ? ritmo.semana.real : ventasSemana} display={fmtK(ritmo ? ritmo.semana.real : ventasSemana)}
           meta={ritmo ? ritmo.semana.meta : metasPeriodo.semana}
           metaLabel={ritmo ? `al día de hoy (${(ritmo.semana.fraccion * 100).toFixed(0)}% de la semana)` : `semana (${(metasPeriodo.fracSemana * 100).toFixed(0)}%)`} formatMeta={fmtK}
-          nota={ritmo ? `Meta de la semana completa ${fmtK(ritmo.semana.metaCompleta)}` : null}
+          piso={ritmoPiso?.semana.meta}
+          nota={ritmo ? `Semana completa: meta ${fmtK(ritmo.semana.metaCompleta)}${ritmoPiso ? ` · piso ${fmtK(ritmoPiso.semana.metaCompleta)}` : ""}` : null}
           delta={ritmo ? variacionPct(ritmo.semana.real, ritmo.semana.anterior) : trends?.ventasSemana}
           deltaLabel={ritmo ? "vs mismo punto semana pasada" : undefined}
           onAction={() => setPanelTab("resumen")} actionLabel="Ver resumen →"
@@ -1333,7 +1363,8 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
           value={ritmo ? ritmo.mes.real : ventasMes} display={fmtK(ritmo ? ritmo.mes.real : ventasMes)}
           meta={ritmo ? ritmo.mes.meta : metasPeriodo.mes}
           metaLabel={ritmo ? `al día de hoy (${(ritmo.mes.fraccion * 100).toFixed(0)}% del mes)` : `mes (${(metasPeriodo.fracMes * 100).toFixed(0)}%)`} formatMeta={fmtK}
-          nota={ritmo ? `Meta del mes completo ${fmtK(ritmo.mes.metaCompleta)}` : null}
+          piso={ritmoPiso?.mes.meta}
+          nota={ritmo ? `Mes completo: meta ${fmtK(ritmo.mes.metaCompleta)}${ritmoPiso ? ` · piso ${fmtK(ritmoPiso.mes.metaCompleta)}` : ""}` : null}
           delta={ritmo ? variacionPct(ritmo.mes.real, ritmo.mes.anterior) : trends?.ventasMes}
           deltaLabel={ritmo ? "vs mismo día del mes pasado" : undefined}
           onAction={() => setPanelTab("resumen")} actionLabel="Ver detalle →"

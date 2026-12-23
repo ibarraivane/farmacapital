@@ -159,3 +159,48 @@ test("venta para ganar y serie de ventas contra gastos", () => {
   assert.deepEqual(mes.map((x) => x.label), ["nov 26", "dic 26"]);
   assert.equal(mes[1].dias, 15);
 });
+
+test("piso por día de la semana y equilibrio con los datos de finanzas", async () => {
+  const { equilibrioFinanzas, pisosDelPeriodo } = await import("./finanzasDia.js");
+  // Lunes vende el doble que los demás días.
+  const promDow = { 1: 4000, 2: 2000, 3: 2000, 4: 2000, 5: 2000, 6: 2000, 7: 2000 };
+  const p = pisosDelPeriodo({ eqDia: 3000, promDow, hoy: "2026-12-14" }); // lunes
+  assert.equal(p.semana, 21000);
+  assert.equal(p.porDow[1], 5250);
+  assert.equal(p.porDow[4], 2625);
+  assert.equal(p.dia, 5250);
+  assert.ok(Math.abs(Object.values(p.porDow).reduce((a, b) => a + b, 0) - 21000) < 0.05);
+  // Diciembre 2026 empieza en martes: 5 martes, miércoles y jueves; 4 lunes y 4 de los demás.
+  assert.equal(p.mes, 4 * 5250 + 27 * 2625);
+  assert.equal(pisosDelPeriodo({ eqDia: 0, promDow, hoy: "2026-12-14" }), null);
+  // Sin historial: todos los días pesan igual.
+  assert.equal(pisosDelPeriodo({ eqDia: 3000, promDow: null, hoy: "2026-12-17" }).dia, 3000);
+
+  const finanzas = {
+    dias: [
+      { dia: "2026-12-01", ventas: 1000, costo: 700, tarjeta: 500 },
+      { dia: "2026-12-02", ventas: 1000, costo: 700, tarjeta: 0 },
+    ],
+    fijos: [{ monto_mes: 9120 }],
+    personal_sin_sueldo: [],
+    comision_tpv_pct: 2.5,
+  };
+  const eq = equilibrioFinanzas(finanzas, "2026-12-02");
+  assert.ok(Math.abs(eq.margen - 0.3) < 1e-9);
+  assert.equal(eq.pctTerminal, 2.5);
+  assert.ok(Math.abs(eq.partTarjeta - 0.25) < 1e-9);
+  // $1,000 al día ≈ $30.4k al mes → RESICO 1.1%. contribución = 0.30 − 0.25×2.5% − 1.1% = 0.28275
+  assert.equal(eq.tasaIsr, 0.011);
+  assert.ok(Math.abs(eq.contribucion - 0.28275) < 1e-9);
+  assert.equal(eq.mes, Math.round(9120 / 0.28275));
+});
+
+test("la línea de equilibrio de la gráfica sigue el reparto por día", () => {
+  const promDow = { 1: 4000, 2: 2000, 3: 2000, 4: 2000, 5: 2000, 6: 2000, 7: 2000 };
+  const plana = serieVentasGastos({}, { grano: "dia", hoy: "2026-12-14", eqDia: 3000, puntos: 2 });
+  assert.deepEqual(plana.map((p) => p.equilibrio), [3000, 3000]);
+  const rep = serieVentasGastos({}, { grano: "dia", hoy: "2026-12-14", eqDia: 3000, promDow, puntos: 2 });
+  assert.deepEqual(rep.map((p) => p.equilibrio), [2625, 5250]); // domingo, lunes
+  const sem = serieVentasGastos({}, { grano: "semana", hoy: "2026-12-20", eqDia: 3000, promDow, puntos: 1 });
+  assert.equal(sem[0].equilibrio, 21000);
+});

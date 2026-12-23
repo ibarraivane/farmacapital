@@ -155,7 +155,10 @@ grant execute on function public.admin_clasificar_retiro(uuid,bigint,text) to an
 create or replace function public.admin_dashboard_finanzas(p_session_token uuid, p_desde date, p_umbral numeric default 5000)
 returns jsonb
 language plpgsql
-stable
+-- volatile, no stable: fn_require_admin actualiza sesiones.last_used_at y PostgREST
+-- corre las funciones stable en solo lectura (HTTP 405). Aplicado 15-dic en
+-- fix_dashboard_finanzas_volatile_20261215.
+volatile
 security definer
 set search_path to 'public','pg_temp'
 as $$
