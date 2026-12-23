@@ -5,6 +5,8 @@
 
 import { supabase } from '../../supabase';
 import { esServicio } from '../../lib/servicioSalud';
+import { COLUMNAS_PRODUCTO_PUBLICAS } from '../../lib/catalogoConsulta';
+import { agregarCostos, COLUMNAS_COSTO } from '../../lib/costosProductos';
 
 // ============================================================
 // FLUJO 1: CREAR NUEVO PRODUCTO
@@ -76,7 +78,7 @@ export async function buscarProducto(codigo_barras) {
   try {
     const { data, error } = await supabase
       .from('productos')
-      .select('*')
+      .select(COLUMNAS_PRODUCTO_PUBLICAS)
       .eq('codigo_barras', codigo_barras)
       .single();
 
@@ -87,9 +89,11 @@ export async function buscarProducto(codigo_barras) {
       };
     }
 
+    // El costo viene con la sesión de empleado, no con la llave pública.
+    const [producto] = await agregarCostos([data], COLUMNAS_COSTO);
     return {
       existe: true,
-      producto: data
+      producto
     };
   } catch (error) {
     return {
@@ -109,7 +113,7 @@ export async function actualizarStock(datos) {
     // Buscar producto
     const { data: producto, error: searchError } = await supabase
       .from('productos')
-      .select('*')
+      .select(COLUMNAS_PRODUCTO_PUBLICAS)
       .eq('codigo_barras', codigo_barras)
       .single();
 

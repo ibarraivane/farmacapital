@@ -66,7 +66,8 @@ import {
 import { claveSustancia } from "./utils/equivalentesPos";
 import { fmtPrecioInventario, PASO_PRECIO_VENTA, snapPrecioVenta } from "./lib/denominacionPrecio";
 import { guardarMostrarVitrina, leerMostrarVitrina, pasaVistaInventario } from "./lib/inventarioVista";
-import { aplicarModoCatalogo } from "./lib/catalogoConsulta";
+import { aplicarModoCatalogo, COLUMNAS_PRODUCTO_PUBLICAS } from "./lib/catalogoConsulta";
+import { agregarCostos, COLUMNAS_COSTO } from "./lib/costosProductos";
 import { esBajoPedido } from "./lib/bajoPedido";
 import {
   INV_CHECKBOX_COL_WIDTH,
@@ -3699,7 +3700,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
       for (let desde = 0; ; desde += PRODUCTOS_POR_PAGINA) {
         let q = supabase
           .from("productos")
-          .select("*")
+          .select(COLUMNAS_PRODUCTO_PUBLICAS)
           .order("nombre")
           .order("id")
           .range(desde, desde + PRODUCTOS_POR_PAGINA - 1);
@@ -3710,7 +3711,8 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
         filas.push(...(data || []));
         if ((data || []).length < PRODUCTOS_POR_PAGINA) break;
       }
-      return { data: filas, error: null };
+      // Mismas columnas que antes con "*": el costo viene con la sesión de empleado.
+      return { data: await agregarCostos(filas, COLUMNAS_COSTO, tok ? { token: tok } : {}), error: null };
     };
 
     if (modoConsulta) {
