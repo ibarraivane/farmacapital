@@ -8,6 +8,7 @@ import {
   tiendaProductMatchesBusqueda,
   tiendaSearchRelevanceRank,
   catalogSearchSuggestions,
+  correccionPalabrasBusqueda,
 } from "../../utils/fuzzySearch";
 
 const P = (id, o) => ({ id, activo: true, stock: 5, ...o });
@@ -460,6 +461,53 @@ describe("complejo B no se confunde con Oral-B Complete", () => {
 
   test("una errata que no es palabra del catálogo se sigue corrigiendo", () => {
     expect(buscarProductos(catalogo, "paracetmol", { exacto: false }).map((p) => p.id)).toEqual([5]);
+  });
+});
+
+describe("diyodohidroxiquinoleína: la otra grafía de la receta", () => {
+  const lambliquin = P(964, {
+    nombre: "Lambliquin 400/200 mg tabletas C/30",
+    marca: "Novag",
+    principio_activo: "Diyodohidroxiquinoleína / Metronidazol",
+    denominacion_generica: "Diyodohidroxiquinoleína / Metronidazol",
+    stock: 1,
+  });
+  const stomffler = P(1790, {
+    nombre: "Stomffler Plus suspensión 120 mL",
+    marca: "Stomffler Plus",
+    principio_activo: "Metronidazol / Diyodohidroxiquinoleína",
+    stock: 2,
+  });
+  const hidroxin = P(884, {
+    nombre: "Hidroxin",
+    marca: "Armstrong",
+    principio_activo: "Hidroxizina 10 mg",
+    stock: 1,
+  });
+  const catalogo = [lambliquin, stomffler, hidroxin];
+
+  test.each([
+    "diyodohidroxiquinoleina",
+    "dihidroxiyodoquinolina",
+    "Dihidroxiyodoquinolina",
+    "dihidroxiyodoquinoleina",
+    "diyodohidroxiquinolina",
+    "iodoquinol",
+    "dihidroxi",
+  ])("«%s» encuentra Lambliquin y Stomffler, no Hidroxin", (q) => {
+    const ids = buscarProductos(catalogo, q, { exacto: false }).map((p) => p.id).sort((a, b) => a - b);
+    expect(ids).toEqual([964, 1790]);
+    expect(inventarioProductMatchesBusqueda(lambliquin, q)).toBe(true);
+    expect(inventarioProductMatchesBusqueda(hidroxin, q)).toBe(false);
+  });
+
+  test("«dihidroxi» no se corrige a hidroxin", () => {
+    expect(correccionPalabrasBusqueda(catalogo, "dihidroxi")).toBeNull();
+  });
+
+  test("lambliquin y diyodo siguen encontrando la caja", () => {
+    expect(buscarProductos(catalogo, "lambliquin", { exacto: false }).map((p) => p.id)).toEqual([964]);
+    expect(buscarProductos(catalogo, "diyodo", { exacto: false }).map((p) => p.id).sort((a, b) => a - b)).toEqual([964, 1790]);
   });
 });
 

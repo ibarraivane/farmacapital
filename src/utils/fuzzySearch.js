@@ -219,6 +219,9 @@ export function registrarVocabularioCatalogo(productos) {
 
 /** True cuando el token ya es palabra del catálogo o prefijo de una. */
 function tokenAncladoAlCatalogo(tok, product) {
+  const prefijoSinonimo = String(tok || "");
+  // "dihidroxi" es el inicio de dihidroxiyodoquinolina, no un typo de Hidroxin.
+  if (prefijoSinonimo.length >= 8 && esPrefijoDeSinonimoVernaculo(prefijoSinonimo)) return true;
   if (!vocabularioCatalogo || !productosDelVocabulario || !product || !productosDelVocabulario.has(product)) {
     return false;
   }
@@ -437,7 +440,53 @@ const CATALOG_VERNACULAR_GROUPS = [
     catalog: ["sildenafil", "tadalafil", "viagra", "cialis"],
     bidirectional: true,
   },
+  {
+    // En caja: diyodohidroxiquinoleína. En receta también dihidroxiyodoquinolina / iodoquinol.
+    query: [
+      "dihidroxiyodoquinolina",
+      "dihidroxiyodoquinoleina",
+      "diyodohidroxiquinolina",
+      "diyodohidroxiquinoleina",
+      "iodoquinol",
+      "diiodohydroxyquinoline",
+      "diiodohidroxiquinolina",
+    ],
+    catalog: [
+      "diyodohidroxiquinoleina",
+      "dihidroxiyodoquinolina",
+      "dihidroxiyodoquinoleina",
+      "diyodohidroxiquinolina",
+      "iodoquinol",
+    ],
+    bidirectional: true,
+  },
 ];
+
+const PREFIJO_SINONIMO_MIN = 8;
+
+function terminosVernaculosDeGrupo(g) {
+  const query = g.query || [];
+  if (!g.bidirectional) return query;
+  return [...query, ...(g.catalog || [])];
+}
+
+/** Prefijo único y largo de un sinónimo ("dihidroxi" → el grupo de la diyodohidroxiquinoleína). */
+function grupoPorPrefijoVernaculo(t) {
+  if (!t || t.length < PREFIJO_SINONIMO_MIN) return null;
+  let hit = null;
+  for (const g of CATALOG_VERNACULAR_GROUPS) {
+    const terminos = terminosVernaculosDeGrupo(g);
+    if (terminos.some((w) => w === t)) return null;
+    if (!terminos.some((w) => w.length > t.length && w.startsWith(t))) continue;
+    if (hit) return null;
+    hit = g;
+  }
+  return hit;
+}
+
+function esPrefijoDeSinonimoVernaculo(t) {
+  return grupoPorPrefijoVernaculo(String(t || "")) != null;
+}
 
 const vernacularCache = new Map();
 
@@ -465,6 +514,13 @@ function computeVernacularAlts(t) {
     if (g.bidirectional && catalog.includes(t)) {
       return [...new Set([...query, ...catalog])].filter((x) => x !== t);
     }
+  }
+  const porPrefijo = grupoPorPrefijoVernaculo(t);
+  if (porPrefijo) {
+    const query = porPrefijo.query || [];
+    const catalog = porPrefijo.catalog || [];
+    const alts = porPrefijo.bidirectional ? [...new Set([...query, ...catalog])] : catalog;
+    return alts.filter((x) => x !== t);
   }
   return [];
 }
@@ -1073,6 +1129,7 @@ export function correccionPalabrasBusqueda(products, queryRaw) {
     if (/^\s+$/.test(parte)) return parte;
     const token = normalizarCampo(parte);
     if (token.length < 4 || vocab.has(token) || /^\d+$/.test(token)) return parte;
+    if (esPrefijoDeSinonimoVernaculo(token)) return parte;
     const maxTypo = maxTypoForLength(token.length);
     let mejor = null;
     let mejorDist = maxTypo + 1;
