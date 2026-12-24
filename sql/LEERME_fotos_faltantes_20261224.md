@@ -6,6 +6,6 @@ Hay 231 productos activos sin `imagen_url`. Este parche pone foto a 27 cuyo cód
 
 Pegar `sql/patch_fotos_faltantes_20261224.sql` en el SQL Editor y dar Run. Solo llena `imagen_url` vacío.
 
-Las 10 ya publicadas se ven al momento. Las 17 nuevas se ven cuando este cambio esté en farmacapital.mx. Si se pegan antes, esas 17 tarjetas quedan sin imagen hasta el deploy.
+Las 10 ya publicadas usan farmacapital.mx. Las 17 nuevas usan jsDelivr de este commit, porque en farmacapital.mx el archivo nuevo todavía no está y el sitio responde la página de inicio.
 
 No incluye Vick Pyrena: el código `7506195102640` en otra tienda sale como té, y aquí el nombre es jarabe de manzana.
