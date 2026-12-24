@@ -179,7 +179,7 @@ const POS_PRODUCTOS_SELECT = [
   "forma_farmaceutica", "precio", "precio_unidad", "precio_blister", "venta_unidad", "unidades_por_caja",
   "piezas_por_blister", "stock_blisters",
   "imagen_url", "imagen_mobile_url", "ubicacion_texto", "descripcion", "tipo",
-  "denominacion_generica", "denominacion_distintiva", "concentracion",
+  "denominacion_generica", "denominacion_distintiva", "concentracion", "laboratorio",
 ].join(",");
 
 function firmaLotesPos(p) {
