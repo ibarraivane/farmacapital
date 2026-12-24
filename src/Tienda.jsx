@@ -147,6 +147,7 @@ import {
 import { FARMACIA_FISCAL } from "./constants/farmaciaFiscal";
 import { politicaProducto, validarCarritoPolitica, textosPolitica } from "./config/politicaMedicamentos";
 import { HORARIO_FARMACIA } from "./constants/turnos";
+import { horarioAtencionTienda } from "./lib/horarioFiestasPantalla";
 import { validarPasswordTienda, PASSWORD_RULES_TEXT, PASSWORD_MIN_LENGTH } from "./utils/passwordPolicy";
 import { completeClienteOAuth, enabledSocialProviders } from "./utils/clienteOAuth";
 import { horariosDisponiblesCita, motivoSinHorariosCita, normalizarHoraCita } from "./utils/citasAgenda";
@@ -5512,6 +5513,21 @@ function AgendarCita({setPage,user}){
         <TiendaIconWell Icon={Stethoscope} />
         <h1 style={{color:C.dark,fontSize:"clamp(22px,5vw,28px)",fontWeight:800,marginBottom:8,lineHeight:1.2}}>Consultorio FarmaCapital</h1>
         <p style={{color:C.mid,fontSize:"clamp(14px,3.5vw,15px)",lineHeight:1.5}}>Médico general · $80 por consulta (pago en farmacia el día de la cita) · O gratis con 800 puntos FarmaCapital</p>
+        {(() => {
+          const horario = horarioAtencionTienda(hoyISOMexico(), HORARIO_FARMACIA);
+          return (
+            <div style={{marginTop:12,color:C.dark,fontSize:14,lineHeight:1.5}}>
+              <strong>Farmacia hoy: {horario.textoLargo}</strong>
+              {horario.aviso ? (
+                <div style={{marginTop:6,color:C.mid,fontSize:13}}>
+                  {horario.aviso.dias.map((d) => (
+                    <div key={d.fecha}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
       </div>
       <div style={{display:"grid",gridTemplateColumns:stack?"1fr":"1fr 1fr",gap:24,marginBottom:24}}>
         {/* Info doctora */}
@@ -6296,9 +6312,22 @@ function Login({setUser,setPage}){
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}><Logo size={40}/></div>
         <h1 style={{color:C.dark,fontSize:24,fontWeight:800,marginBottom:6,textAlign:"center"}}>Iniciar sesión</h1>
         {getPostLoginPage() === "cita" ? (
-          <p style={{color:C.textMid,fontSize:14,marginBottom:28,textAlign:"center",lineHeight:1.5}}>
+          <>
+          <p style={{color:C.textMid,fontSize:14,marginBottom:12,textAlign:"center",lineHeight:1.5}}>
             Ingresa con tu correo o teléfono para <strong style={{color:BRAND.primary}}>agendar tu cita</strong>.
           </p>
+          {(() => {
+            const horario = horarioAtencionTienda(hoyISOMexico(), HORARIO_FARMACIA);
+            return (
+              <div style={{marginBottom:20,color:C.dark,fontSize:13,lineHeight:1.45,textAlign:"center"}}>
+                <strong>Farmacia hoy: {horario.textoLargo}</strong>
+                {horario.aviso ? horario.aviso.dias.map((d) => (
+                  <div key={d.fecha} style={{color:C.mid}}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</div>
+                )) : null}
+              </div>
+            );
+          })()}
+          </>
         ) : (
           <p style={{color:C.mid,fontSize:14,marginBottom:28,textAlign:"center"}}>Accede a tus puntos, pedidos e historial</p>
         )}

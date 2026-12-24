@@ -1,4 +1,4 @@
-import { avisoHorarioFiestas, textoHorarioFiesta, HORARIOS_FIESTAS } from "./horarioFiestasPantalla";
+import { avisoHorarioFiestas, textoHorarioFiesta, HORARIOS_FIESTAS, horarioAtencionTienda } from "./horarioFiestasPantalla";
 
 test("el 24 marca hoy y mañana, y deja el 31 y el 1", () => {
   const aviso = avisoHorarioFiestas("2026-12-24");
@@ -26,6 +26,14 @@ test("entre el 26 y el 30 sigue el aviso, sin inventar el horario de hoy", () =>
 test("fuera de fiestas no hay aviso", () => {
   expect(avisoHorarioFiestas("2026-12-23")).toBeNull();
   expect(avisoHorarioFiestas("2027-01-02")).toBeNull();
+});
+
+test("la tienda usa el horario de fiestas solo en esos días", () => {
+  expect(horarioAtencionTienda("2026-12-24").textoCorto).toBe("10:00–22:00");
+  expect(horarioAtencionTienda("2026-12-25").textoCorto).toBe("11:00–19:00");
+  expect(horarioAtencionTienda("2026-12-28").textoCorto).toBe("8:00–22:30");
+  expect(horarioAtencionTienda("2026-12-28").aviso.dias).toHaveLength(4);
+  expect(horarioAtencionTienda("2026-12-20").aviso).toBeNull();
 });
 
 test("los cuatro horarios son los que pidió el mostrador", () => {

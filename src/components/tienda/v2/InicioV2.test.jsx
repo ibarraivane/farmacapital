@@ -25,6 +25,13 @@ test("el inicio muestra los bloques del diseño de ChatGPT", () => {
   expect(screen.getByText(/Consulta \$80/)).toBeInTheDocument();
 });
 
+test("en fiestas el inicio publica el horario de esos días", () => {
+  render(<InicioV2 productos={PRODUCTOS} setPage={() => {}} setProdDetalle={() => {}} precioConsulta={80} hoyISO="2026-12-24" />);
+  expect(screen.getByText(/Hoy 10:00 a 22:00/)).toBeInTheDocument();
+  expect(screen.getByText(/25 de diciembre: 11:00 a 19:00/)).toBeInTheDocument();
+  expect(screen.getByText(/Farmacia hoy 10:00–22:00/)).toBeInTheDocument();
+});
+
 test("sin catálogo no inventa secciones vacías", () => {
   render(<InicioV2 productos={[]} setPage={() => {}} setProdDetalle={() => {}} />);
   expect(screen.queryByText("Listos para recoger hoy.")).not.toBeInTheDocument();
