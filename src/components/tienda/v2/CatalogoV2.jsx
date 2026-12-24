@@ -49,6 +49,8 @@ export default function CatalogoV2({
   onAgregar,
   setPage,
   avisoRx = null,
+  correccion = null,
+  onElegirCorreccion,
 }) {
   const lista = ordenarCatalogoV2(productos, orden);
 
@@ -61,6 +63,15 @@ export default function CatalogoV2({
       <p className="fc-description">{descripcion}</p>
 
       {avisoRx}
+
+      {correccion?.corregida ? (
+        <p className="fc-description" style={{ marginBottom: 12 }}>
+          <span style={{ fontWeight: 700 }}>¿Quisiste decir? </span>
+          <button type="button" className="fc-textbtn" onClick={() => onElegirCorreccion?.(correccion.corregida)}>
+            {correccion.corregida}
+          </button>
+        </p>
+      ) : null}
 
       {categorias.length > 1 ? (
         <div className="fc-filters">

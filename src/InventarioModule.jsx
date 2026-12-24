@@ -5,7 +5,7 @@ import { supabase } from "./supabase";
 import { logAudit, normalizeForSearch } from "./utils";
 import {
   inventarioProductMatchesBusqueda,
-  spellSuggestFromProducts,
+  correccionPalabrasBusqueda,
 } from "./utils/fuzzySearch";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
 import { buscarProductos } from "./lib/busqueda/buscar";
@@ -3869,11 +3869,9 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poolSinBusqueda, busqueda, aliasVer, filtroAlerta, filtroAgotadoSub, senalesCompra]);
 
-  const spellHintsInv = useMemo(
-    () => (busqueda.trim().length >= 3 && filtradosTodosInv.length === 0
-      ? spellSuggestFromProducts(poolSinBusqueda, busqueda)
-      : []),
-    [poolSinBusqueda, busqueda, filtradosTodosInv.length]
+  const correccionInv = useMemo(
+    () => correccionPalabrasBusqueda(poolSinBusqueda, busqueda),
+    [poolSinBusqueda, busqueda]
   );
   const filtrados = filtradosTodosInv.slice((paginaInv-1)*INV_POR_PAG, paginaInv*INV_POR_PAG);
 
@@ -5055,22 +5053,17 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
 
       </div>
 
-      {spellHintsInv.length > 0 && (
+      {correccionInv?.corregida && (
         <div style={{
           marginBottom:14,padding:"10px 12px",borderRadius:10,
           background:"rgba(15,45,110,.08)",border:"1px solid rgba(15,45,110,.25)",
           fontSize:12,color:C.text,lineHeight:1.5,
         }}>
           <span style={{fontWeight:800,color:BRAND.primary}}>¿Quisiste decir? </span>
-          {spellHintsInv.map((h, i) => (
-            <span key={h.label}>
-              {i > 0 && " · "}
-              <button type="button" onClick={() => setBusqueda(h.label)} style={{
-                background:"none",border:"none",padding:0,cursor:"pointer",
-                color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit",
-              }}>{h.label}</button>
-            </span>
-          ))}
+          <button type="button" onClick={() => setBusqueda(correccionInv.corregida)} style={{
+            background:"none",border:"none",padding:0,cursor:"pointer",
+            color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit",
+          }}>{correccionInv.corregida}</button>
         </div>
       )}
 
