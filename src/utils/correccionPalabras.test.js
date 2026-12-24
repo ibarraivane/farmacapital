@@ -10,6 +10,11 @@ test("parasetamol se corrige a paracetamol", () => {
   expect(correccionPalabrasBusqueda(catalogo, "parasetamol")?.corregida).toBe("paracetamol");
 });
 
+test("espirina se corrige a aspirina", () => {
+  const conAspirina = [...catalogo, { nombre: "Aspirina 500 mg", marca: "Aspirina", principio_activo: "Ácido acetilsalicílico" }];
+  expect(correccionPalabrasBusqueda(conAspirina, "espirina")?.corregida).toBe("aspirina");
+});
+
 test("omeprasol se corrige a omeprazol", () => {
   expect(correccionPalabrasBusqueda(catalogo, "omeprasol")?.corregida).toBe("omeprazol");
 });
