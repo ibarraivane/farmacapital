@@ -3,6 +3,8 @@ import { MapPin, Menu, Search, ShoppingBag, User } from "lucide-react";
 import { logoFullSrc, logoFullSrcSet } from "../../../brand";
 import { FARMACIA_FISCAL } from "../../../constants/farmaciaFiscal";
 import { HORARIO_FARMACIA } from "../../../constants/turnos";
+import { hoyISOMexico } from "../../../lib/fecha";
+import { horarioAtencionTienda } from "../../../lib/horarioFiestasPantalla";
 import { irASeccionVitrina } from "../../../lib/tiendaCatalogoCategorias";
 import { SECCIONES_VITRINA, slugSeccion } from "../../../constants/vitrinaTienda";
 import { pageIdToTiendaPath, seccionVitrinaFromPath } from "../../../shared/tiendaRoutes";
@@ -52,7 +54,9 @@ export default function EncabezadoV2({
   user,
   onMenu,
   menuAbierto = false,
+  hoyISO = hoyISOMexico(),
 }) {
+  const horarioHoy = horarioAtencionTienda(hoyISO, HORARIO_FARMACIA);
   const [busqFocus, setBusqFocus] = useState(false);
   const stickyRef = useRef(null);
   useEspacioEncabezado(stickyRef);
@@ -109,7 +113,7 @@ export default function EncabezadoV2({
     <div ref={stickyRef} className={`fc-sticky${checkout ? " fc-sticky--checkout" : ""}`} style={{ backgroundColor: "#ffffff", top: 0, zIndex: 80 }}>
       <div className="fc-top">
         <span>Farmacia y consultorio · Ciudad de México</span>
-        <span>Atención en sucursal · {HORARIO_FARMACIA.apertura}–{HORARIO_FARMACIA.cierre}</span>
+        <span>Atención en sucursal · {horarioHoy.textoCorto}</span>
       </div>
       <header className="fc-hdr">
         <EnlaceTienda className="fc-brand" href={pageIdToTiendaPath("home")} onNavigate={() => go("home")} aria-label="Inicio FarmaCapital">

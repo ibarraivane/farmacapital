@@ -9,6 +9,8 @@ import { irASeccionVitrina } from "../../../lib/tiendaCatalogoCategorias";
 import { seccionDe } from "../../../constants/vitrinaTienda";
 import { urlImagenPublicaTienda, tiendaCardImageUrl } from "../../../utils/tiendaCardImage";
 import { HORARIO_FARMACIA } from "../../../constants/turnos";
+import { hoyISOMexico } from "../../../lib/fecha";
+import { horarioAtencionTienda } from "../../../lib/horarioFiestasPantalla";
 import { CONSULTA_PRECIO_DEFAULT } from "../../../utils/consultaConstants";
 import { $peso } from "../../../utils";
 import { nombrePublicoTienda, presentacionPublicaTienda } from "../../../utils/tiendaFarmaciaCatalogo";
@@ -135,7 +137,9 @@ export default function InicioV2({
   onAgregar,
   precioConsulta,
   bannersSlot = null,
+  hoyISO = hoyISOMexico(),
 }) {
+  const horario = horarioAtencionTienda(hoyISO, HORARIO_FARMACIA);
   const enSucursal = useMemo(() => productosEnSucursal(productos), [productos]);
   const porEncargo = useMemo(() => productosPorEncargo(productos), [productos]);
   const consulta = Math.round(Number(precioConsulta) || CONSULTA_PRECIO_DEFAULT);
@@ -361,6 +365,17 @@ export default function InicioV2({
             Ya estamos abiertos. Recoge tus pedidos, consulta a nuestro personal y conoce el
             consultorio.
           </p>
+          <p className="fc-small" style={{ marginTop: 10 }}>
+            Hoy {horario.textoLargo}
+            {horario.especial ? " · horario de fiestas" : ""}
+          </p>
+          {horario.aviso ? (
+            <ul className="fc-small" style={{ margin: "8px 0 0", paddingLeft: 18 }}>
+              {horario.aviso.dias.map((d) => (
+                <li key={d.fecha}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</li>
+              ))}
+            </ul>
+          ) : null}
           <EnlaceTienda className="fc-textbtn" href={pageIdToTiendaPath("faq")} onNavigate={() => setPage?.("faq")}>
             Ver ubicación y horarios →
           </EnlaceTienda>
@@ -369,7 +384,7 @@ export default function InicioV2({
           <div className="fc-eyebrow">Consultorio en sucursal</div>
           <h2>Consulta médica general</h2>
           <p className="fc-small">
-            Consulta ${consulta} · Todos los días {HORARIO_FARMACIA.apertura}–{HORARIO_FARMACIA.cierre}
+            Consulta ${consulta} · Farmacia hoy {horario.textoCorto}
           </p>
           <EnlaceTienda className="fc-secondary" style={{ marginTop: 18 }} href={pageIdToTiendaPath("cita")} onNavigate={() => setPage?.("cita")}>
             Agendar consulta

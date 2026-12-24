@@ -13,7 +13,7 @@ test("las secciones del menú son enlaces reales", () => {
 test("franja, menú y buscador del prototipo ChatGPT", () => {
   render(<EncabezadoV2 setPage={() => {}} cart={[]} />);
   expect(screen.getByText("Farmacia y consultorio · Ciudad de México")).toBeInTheDocument();
-  expect(screen.getByText("Atención en sucursal · 8:00–22:30")).toBeInTheDocument();
+  expect(screen.getByText(/Atención en sucursal · /)).toBeInTheDocument();
   expect(screen.queryByText(/Desde 2016/i)).not.toBeInTheDocument();
   expect(screen.queryByText(/Chinampac/i)).not.toBeInTheDocument();
   expect(screen.getByLabelText("Buscar producto, sustancia o marca")).toBeInTheDocument();
@@ -53,6 +53,11 @@ test("buscar escribe ?q= en el catálogo", () => {
   );
   fireEvent.submit(screen.getByRole("search"));
   expect(setPage).toHaveBeenCalledWith("catalogo", { search: "paracetamo" });
+});
+
+test("en fiestas el encabezado muestra el horario de ese día", () => {
+  render(<EncabezadoV2 setPage={() => {}} cart={[]} hoyISO="2026-12-24" />);
+  expect(screen.getByText("Atención en sucursal · 10:00–22:00")).toBeInTheDocument();
 });
 
 test("el buscador reusa las sugerencias del catálogo", () => {

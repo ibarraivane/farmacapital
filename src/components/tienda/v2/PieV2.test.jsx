@@ -37,6 +37,13 @@ test("Atención y sucursal abre el mapa", () => {
   expect(window.open).toHaveBeenCalled();
 });
 
+test("en fiestas el pie publica los horarios de esos días", () => {
+  render(<PieV2 setPage={() => {}} hoyISO="2026-12-25" />);
+  expect(screen.getByText(/hoy 11:00 a 19:00/)).toBeInTheDocument();
+  expect(screen.getByText(/31 de diciembre: 10:00 a 20:00/)).toBeInTheDocument();
+  expect(screen.getByText(/1 de enero: 11:00 a 19:00/)).toBeInTheDocument();
+});
+
 test("el pie lleva los enlaces legales y los accesos de la tienda", () => {
   const setPage = jest.fn();
   render(<PieV2 setPage={setPage} />);

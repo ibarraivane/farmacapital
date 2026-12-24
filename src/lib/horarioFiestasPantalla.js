@@ -25,6 +25,22 @@ export function textoHorarioFiesta(fila) {
   return `${fila.abre} a ${fila.cierra}`;
 }
 
+/** Horario que debe verse en la tienda: el de fiestas si hoy es uno de esos días. */
+export function horarioAtencionTienda(hoyISO, regular = { apertura: "8:00", cierre: "22:30" }) {
+  const aviso = avisoHorarioFiestas(hoyISO);
+  const hoy = aviso?.hoy || null;
+  const abre = hoy ? hoy.abre : regular.apertura;
+  const cierra = hoy ? hoy.cierra : regular.cierre;
+  return {
+    abre,
+    cierra,
+    especial: Boolean(hoy),
+    aviso,
+    textoCorto: `${abre}–${cierra}`,
+    textoLargo: `${abre} a ${cierra}`,
+  };
+}
+
 /** Aviso visible del 24 de diciembre al 1 de enero. Fuera de esas fechas, null. */
 export function avisoHorarioFiestas(hoyISO) {
   const hoy = String(hoyISO || "").slice(0, 10);
