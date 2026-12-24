@@ -17,6 +17,7 @@ import {
   relojMexico,
   esTemporadaNavidad,
 } from "../../lib/pantallaCliente";
+import { avisoHorarioFiestas } from "../../lib/horarioFiestasPantalla";
 
 /**
  * Pantalla del cliente: /pantalla-cliente
@@ -1264,10 +1265,87 @@ function PiezaNavidad() {
   );
 }
 
-function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
+/** Hoja de horario de fiestas: hoy, mañana, 31 y 1. */
+function PiezaHorarioFiestas({ aviso, navidad }) {
+  if (!aviso) return null;
+  return (
+    <div className="fcpv-pieza" style={{ background: "linear-gradient(180deg, #001534 0%, #054ABC 100%)", color: "#FFFFFF" }}>
+      {navidad ? <Nevada cuantos={18} z={1} /> : null}
+      <div className="fcpv-safe" style={{ position: "relative", zIndex: 2 }}>
+        <div className="fcpv-kicker a1" style={{ color: "#B9D2FF" }}>Horario de atención</div>
+        <div className="fcpv-display small a2" style={{ marginTop: "4%" }}>Fiestas</div>
+        <div className="a3" style={{ display: "flex", flexDirection: "column", gap: "calc(2.2 * var(--u))", marginTop: "7%" }}>
+          {aviso.dias.map((d) => (
+            <div
+              key={d.fecha}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                gap: 16,
+                padding: "calc(2.2 * var(--u)) calc(2.6 * var(--u))",
+                borderRadius: "calc(2.4 * var(--u))",
+                background: d.esHoy ? "#FFFFFF" : "rgba(255,255,255,.12)",
+                color: d.esHoy ? "#001534" : "#FFFFFF",
+              }}
+            >
+              <div>
+                <div style={{ fontSize: "calc(3.4 * var(--u))", fontWeight: 900 }}>{d.cuando}</div>
+                {d.cuando === "Hoy" || d.cuando === "Mañana" ? (
+                  <div style={{ fontSize: "calc(2.2 * var(--u))", fontWeight: 700, opacity: 0.75 }}>{d.dia}</div>
+                ) : null}
+              </div>
+              <div style={{ fontSize: "calc(4.2 * var(--u))", fontWeight: 900, letterSpacing: "-0.04em", whiteSpace: "nowrap" }}>{d.horario}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FranjaHorarioFiestas({ aviso }) {
+  if (!aviso) return null;
+  return (
+    <div style={{ height: 156, flexShrink: 0, boxSizing: "border-box", padding: "16px 36px", background: "#001534", color: "#FFFFFF", display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 1.4, textTransform: "uppercase", color: "#B9D2FF" }}>Horario de fiestas</div>
+      <div style={{ flex: "1 1 auto", display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 10 }}>
+        {aviso.dias.map((d) => (
+          <div
+            key={d.fecha}
+            style={{
+              background: d.esHoy ? "#FFFFFF" : "rgba(255,255,255,.1)",
+              color: d.esHoy ? "#001534" : "#FFFFFF",
+              borderRadius: 14,
+              padding: "10px 12px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              minWidth: 0,
+            }}
+          >
+            <div style={{ fontSize: 16, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.cuando}</div>
+            <div style={{ fontSize: 20, fontWeight: 900, marginTop: 2, whiteSpace: "nowrap" }}>{d.horario}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, hoy }) {
+  const avisoFiestas = useMemo(() => avisoHorarioFiestas(hoy), [hoy]);
   const lista = useMemo(() => {
     const out = [];
     if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
+    if (avisoFiestas) {
+      out.push({
+        key: "p-horario-fiestas",
+        tema: "oscuro",
+        dur: 16000,
+        pieza: () => <PiezaHorarioFiestas aviso={avisoFiestas} navidad={navidad} />,
+      });
+    }
     // Consulta médica y procedimientos: solo con MOSTRAR_CONSULTORIO (fácil de reactivar).
     if (MOSTRAR_CONSULTORIO) {
       out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
@@ -1280,7 +1358,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad }) {
     }
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
-  }, [extras, servicios, banners, navidad]);
+  }, [extras, servicios, banners, navidad, avisoFiestas]);
 
   const [i, setI] = useState(0);
   const n = lista.length;
@@ -1689,8 +1767,9 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, se
   const altoCuenta = conServicio ? 520 : 420;
   const protector = reposo && !conCuenta && !gracias;
   const franja = franjaDeLaSemana(extras, hoy);
+  const avisoFiestas = avisoHorarioFiestas(hoy);
   const altoMedico = MOSTRAR_CONSULTORIO ? 240 : 0;
-  const altoAbajo = (franja ? 172 : 0) + (conCuenta ? altoCuenta : 0) + altoMedico;
+  const altoAbajo = (avisoFiestas ? 156 : 0) + (franja ? 172 : 0) + (conCuenta ? altoCuenta : 0) + altoMedico;
   const altoAnuncios = protector ? VH : VH - altoAbajo;
   // El logo va sin recuadro: versión a color sobre fondos claros y blanca sobre oscuros y videos.
   const [tema, setTema] = useState("oscuro");
@@ -1698,7 +1777,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, se
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
       <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: `height .7s ${curva}` }}>
-        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} />
+        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} hoy={hoy} />
         {navidad ? <Nevada /> : null}
       </div>
       {navidad ? (
@@ -1713,6 +1792,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, se
         <Reloj ahora={ahora} corto estilo={{ fontSize: "inherit", color: "inherit" }} />
       </div>
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: altoAbajo, zIndex: 40, display: "flex", flexDirection: "column", overflow: "hidden", transform: protector ? `translateY(${altoAbajo + 40}px)` : "none", transition: `transform .7s ${curva}, height .7s ${curva}` }}>
+        <FranjaHorarioFiestas aviso={avisoFiestas} />
         <FranjaPromosV datos={franja} />
         <div style={{ height: conCuenta ? altoCuenta : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
           {conServicio ? <CobroServicioV estado={servicio} alto={altoCuenta} /> : carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
@@ -2047,6 +2127,7 @@ export default function PantallaCliente() {
           <div style={{ flex: "1 1 auto", borderRadius: 24, overflow: "hidden", minHeight: 0 }}>
             <Carrusel diapositivas={diapositivas} compacta />
           </div>
+          <FranjaHorarioFiestas aviso={avisoHorarioFiestas(hoy)} />
           {MOSTRAR_CONSULTORIO ? <FranjaMedico extras={extrasV} reloj={reloj} /> : null}
         </div>
         <div style={{ width: 640, boxSizing: "border-box", padding: "40px 48px", background: "#FFFFFF", borderLeft: `1px solid ${T.borde}`, display: "flex", flexDirection: "column", height: "100%" }}>
