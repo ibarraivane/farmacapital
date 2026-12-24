@@ -37,6 +37,7 @@ import {
   rangoReporteMexico,
   rangosDashboardMexico,
   resolverVentasAcumuladas,
+  restarEspecialesPorDia,
   serieVentasDesdeRpc,
   sumPedidosTotal,
   sumPorDiaYmd,
@@ -555,6 +556,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
     const serieParsed = serieVentasDesdeRpc(parseRpcJsonArray(serieRes?.data));
     let ventasPorDia = serieParsed.porDia;
     let ticketsPorDia = serieParsed.tickets;
+    const especialesPorDia = serieParsed.traeEspeciales ? serieParsed.especiales : null;
     if (!Object.keys(ventasPorDia).length) {
       if (serieRes?.error) console.warn("[Dashboard] ventas serie:", serieRes.error.message);
       if (adminTok) {
@@ -779,7 +781,7 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
     const metasChartCfg = mezclarCfgMetas(metasTurnoCfg, cfgRows);
 
     setData({
-      ventasPorDia, metasTurnoCfg: metasChartCfg,
+      ventasPorDia, especialesPorDia, metasTurnoCfg: metasChartCfg,
       ventasHoy, ventasAyer, ventasSemana, ventasSemanaAnt, ventasMes, ventasMesAnt, crecimiento, ticketProm, consultasHoy, consultasAyer, onlinePend,
       recuperado, gananciaMes,
       dashboardLoadWarning,
@@ -907,14 +909,19 @@ export default function DashboardModule({ usuario, setPage, showConfirm, initial
     </div>
   );
 
-  const {ventasHoy,ventasSemana,ventasMes,crecimiento,ticketProm,consultasHoy,onlinePend,recuperado,gananciaMes,fuentes,empleados,topProductos,alertas,metas,trends,dashboardLoadWarning,ventasPorDia,metasTurnoCfg} = data;
+  const {ventasHoy,ventasSemana,ventasMes,crecimiento,ticketProm,consultasHoy,onlinePend,recuperado,gananciaMes,fuentes,empleados,topProductos,alertas,metas,trends,dashboardLoadWarning,ventasPorDia,especialesPorDia,metasTurnoCfg} = data;
   const pctRecuperado = inversionTotal > 0 ? Math.min((recuperado / inversionTotal) * 100, 100) : 0;
   const restante = inversionTotal - recuperado;
   const metasPeriodo = metasDelPeriodo(parseYmdLocal(hoyISOMexico()) || new Date(), mezclarCfgMetas(metasTurnoCfg));
   // Vista con o sin pedidos especiales y metas "al ritmo" (hora del día y día de la semana).
   const hoyYmdMx = hoyISOMexico();
   const finIdx = finanzas ? indexarDias(finanzas.dias) : null;
-  const porDiaVista = finIdx && !incluirEspeciales ? quitarEspecialesDeSerie(ventasPorDia, finIdx) : ventasPorDia;
+  // La serie ya trae el monto especial. Así el celular quita Exkruthera aunque finanzas no cargue.
+  const porDiaVista = incluirEspeciales
+    ? ventasPorDia
+    : especialesPorDia
+      ? restarEspecialesPorDia(ventasPorDia, especialesPorDia)
+      : (finIdx ? quitarEspecialesDeSerie(ventasPorDia, finIdx) : ventasPorDia);
   const ritmo = finanzas
     ? ritmoAlMomento({
         porDia: porDiaVista,

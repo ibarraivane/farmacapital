@@ -141,6 +141,8 @@ export function serieVentasDesdeRpc(raw) {
   const tickets = {};
   const brutas = {};
   const devoluciones = {};
+  const especiales = {};
+  let traeEspeciales = false;
   for (const r of rows) {
     const dia = String(r?.dia || r?.fecha || "").slice(0, 10);
     if (!dia) continue;
@@ -150,6 +152,20 @@ export function serieVentasDesdeRpc(raw) {
     devoluciones[dia] = (devoluciones[dia] || 0) + dev;
     porDia[dia] = (porDia[dia] || 0) + bruto - dev;
     tickets[dia] = (tickets[dia] || 0) + (parseInt(r.tickets, 10) || 0);
+    if (r && Object.prototype.hasOwnProperty.call(r, "especial")) {
+      traeEspeciales = true;
+      especiales[dia] = (especiales[dia] || 0) + (parseFloat(r.especial) || 0);
+    }
   }
-  return { porDia, tickets, brutas, devoluciones };
+  return { porDia, tickets, brutas, devoluciones, especiales, traeEspeciales };
+}
+
+/** Resta pedidos especiales (Exkruthera) de la serie que ya viene neta de devoluciones. */
+export function restarEspecialesPorDia(ventasPorDia, especialesPorDia) {
+  const out = { ...(ventasPorDia || {}) };
+  for (const [dia, monto] of Object.entries(especialesPorDia || {})) {
+    if (!(Number(monto) > 0) || out[dia] == null) continue;
+    out[dia] = Math.max(0, (Number(out[dia]) || 0) - Number(monto));
+  }
+  return out;
 }

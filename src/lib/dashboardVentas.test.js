@@ -5,6 +5,7 @@ import {
   rangoReporteMexico,
   rangosDashboardMexico,
   resolverVentasAcumuladas,
+  restarEspecialesPorDia,
   serieVentasDesdeRpc,
   sumPedidosTotal,
   sumPorDiaYmd,
@@ -91,6 +92,15 @@ describe("serieVentasDesdeRpc", () => {
     expect(serieVentasDesdeRpc([{ dia: "2026-08-28", total: "1000", tickets: 2 }]).porDia).toEqual({
       "2026-08-28": 1000,
     });
+  });
+
+  test("el día de Exkruthera queda aparte para restarlo en el tablero", () => {
+    const parsed = serieVentasDesdeRpc([
+      { dia: "2026-12-12", total: "171389", tickets: 31, devoluciones: "0", especial: "169414" },
+    ]);
+    expect(parsed.traeEspeciales).toBe(true);
+    expect(parsed.porDia["2026-12-12"]).toBe(171389);
+    expect(restarEspecialesPorDia(parsed.porDia, parsed.especiales)["2026-12-12"]).toBe(1975);
   });
 });
 
