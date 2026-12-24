@@ -13,6 +13,7 @@ import {
   tiendaProductMatchesBusqueda,
   tiendaSearchRelevanceRank,
   registrarVocabularioCatalogo,
+  correccionPalabrasBusqueda,
 } from "../../utils/fuzzySearch";
 import { findProductExactScan } from "../../utils/barcodeProductLookup";
 import { buildSearchIndex, tieneStockPositivo } from "./indice";
@@ -39,12 +40,15 @@ export function buscarProductos(productos, queryRaw, opciones = {}) {
   registrarVocabularioCatalogo(productos);
   const match = modo === "inventario" ? inventarioProductMatchesBusqueda : tiendaProductMatchesBusqueda;
   const rankear = modo === "inventario" ? inventarioSearchRelevanceRank : tiendaSearchRelevanceRank;
+  // El typo sigue encontrando; el orden usa la palabra corregida ("paracetmol" → paracetamol).
+  const correccion = correccionPalabrasBusqueda(productos, q);
+  const qRango = correccion?.corregida || q;
 
   const puntuados = [];
   for (let i = 0; i < productos.length; i += 1) {
     const p = productos[i];
     if (!p || !activos(p) || !match(p, q)) continue;
-    puntuados.push({ p, i, rango: rankear(p, q), sinStock: tieneStockPositivo(p) ? 0 : 1 });
+    puntuados.push({ p, i, rango: rankear(p, qRango), sinStock: tieneStockPositivo(p) ? 0 : 1 });
   }
 
   puntuados.sort(
