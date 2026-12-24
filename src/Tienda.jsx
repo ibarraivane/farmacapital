@@ -3567,8 +3567,8 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     return sortCatalogoTienda(arr, busq);
   }, [basePool, busq]);
   const opcionesPresentacion = useMemo(
-    () => (String(busq || "").trim() ? opcionesFiltroPresentacion(filBusqueda) : { formas: [], dosis: [] }),
-    [busq, filBusqueda],
+    () => (String(busq || "").trim() ? opcionesFiltroPresentacion(filBusqueda, { forma: filtroForma }) : { formas: [], dosis: [] }),
+    [busq, filBusqueda, filtroForma],
   );
   const fil = useMemo(
     () => filBusqueda.filter((p) => productoPasaFiltroPresentacion(p, { forma: filtroForma, dosis: filtroDosis })),

@@ -12,7 +12,7 @@ import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
 import { correccionPalabrasBusqueda } from "../../../utils/fuzzySearch";
-import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "../../../lib/filtroPresentacion";
+import { filtrarGrupoPresentacion, opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "../../../lib/filtroPresentacion";
 import FiltroPresentacionChips from "../../../components/FiltroPresentacionChips";
 import PosAjusteStock from "./PosAjusteStock";
 import { cargarAliasBusqueda } from "../../../lib/busqueda/alias";
@@ -1637,7 +1637,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     setFiltroDosis("");
   }, [srch]);
 
-  const opcionesPresentacion = React.useMemo(() => opcionesFiltroPresentacion(fil), [fil]);
+  const opcionesPresentacion = React.useMemo(
+    () => opcionesFiltroPresentacion(fil, { forma: filtroForma }),
+    [fil, filtroForma],
+  );
   const filPresentacion = React.useMemo(
     () => fil.filter((p) => productoPasaFiltroPresentacion(p, { forma: filtroForma, dosis: filtroDosis })),
     [fil, filtroForma, filtroDosis],
@@ -1651,8 +1654,11 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
    */
   const grupoEquivalentes = React.useMemo(() => {
     if (srchEsEscaneo || !srch.trim() || !filPresentacion.length) return null;
-    return grupoEquivalentesDeBusqueda(productos, filPresentacion, srch);
-  }, [productos, filPresentacion, srch, srchEsEscaneo]);
+    return filtrarGrupoPresentacion(
+      grupoEquivalentesDeBusqueda(productos, filPresentacion, srch),
+      { forma: filtroForma, dosis: filtroDosis },
+    );
+  }, [productos, filPresentacion, srch, srchEsEscaneo, filtroForma, filtroDosis]);
 
   const idsEnGrupoEquivalentes = React.useMemo(() => {
     if (!grupoEquivalentes) return null;
@@ -4770,7 +4776,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                 ) : null}
                 {(!grupoEquivalentes || filFueraDelGrupo.length > 0) ? (
                   <TableroResultados
-                    productos={(grupoEquivalentes ? filFueraDelGrupo : fil).slice(0, 80)}
+                    productos={(grupoEquivalentes ? filFueraDelGrupo : filPresentacion).slice(0, 80)}
                     titulo={grupoEquivalentes ? (filFueraDelGrupo.length === 1 ? "También coincide con tu búsqueda" : `También coinciden · ${filFueraDelGrupo.length}`) : tituloResultados}
                     onSelect={setFichaProd}
                     onAdd={(it) => add(it, false)}
