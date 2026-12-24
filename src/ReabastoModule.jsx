@@ -32,7 +32,7 @@ import {
   fetchProductosPaginados,
 } from "./lib/inventarioHubData";
 import { DIAS_CADUCIDAD_ALERTA } from "./lib/caducidad";
-import { inventarioProductMatchesBusqueda } from "./utils/fuzzySearch";
+import { inventarioProductMatchesBusqueda, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 
 const BRAND = { primary:"#0D1B2A", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 const fmt = n => `$${parseFloat(n||0).toLocaleString("es-MX",{minimumFractionDigits:2})}`;
@@ -177,6 +177,7 @@ export default function ReabastoModule() {
   }, [filasFuente]);
   const filasTienda = useMemo(() => {
     const q = busqueda.trim();
+    if (q) registrarVocabularioCatalogo(filasFuente);
     let list = q ? filasFuente.filter((p) => inventarioProductMatchesBusqueda(p, q)) : filasFuente;
     if (filtroTienda === "sin") list = list.filter((p) => !p.mejorTienda);
     else if (filtroTienda !== "todas") list = list.filter((p) => p.mejorTienda?.fuente === filtroTienda);

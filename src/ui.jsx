@@ -4,7 +4,7 @@ import { C_LIGHT, BRAND } from "./constants";
 import { RADIO, SOMBRA } from "./theme/tokens";
 import { logoFullStyle, logoIconStyle, logoFullSrc, logoFullSrcSet, logoAspect } from "./brand";
 import { useLogoOnDark } from "./hooks/useLogoOnDark";
-import { productMatchesSearchQuery, tiendaProductMatchesBusqueda, tiendaSearchRelevanceRank, inventarioProductMatchesBusqueda, inventarioSearchRelevanceRank } from "./utils/fuzzySearch";
+import { productMatchesSearchQuery, tiendaProductMatchesBusqueda, tiendaSearchRelevanceRank, inventarioProductMatchesBusqueda, inventarioSearchRelevanceRank, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 import { unlockInputForTouchKeyboard, lockInputAfterTouchKeyboard, armInputForTouchKeyboard } from "./utils/touchKeyboard";
 import { isAllDigitsInput, shouldReplaceScanInput } from "./utils/barcodeProductLookup";
 
@@ -675,6 +675,7 @@ export function SearchDropdown({
     || (searchMode === "inventario" ? inventarioSearchRelevanceRank : null)
     || (searchMode === "catalog" ? tiendaSearchRelevanceRank : null);
 
+  if (value?.trim() && resolvedMatchFn) registrarVocabularioCatalogo(items);
   const filtered = !value?.trim() ? [] : items
     .filter((item) =>
       resolvedMatchFn

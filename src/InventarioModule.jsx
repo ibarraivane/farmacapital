@@ -6,6 +6,7 @@ import { logAudit, normalizeForSearch } from "./utils";
 import {
   inventarioProductMatchesBusqueda,
   correccionPalabrasBusqueda,
+  registrarVocabularioCatalogo,
 } from "./utils/fuzzySearch";
 import { findProductExactScan } from "./utils/barcodeProductLookup";
 import { buscarProductos } from "./lib/busqueda/buscar";
@@ -3844,7 +3845,10 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     const q = busqueda.trim();
     let list;
     if (!q) list = poolSinBusqueda;
-    else if (q.length < 2) list = poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
+    else if (q.length < 2) {
+      registrarVocabularioCatalogo(poolSinBusqueda);
+      list = poolSinBusqueda.filter((p) => inventarioProductMatchesBusqueda(p, busqueda));
+    }
     else {
       list = buscarProductos(poolSinBusqueda, busqueda, {
         modo: "inventario",

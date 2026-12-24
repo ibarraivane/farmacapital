@@ -52,7 +52,7 @@ import {
   enriquecerProductoConLotes,
   fetchLotesInventario,
 } from "./lib/inventarioHubData";
-import { inventarioProductMatchesBusqueda } from "./utils/fuzzySearch";
+import { inventarioProductMatchesBusqueda, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 import ImportReferenciaPrecios from "./components/ImportReferenciaPrecios";
 
 const BRAND = { primary: "#0D1B2A", gradient: "linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
@@ -520,6 +520,7 @@ function TablaCompra({
   productos, refsByProduct, C, busq, colWidths,
   inlineEdit, savingKey, onStartEdit, onDraft, onCommit, onCancel,
 }) {
+  registrarVocabularioCatalogo(productos);
   const fil = productos.filter((p) => inventarioProductMatchesBusqueda(p, busq));
   const thS = (colId) => ({ ...th(C), ...colStyle(colWidths, colId) });
   const tdS = (colId, extra = {}) => ({ ...td(C), ...colStyle(colWidths, colId), ...extra });
@@ -658,6 +659,7 @@ function TablaVenta({
     () => mapaSugeridosPorTamano(productos, refsByProduct, sugeridoOverrides),
     [productos, refsByProduct, sugeridoOverrides]
   );
+  registrarVocabularioCatalogo(productos);
   const fil = productos.filter((p) => {
     if (!inventarioProductMatchesBusqueda(p, busq)) return false;
     if (filtroAccion === "todos") return true;
@@ -1350,6 +1352,7 @@ export default function PreciosReferenciaModule() {
   const conteosAccion = useMemo(() => {
     const c = { todos: 0, subir: 0, bajar: 0, revisar_compra: 0 };
     const familia = mapaSugeridosPorTamano(productos, refsByProduct, sugeridoOverrides);
+    registrarVocabularioCatalogo(productos);
     for (const p of productos || []) {
       if (!inventarioProductMatchesBusqueda(p, busq)) continue;
       const calc = resolveSugeridoFila(
