@@ -49,6 +49,7 @@ export const COLUMNAS_TIENDA = [
   "stock_unidades",
   "stock_blisters",
   "tipo",
+  "laboratorio",
 ].join(",");
 
 /** 57014 y el timeout del gateway: se puede reintentar. */
