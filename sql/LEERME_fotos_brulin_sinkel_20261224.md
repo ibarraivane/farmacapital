@@ -10,6 +10,6 @@ Las fotos nuevas están en `public/catalogo-propia/`:
 - `brulin-dexametasona-8mg-c1-7501537103767.jpg` — caja con 1 ampolleta, no la de 3.
 - `sinkel-dexametasona-8mg-7502256040067-v2.jpg` — la misma caja, recortada para que se lea.
 
-El SQL `sql/patch_fotos_brulin_sinkel_20261224.sql` apunta a jsDelivr del commit que ya trae esos archivos, para que el mostrador las vea sin esperar el deploy. No cambia precio ni stock.
+El SQL `sql/patch_fotos_brulin_sinkel_20261224.sql` apunta a jsDelivr del commit `b5ed8757`, para que el mostrador las vea sin esperar el deploy. No cambia precio ni stock.
 
 Después de pegarlo: recargar el punto de venta y buscar `dexamet`.
