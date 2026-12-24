@@ -998,6 +998,50 @@ export function inventarioCatalogSearchSuggestions(products, queryRaw, { limit =
   return catalogSearchSuggestions(products, queryRaw, { limit, inventario: true });
 }
 
+function palabrasDeProducto(p) {
+  const texto = `${p?.nombre || ""} ${p?.marca || ""} ${p?.principio_activo || ""}`;
+  return normalizarCampo(texto).split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+}
+
+/**
+ * Corrige la consulta con palabras del catálogo.
+ * "parasetamol" → "paracetamol". No propone nombres de productos ajenos.
+ */
+export function correccionPalabrasBusqueda(products, queryRaw) {
+  const original = String(queryRaw || "").trim();
+  if (original.length < 4 || !products?.length) return null;
+  const vocab = new Set();
+  for (const p of products) {
+    for (const w of palabrasDeProducto(p)) vocab.add(w);
+  }
+  if (!vocab.size) return null;
+  const partes = original.split(/(\s+)/);
+  let cambio = false;
+  const corregidas = partes.map((parte) => {
+    if (/^\s+$/.test(parte)) return parte;
+    const token = normalizarCampo(parte);
+    if (token.length < 4 || vocab.has(token) || /^\d+$/.test(token)) return parte;
+    const maxTypo = maxTypoForLength(token.length);
+    let mejor = null;
+    let mejorDist = maxTypo + 1;
+    for (const w of vocab) {
+      if (Math.abs(w.length - token.length) > maxTypo) continue;
+      const d = levenshteinTope(token, w, maxTypo);
+      if (d > 0 && d < mejorDist) {
+        mejorDist = d;
+        mejor = w;
+      }
+    }
+    if (!mejor) return parte;
+    cambio = true;
+    return mejor;
+  });
+  if (!cambio) return null;
+  const corregida = corregidas.join("").replace(/\s+/g, " ").trim();
+  if (!corregida || normalizarCampo(corregida) === normalizarCampo(original)) return null;
+  return { original, corregida, label: corregida };
+}
+
 export function spellSuggestFromProducts(products, queryRaw, { limit = 4, minQueryLen = 3 } = {}) {
   const qRaw = String(queryRaw || "").trim();
   if (qRaw.length < minQueryLen || !products?.length) return [];

@@ -11,6 +11,7 @@ import PedidosConsultorioPanel, { contarPedidosConsultorioPendientes } from "../
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
+import { correccionPalabrasBusqueda } from "../../../utils/fuzzySearch";
 import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "../../../lib/filtroPresentacion";
 import FiltroPresentacionChips from "../../../components/FiltroPresentacionChips";
 import PosAjusteStock from "./PosAjusteStock";
@@ -1780,6 +1781,10 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const tituloResultados = etiquetaIntencion
     ? `Para ${etiquetaIntencion}`
     : `${filPresentacion.length} resultado${filPresentacion.length !== 1 ? "s" : ""} · mejores primero`;
+  const correccionPos = React.useMemo(
+    () => (!srchEsEscaneo ? correccionPalabrasBusqueda(productos, queryCatalogoDesdeInputPos(srch)) : null),
+    [productos, srch, srchEsEscaneo],
+  );
 
   const paymentLabel = (method) => ({
     efectivo:       "Efectivo",
@@ -4734,6 +4739,14 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             />
             ) : srch.trim() && !srchEsEscaneo && fil.length > 0 && !looksLikeBarcodeInput(normalizeBarcodeRaw(srch) || srch) ? (
               <>
+                {correccionPos?.corregida ? (
+                  <div style={{ margin: "8px 0", fontSize: 13, color: C.text }}>
+                    <span style={{ fontWeight: 800, color: C.blue }}>¿Quisiste decir? </span>
+                    <button type="button" onClick={() => fijarTextoBusqueda(correccionPos.corregida)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: C.blue, fontWeight: 800, textDecoration: "underline", fontSize: "inherit" }}>
+                      {correccionPos.corregida}
+                    </button>
+                  </div>
+                ) : null}
                 <FiltroPresentacionChips
                   opciones={opcionesPresentacion}
                   forma={filtroForma}
@@ -4814,6 +4827,14 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                     ? "Verifica el código o captúralo en Inventario."
                     : "Intenta con otro nombre, SKU o código de barras."}
                 </span>
+                {correccionPos?.corregida ? (
+                  <div style={{ marginTop: 12, fontSize: 13, color: C.text }}>
+                    <span style={{ fontWeight: 800, color: C.blue }}>¿Quisiste decir? </span>
+                    <button type="button" onClick={() => fijarTextoBusqueda(correccionPos.corregida)} style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: C.blue, fontWeight: 800, textDecoration: "underline", fontSize: "inherit" }}>
+                      {correccionPos.corregida}
+                    </button>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>

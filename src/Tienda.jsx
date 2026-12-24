@@ -12,7 +12,7 @@ import {
   consumePostLoginPage,
   navigateToCita,
 } from "./utils/clienteSession";
-import { tiendaProductMatchesBusqueda, spellSuggestFromProducts, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { tiendaProductMatchesBusqueda, correccionPalabrasBusqueda, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
 import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "./lib/filtroPresentacion";
 import FiltroPresentacionChips from "./components/FiltroPresentacionChips";
 import { tituloPublicoProducto } from "./utils/posProductDisplay";
@@ -3596,9 +3596,9 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     return poolCatalogoTienda(productos).some(p=>tiendaProductMatchesBusqueda(p,busq));
   },[productos,busq]);
   const filtrosLateralesActivos = cat!=="Todos"||tipo!=="todos";
-  const spellHints = useMemo(
-    ()=>(busq.trim().length>=3&&fil.length===0?spellSuggestFromProducts(poolCatalogo,busq):[]),
-    [poolCatalogo,busq,fil.length]
+  const correccionBusqueda = useMemo(
+    ()=>correccionPalabrasBusqueda(poolCatalogo, busq),
+    [poolCatalogo, busq]
   );
   const limpiarFiltrosLaterales = ()=>{
     setCat("Todos"); setTipo("todos");
@@ -3632,6 +3632,11 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
         onProducto={(prod) => { setProdDetalle(prod); setPage("detalle", { productId: prod?.id }); }}
         onAgregar={addToCart}
         setPage={setPage}
+        correccion={correccionBusqueda}
+        onElegirCorreccion={(texto) => {
+          setBusq(texto);
+          setBusqHero?.(texto);
+        }}
         avisoRx={filtroRx ? (
           <div className="fc-info-box" style={{ marginBottom: 16 }}>
             <strong>Medicamentos con receta</strong>
@@ -3789,15 +3794,10 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
             </button>
           </div>
         )}
-        {spellHints.length>0&&(
+        {correccionBusqueda?.corregida&&(
           <div style={{marginBottom:14,padding:"10px 12px",borderRadius:10,background:BRAND.primary+"12",border:`1px solid ${BRAND.primary}35`,fontSize:13,color:C.dark,lineHeight:1.5}}>
             <span style={{fontWeight:700,color:BRAND.primary}}>¿Quisiste decir? </span>
-            {spellHints.map((h,i)=>(
-              <span key={h.label}>
-                {i>0&&" · "}
-                <button type="button" onClick={()=>setBusq(h.label)} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit"}}>{h.label}</button>
-              </span>
-            ))}
+            <button type="button" onClick={()=>setBusq(correccionBusqueda.corregida)} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit"}}>{correccionBusqueda.corregida}</button>
           </div>
         )}
         <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
