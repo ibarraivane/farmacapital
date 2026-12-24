@@ -49,7 +49,7 @@ import {
   marcarRevisados,
 } from "./lib/preciosRevision";
 import AccionesPrecioRevision from "./components/AccionesPrecioRevision";
-import { inventarioProductMatchesBusqueda } from "./utils/fuzzySearch";
+import { inventarioProductMatchesBusqueda, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 import { filasPartnerComoCatalogo } from "./lib/rappiPlantilla";
 
 function botTsFilaRappi(refs) {
@@ -517,6 +517,7 @@ export default function RappiPreciosPanel() {
   }, [productos, refsByProduct, enRappi, revision]);
 
   const filas = useMemo(() => {
+    registrarVocabularioCatalogo(productos);
     return productos.filter((p) => {
       if (!inventarioProductMatchesBusqueda(p, busq)) return false;
       const refs = refsByProduct[p.id] || {};

@@ -6,7 +6,7 @@ import { avisarCatalogoCambio } from "./utils/catalogoVivo";
 import { C_LIGHT } from "./constants";
 import { supabase } from "./supabase";
 import { showToast, HorizontalScrollSync } from "./ui";
-import { inventarioProductMatchesBusqueda, inventarioSearchRelevanceRank, normalizeCatalogSearchQuery } from "./utils/fuzzySearch";
+import { inventarioProductMatchesBusqueda, inventarioSearchRelevanceRank, normalizeCatalogSearchQuery, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 import { buscarProductos } from "./lib/busqueda/buscar";
 import { tieneStockPositivo } from "./lib/busqueda/indice";
 import { normalizeForSearch } from "./utils";
@@ -128,6 +128,7 @@ export default function LotesModule() {
 
   const lotesFiltrados = useMemo(() => {
     const q = filtroP.trim();
+    if (q) registrarVocabularioCatalogo(productos);
     const exacto = q ? findProductExactScan(productos, q, { activeOnly: false }) : null;
     const list = lotes.filter((l) => {
       const prod = loteRowProducto(l, prodById);

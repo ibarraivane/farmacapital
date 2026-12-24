@@ -135,7 +135,7 @@ function claseDeToken(t) {
   return c;
 }
 
-function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [] } = {}) {
+function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [], product = null } = {}) {
   if (!tok || !fieldNorm) return false;
   const t = typeof tok === "string" && tok === tok.toLowerCase() ? tok : String(tok).toLowerCase();
   const clase = claseDeToken(t);
@@ -164,7 +164,7 @@ function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [] } = {
   if (tokenMatchesInNormalizedHaystack(t, fieldNorm)) return true;
   if (coincideSinGuion(t, fieldNorm)) return true;
   // Un código no se corrige por typo: "paracetmol" contra un SKU solo gasta tiempo.
-  if (clase.fuzzy && !esCodigo && normalizedTextFuzzyMatch(t, fieldNorm)) return true;
+  if (clase.fuzzy && !esCodigo && !tokenAncladoAlCatalogo(t, product) && normalizedTextFuzzyMatch(t, fieldNorm)) return true;
   return false;
 }
 
@@ -186,6 +186,57 @@ function coincideSinGuion(tok, fieldNorm) {
 }
 
 const prepCache = new Map();
+
+/**
+ * Palabras del catálogo que se está buscando. Si la persona ya escribió una
+ * palabra que existe (o el prefijo de una), no se “corrige” hacia otra palabra
+ * distinta: «complejo» no es «complete», aunque se parezcan.
+ * Sin catálogo registrado se conserva el fuzzy de siempre (pruebas de una ficha).
+ */
+let vocabularioCatalogo = null;
+let productosDelVocabulario = null;
+const prefijoVocabularioCache = new Map();
+
+export function registrarVocabularioCatalogo(productos) {
+  prefijoVocabularioCache.clear();
+  if (!Array.isArray(productos)) {
+    vocabularioCatalogo = null;
+    productosDelVocabulario = null;
+    return;
+  }
+  const vocab = new Set();
+  const miembros = new WeakSet();
+  for (const p of productos) {
+    if (!p || typeof p !== "object") continue;
+    miembros.add(p);
+    for (const tok of getProductoIndexado(p).tokens) {
+      if (tok.length >= 4 && /[a-z]/.test(tok)) vocab.add(tok);
+    }
+  }
+  vocabularioCatalogo = vocab;
+  productosDelVocabulario = miembros;
+}
+
+/** True cuando el token ya es palabra del catálogo o prefijo de una. */
+function tokenAncladoAlCatalogo(tok, product) {
+  if (!vocabularioCatalogo || !productosDelVocabulario || !product || !productosDelVocabulario.has(product)) {
+    return false;
+  }
+  const t = String(tok || "");
+  if (!t || t.length < 5) return false;
+  if (vocabularioCatalogo.has(t)) return true;
+  const previo = prefijoVocabularioCache.get(t);
+  if (previo !== undefined) return previo;
+  let prefijo = false;
+  for (const palabra of vocabularioCatalogo) {
+    if (palabra.length > t.length && palabra.startsWith(t)) {
+      prefijo = true;
+      break;
+    }
+  }
+  prefijoVocabularioCache.set(t, prefijo);
+  return prefijo;
+}
 
 /** Consulta ya normalizada y partida en tokens (memorizada: se pide por cada producto). */
 function prepararConsulta(queryRaw) {
@@ -215,7 +266,7 @@ function catalogFieldsMatchAllTokens(product, queryRaw, { inventario = false } =
   const ix = getProductoIndexado(product);
   const entries = inventario ? ix.entriesInv : ix.entries;
   const { required, anchor } = prep;
-  const modos = required.map((tok) => modoDeCoincidencia(tok, ix.hay));
+  const modos = required.map((tok) => modoDeCoincidencia(tok, ix.hay, product));
   if (modos.includes(MODO_NINGUNA)) return false;
 
   const coincideEn = (tok, modo, lista) => {
@@ -224,7 +275,7 @@ function catalogFieldsMatchAllTokens(product, queryRaw, { inventario = false } =
         (e) => e.kind !== "sku" && e.kind !== "codigo_barras" && normalizedTextFuzzyMatch(tok, e.norm)
       );
     }
-    return lista.some((e) => catalogTokenOrVernacularMatches(tok, e.kind, e.norm, required));
+    return lista.some((e) => catalogTokenOrVernacularMatches(tok, e.kind, e.norm, required, product));
   };
 
   if (anchor && !coincideEn(anchor, modos[required.indexOf(anchor)], ix.nameLike)) return false;
@@ -241,14 +292,14 @@ const MODO_SOLO_TYPO = 2;
  * coincidir si su texto existe en algún campo; una palabra larga que no está
  * escrita tal cual en ningún campo solo puede coincidir por typo.
  */
-function modoDeCoincidencia(tok, hay) {
+function modoDeCoincidencia(tok, hay, product) {
   if (hay.includes(tok)) return MODO_COMPLETO;
   if (tok.includes("-") && hay.includes(tok.replace(/-/g, ""))) return MODO_COMPLETO;
   const clase = claseDeToken(tok);
   for (const alt of vernacularAltsForToken(tok)) {
     if (alt !== tok && hay.includes(alt)) return MODO_COMPLETO;
   }
-  if (clase.fuzzy && !clase.ambiguo) return MODO_SOLO_TYPO;
+  if (clase.fuzzy && !clase.ambiguo && !tokenAncladoAlCatalogo(tok, product)) return MODO_SOLO_TYPO;
   return clase.ambiguo ? MODO_COMPLETO : MODO_NINGUNA;
 }
 
@@ -418,8 +469,8 @@ function computeVernacularAlts(t) {
   return [];
 }
 
-function catalogTokenOrVernacularMatches(tok, kind, fieldNorm, queryTokens) {
-  if (catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens })) return true;
+function catalogTokenOrVernacularMatches(tok, kind, fieldNorm, queryTokens, product) {
+  if (catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens, product })) return true;
   for (const alt of vernacularAltsForToken(tok)) {
     if (alt === tok) continue;
     if (tokenMatchesInNormalizedHaystack(alt, fieldNorm)) return true;
@@ -511,13 +562,13 @@ export function matchesAmbiguousShortCatalogToken(tok, haystackNorm) {
   return false;
 }
 
-function shortCatalogTokenMatchesNormalizedField(tok, fieldNorm) {
+function shortCatalogTokenMatchesNormalizedField(tok, fieldNorm, product) {
   if (!tok || !fieldNorm) return false;
   if (AMBIGUOUS_SHORT_SUBSTRING_TOKENS.has(tok)) {
     return matchesAmbiguousShortCatalogToken(tok, fieldNorm);
   }
   if (tokenMatchesInNormalizedHaystack(tok, fieldNorm)) return true;
-  if (tok.length >= 5 && normalizedTextFuzzyMatch(tok, fieldNorm)) return true;
+  if (tok.length >= 5 && !tokenAncladoAlCatalogo(tok, product) && normalizedTextFuzzyMatch(tok, fieldNorm)) return true;
   return false;
 }
 
@@ -567,7 +618,7 @@ function tiendaFieldsMatchNormalizedTokens(fieldsRaw, queryRaw) {
 function catalogTokensMatchNameLikeFields(tokens, product) {
   const entries = getProductoIndexado(product).nameLike;
   return tokens.every((tok) =>
-    entries.some((e) => catalogTokenMatchesField(tok, e.kind, e.norm, { queryTokens: tokens }))
+    entries.some((e) => catalogTokenMatchesField(tok, e.kind, e.norm, { queryTokens: tokens, product }))
   );
 }
 
@@ -826,7 +877,7 @@ function catalogSearchRelevanceRank(product, queryRaw, { inventario = false } = 
   const sub = nm.subcategoria;
   const ubic = nm.ubicacion;
   const everyIn = (hay) =>
-    tokens.length > 0 && tokens.every((t) => shortCatalogTokenMatchesNormalizedField(t, hay));
+    tokens.length > 0 && tokens.every((t) => shortCatalogTokenMatchesNormalizedField(t, hay, product));
   const everyInNameLike = () => catalogTokensMatchNameLikeFields(tokens, product);
 
   // Identidad exacta antes de cualquier coincidencia fuzzy en otro campo.
@@ -874,6 +925,7 @@ function catalogSearchRelevanceRank(product, queryRaw, { inventario = false } = 
 export function catalogSearchSuggestions(products, queryRaw, { limit = 8, inventario = false } = {}) {
   const q = String(queryRaw ?? "").trim();
   if (q.length < 2 || !products?.length) return [];
+  registrarVocabularioCatalogo(products);
   const qn = normalizeCatalogSearchQuery(q);
   if (!qn) return [];
   const qTokens = qn.split(/\s+/).filter(Boolean);

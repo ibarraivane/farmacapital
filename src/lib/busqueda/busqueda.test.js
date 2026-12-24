@@ -411,6 +411,58 @@ describe("códigos de marca con guion (3.7)", () => {
   });
 });
 
+describe("complejo B no se confunde con Oral-B Complete", () => {
+  const catalogo = [
+    P(1, {
+      nombre: "Bedoyecta Capsulas C/30",
+      marca: "Grossman",
+      principio_activo: "Complejo B + Acido folico",
+      presentacion: "C/30 capsulas",
+    }),
+    P(2, {
+      nombre: "B500 Complejo B + Vitamina C Plus",
+      marca: "Alpha Nutrition",
+      presentacion: "60 capsulas",
+    }),
+    P(3, {
+      nombre: "Oral-B cepillo dental Complet mediano 2x1",
+      marca: "Oral-B",
+      presentacion: "2 cepillos",
+    }),
+    P(4, {
+      nombre: "Oral-B Complete 4 en 1 enjuague 250 ml",
+      marca: "Oral-B",
+      presentacion: "250 ml",
+    }),
+    P(5, {
+      nombre: "Paracetamol 500 mg",
+      marca: "Generico",
+      principio_activo: "Paracetamol",
+    }),
+  ];
+
+  test("«complejo B» encuentra el complejo y no el cepillo ni el enjuague", () => {
+    const ids = buscarProductos(catalogo, "complejo B", { exacto: false }).map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining([1, 2]));
+    expect(ids).not.toContain(3);
+    expect(ids).not.toContain(4);
+  });
+
+  test("«complejo» y el prefijo «complej» no traen Complet", () => {
+    expect(buscarProductos(catalogo, "complejo", { exacto: false }).map((p) => p.id).sort()).toEqual([1, 2]);
+    expect(buscarProductos(catalogo, "complej", { exacto: false }).map((p) => p.id).sort()).toEqual([1, 2]);
+  });
+
+  test("«oral b» y «complet» siguen encontrando Oral-B", () => {
+    expect(buscarProductos(catalogo, "oral b", { exacto: false }).map((p) => p.id).sort()).toEqual([3, 4]);
+    expect(buscarProductos(catalogo, "complet", { exacto: false }).map((p) => p.id)).toContain(3);
+  });
+
+  test("una errata que no es palabra del catálogo se sigue corrigiendo", () => {
+    expect(buscarProductos(catalogo, "paracetmol", { exacto: false }).map((p) => p.id)).toEqual([5]);
+  });
+});
+
 describe("palabras cortas al inicio de palabra (3.5)", () => {
   const catalogo = [
     P(1, { nombre: "Jarabe para la Tos Infantil", marca: "Genérico", sku: "FC-00000001", codigo_barras: "7501000000011" }),

@@ -12,7 +12,7 @@ import {
   consumePostLoginPage,
   navigateToCita,
 } from "./utils/clienteSession";
-import { tiendaProductMatchesBusqueda, correccionPalabrasBusqueda, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { tiendaProductMatchesBusqueda, correccionPalabrasBusqueda, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
 import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "./lib/filtroPresentacion";
 import FiltroPresentacionChips from "./components/FiltroPresentacionChips";
 import { tituloPublicoProducto } from "./utils/posProductDisplay";
@@ -3563,6 +3563,7 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     .filter(p=>!filtroRx || p.requiere_receta || esCategoriaAntibiotico(p.categoria)),
   [v2, productos, seccion, chip, busq, cat, tipo, filtroRx]);
   const filBusqueda = useMemo(()=>{
+    registrarVocabularioCatalogo(basePool);
     const arr = basePool.filter((p)=>tiendaProductMatchesBusqueda(p, busq));
     return sortCatalogoTienda(arr, busq);
   }, [basePool, busq]);
@@ -3589,12 +3590,18 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     [productos]
   );
   const suggestions = useMemo(
-    ()=>(busqFocus&&busq.trim().length>=2?tiendaCatalogSearchSuggestions(poolCatalogo,busq,{limit:8}):[]),
+    ()=>{
+      if (!(busqFocus && busq.trim().length >= 2)) return [];
+      registrarVocabularioCatalogo(poolCatalogo);
+      return tiendaCatalogSearchSuggestions(poolCatalogo, busq, { limit: 8 });
+    },
     [poolCatalogo,busq,busqFocus]
   );
   const hayCoincidenciasSinFiltrosLaterales = useMemo(()=>{
     if (!busq.trim()) return false;
-    return poolCatalogoTienda(productos).some(p=>tiendaProductMatchesBusqueda(p,busq));
+    const pool = poolCatalogoTienda(productos);
+    registrarVocabularioCatalogo(pool);
+    return pool.some(p=>tiendaProductMatchesBusqueda(p,busq));
   },[productos,busq]);
   const filtrosLateralesActivos = cat!=="Todos"||tipo!=="todos";
   const correccionBusqueda = useMemo(
