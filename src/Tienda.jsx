@@ -3597,8 +3597,8 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
   },[productos,busq]);
   const filtrosLateralesActivos = cat!=="Todos"||tipo!=="todos";
   const spellHints = useMemo(
-    ()=>(busq.trim().length>=3&&fil.length===0?spellSuggestFromProducts(poolCatalogo,busq):[]),
-    [poolCatalogo,busq,fil.length]
+    ()=>(busq.trim().length>=3&&filBusqueda.length===0?spellSuggestFromProducts(poolCatalogo,busq):[]),
+    [poolCatalogo,busq,filBusqueda.length]
   );
   const limpiarFiltrosLaterales = ()=>{
     setCat("Todos"); setTipo("todos");
@@ -3632,6 +3632,17 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
         onProducto={(prod) => { setProdDetalle(prod); setPage("detalle", { productId: prod?.id }); }}
         onAgregar={addToCart}
         setPage={setPage}
+        busquedaActiva={busqActiva}
+        opcionesPresentacion={opcionesPresentacion}
+        filtroForma={filtroForma}
+        filtroDosis={filtroDosis}
+        onFiltroForma={setFiltroForma}
+        onFiltroDosis={setFiltroDosis}
+        spellHints={spellHints}
+        onElegirSugerencia={(label) => {
+          setBusq(label);
+          setBusqHero?.(label);
+        }}
         avisoRx={filtroRx ? (
           <div className="fc-info-box" style={{ marginBottom: 16 }}>
             <strong>Medicamentos con receta</strong>

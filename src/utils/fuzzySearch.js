@@ -1011,11 +1011,11 @@ export function spellSuggestFromProducts(products, queryRaw, { limit = 4, minQue
     const qTokens = q.split(/\s+/).filter(Boolean);
     if (qTokens.length && qTokens.every((t) => nn.includes(t))) continue;
     const dist = minEditDistanceQueryToText(q, nn);
-    const maxLen = Math.max(q.length, nn.length);
-    const ratio = maxLen ? dist / maxLen : 1;
     const maxTypo = maxTypoForLength(q.length);
-    if (dist <= maxTypo + 1 || ratio <= 0.4) {
-      scored.push({ label: name, dist, ratio, id: p.id });
+    // El ratio contra el nombre completo premiaba títulos largos: "xyzabc123"
+    // terminaba sugiriendo Colgate. Solo entra si la consulta está cerca.
+    if (dist <= maxTypo + 1 && dist / Math.max(q.length, 1) <= 0.45) {
+      scored.push({ label: name, dist, ratio: dist / Math.max(q.length, 1), id: p.id });
     }
   }
   scored.sort((a, b) => a.dist - b.dist || a.ratio - b.ratio);

@@ -57,6 +57,35 @@ test("dermocosmética no pinta un botón por cada marca", () => {
   expect(screen.getByRole("button", { name: /Más marcas/ })).toBeInTheDocument();
 });
 
+test("al buscar muestra forma, dosis y ¿Quisiste decir?", () => {
+  const onForma = jest.fn();
+  const onDosis = jest.fn();
+  const onHint = jest.fn();
+  render(
+    <CatalogoV2
+      productos={PRODUCTOS}
+      total={2}
+      busquedaActiva
+      opcionesPresentacion={{
+        formas: [{ id: "pastillas", label: "Pastillas" }, { id: "jarabe", label: "Jarabe" }],
+        dosis: [{ id: "400 mg", label: "400 mg" }, { id: "600 mg", label: "600 mg" }],
+      }}
+      onFiltroForma={onForma}
+      onFiltroDosis={onDosis}
+      spellHints={[{ label: "Paracetamol 500 mg" }]}
+      onElegirSugerencia={onHint}
+      setPage={() => {}}
+    />
+  );
+  expect(screen.getByText(/¿Quisiste decir\?/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Paracetamol 500 mg" }));
+  expect(onHint).toHaveBeenCalledWith("Paracetamol 500 mg");
+  fireEvent.click(screen.getByRole("button", { name: "Pastillas" }));
+  expect(onForma).toHaveBeenCalledWith("pastillas");
+  fireEvent.click(screen.getByRole("button", { name: "400 mg" }));
+  expect(onDosis).toHaveBeenCalledWith("400 mg");
+});
+
 test("el filtro de categoría avisa al contenedor", () => {
   const onCategoria = jest.fn();
   render(

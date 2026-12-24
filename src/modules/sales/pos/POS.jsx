@@ -11,6 +11,7 @@ import PedidosConsultorioPanel, { contarPedidosConsultorioPendientes } from "../
 import { C_LIGHT, BRAND } from "../../../constants";
 import { $, logAudit, soloDigitosTel, telefonosMxEquivalentes, normalizeForSearch } from "../../../utils";
 import { buscarProductos } from "../../../lib/busqueda/buscar";
+import { spellSuggestFromProducts } from "../../../utils/fuzzySearch";
 import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "../../../lib/filtroPresentacion";
 import FiltroPresentacionChips from "../../../components/FiltroPresentacionChips";
 import PosAjusteStock from "./PosAjusteStock";
@@ -1780,6 +1781,12 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const tituloResultados = etiquetaIntencion
     ? `Para ${etiquetaIntencion}`
     : `${filPresentacion.length} resultado${filPresentacion.length !== 1 ? "s" : ""} · mejores primero`;
+  const spellHintsPos = React.useMemo(
+    () => (srch.trim().length >= 3 && !srchEsEscaneo && fil.length === 0
+      ? spellSuggestFromProducts(productos, queryCatalogoDesdeInputPos(srch))
+      : []),
+    [productos, srch, srchEsEscaneo, fil.length],
+  );
 
   const paymentLabel = (method) => ({
     efectivo:       "Efectivo",
@@ -4757,7 +4764,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                 ) : null}
                 {(!grupoEquivalentes || filFueraDelGrupo.length > 0) ? (
                   <TableroResultados
-                    productos={(grupoEquivalentes ? filFueraDelGrupo : fil).slice(0, 80)}
+                    productos={(grupoEquivalentes ? filFueraDelGrupo : filPresentacion).slice(0, 80)}
                     titulo={grupoEquivalentes ? (filFueraDelGrupo.length === 1 ? "También coincide con tu búsqueda" : `También coinciden · ${filFueraDelGrupo.length}`) : tituloResultados}
                     onSelect={setFichaProd}
                     onAdd={(it) => add(it, false)}
@@ -4814,6 +4821,23 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
                     ? "Verifica el código o captúralo en Inventario."
                     : "Intenta con otro nombre, SKU o código de barras."}
                 </span>
+                {spellHintsPos.length > 0 ? (
+                  <div style={{ marginTop: 12, fontSize: 13, color: C.text, lineHeight: 1.5 }}>
+                    <span style={{ fontWeight: 800, color: C.blue }}>¿Quisiste decir? </span>
+                    {spellHintsPos.map((h, i) => (
+                      <span key={h.label}>
+                        {i > 0 ? " · " : null}
+                        <button
+                          type="button"
+                          onClick={() => fijarTextoBusqueda(h.label)}
+                          style={{ background: "none", border: "none", padding: 0, cursor: "pointer", color: C.blue, fontWeight: 800, textDecoration: "underline", fontSize: "inherit" }}
+                        >
+                          {h.label}
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
