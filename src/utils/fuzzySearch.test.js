@@ -2,6 +2,7 @@ import {
   inventarioProductMatchesBusqueda,
   inventarioSearchRelevanceRank,
   isAffixedSubstanceCollision,
+  spellSuggestFromProducts,
   tiendaProductMatchesBusqueda,
   tiendaSearchRelevanceRank,
 } from "./fuzzySearch";
@@ -732,5 +733,24 @@ describe("ficha partida: búsqueda no depende de meter todo en el nombre", () =>
     };
     expect(tiendaProductMatchesBusqueda(clarityne, "loratadina")).toBe(true);
     expect(tiendaProductMatchesBusqueda(loro, "clarityne")).toBe(true);
+  });
+});
+
+describe("spellSuggestFromProducts", () => {
+  const catalogo = [
+    { id: 1, nombre: "Paracetamol 500 mg" },
+    { id: 2, nombre: "Omeprazol 20 mg cápsulas" },
+    { id: 3, nombre: "C D COLGATE TOTAL12 CLEAN MINT 50ML" },
+    { id: 4, nombre: "Rexona Xtracool desodorante gel 80 g" },
+  ];
+
+  test("corrige un typo cercano", () => {
+    expect(spellSuggestFromProducts(catalogo, "parasetamol").map((h) => h.label)).toEqual([
+      "Paracetamol 500 mg",
+    ]);
+  });
+
+  test("una consulta inventada no sugiere productos ajenos", () => {
+    expect(spellSuggestFromProducts(catalogo, "xyzabc123")).toEqual([]);
   });
 });

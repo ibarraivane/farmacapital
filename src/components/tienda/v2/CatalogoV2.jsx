@@ -2,7 +2,17 @@ import { ArrowRight, FlaskConical } from "lucide-react";
 import TarjetaProducto from "./TarjetaProducto";
 import FiltroChips from "./FiltroChips";
 import EnlaceTienda from "./EnlaceTienda";
+import FiltroPresentacionChips from "../../FiltroPresentacionChips";
 import { pageIdToTiendaPath } from "../../../shared/tiendaRoutes";
+import { V2 } from "../../../theme/tiendaV2";
+
+const C_FILTRO_V2 = {
+  blue: V2.blue,
+  blueDim: V2.blueDim,
+  border: V2.line,
+  card: V2.page,
+  text: V2.ink,
+};
 
 const ORDENES = [
   { id: "relevancia", label: "Relevancia" },
@@ -49,6 +59,14 @@ export default function CatalogoV2({
   onAgregar,
   setPage,
   avisoRx = null,
+  busquedaActiva = false,
+  opcionesPresentacion = null,
+  filtroForma = "",
+  filtroDosis = "",
+  onFiltroForma,
+  onFiltroDosis,
+  spellHints = [],
+  onElegirSugerencia,
 }) {
   const lista = ordenarCatalogoV2(productos, orden);
 
@@ -61,6 +79,35 @@ export default function CatalogoV2({
       <p className="fc-description">{descripcion}</p>
 
       {avisoRx}
+
+      {spellHints.length > 0 ? (
+        <p className="fc-description" style={{ marginBottom: 12 }}>
+          <span style={{ fontWeight: 700, color: V2.blue }}>¿Quisiste decir? </span>
+          {spellHints.map((h, i) => (
+            <span key={h.label}>
+              {i > 0 ? " · " : null}
+              <button
+                type="button"
+                className="fc-textbtn"
+                onClick={() => onElegirSugerencia?.(h.label)}
+              >
+                {h.label}
+              </button>
+            </span>
+          ))}
+        </p>
+      ) : null}
+
+      {busquedaActiva ? (
+        <FiltroPresentacionChips
+          opciones={opcionesPresentacion}
+          forma={filtroForma}
+          dosis={filtroDosis}
+          onForma={onFiltroForma}
+          onDosis={onFiltroDosis}
+          C={C_FILTRO_V2}
+        />
+      ) : null}
 
       {categorias.length > 1 ? (
         <div className="fc-filters">
