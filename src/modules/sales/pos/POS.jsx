@@ -1621,7 +1621,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     [productos],
   );
 
-  const fil = React.useMemo(() => {
+  const filDirecta = React.useMemo(() => {
     const s = queryCatalogoDesdeInputPos(srch);
     if (!s) return [];
     // Dígitos a medias (la pistola aún no cierra el EAN): no recorras el catálogo.
@@ -1636,6 +1636,14 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
     setFiltroForma("");
     setFiltroDosis("");
   }, [srch]);
+
+  const srchEsEscaneoTmp = isAllDigitsInput(srch);
+  const correccionPosTemprana = !srchEsEscaneoTmp
+    ? correccionPalabrasBusqueda(productos, queryCatalogoDesdeInputPos(srch))
+    : null;
+  const fil = !filDirecta.length && correccionPosTemprana?.corregida
+    ? buscarProductos(productos, correccionPosTemprana.corregida, { modo: "tienda", exacto: false })
+    : filDirecta;
 
   const opcionesPresentacion = React.useMemo(() => opcionesFiltroPresentacion(fil), [fil]);
   const filPresentacion = React.useMemo(
@@ -1781,10 +1789,7 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
   const tituloResultados = etiquetaIntencion
     ? `Para ${etiquetaIntencion}`
     : `${filPresentacion.length} resultado${filPresentacion.length !== 1 ? "s" : ""} · mejores primero`;
-  const correccionPos = React.useMemo(
-    () => (!srchEsEscaneo ? correccionPalabrasBusqueda(productos, queryCatalogoDesdeInputPos(srch)) : null),
-    [productos, srch, srchEsEscaneo],
-  );
+  const correccionPos = correccionPosTemprana;
 
   const paymentLabel = (method) => ({
     efectivo:       "Efectivo",
@@ -4818,7 +4823,9 @@ export default function POS({negocio,usuario,initialTab="venta",onNavigate,onSes
             )}
             {srch.trim() && fil.length === 0 && (
               <div style={{textAlign:"center",padding:"32px 16px",color:C.textDim,fontSize:13}}>
-                {looksLikeBarcodeInput(normalizeBarcodeRaw(srch) || srch)
+                {!productos.length
+                  ? <>El catálogo todavía no carga. Espera un momento o recarga el POS.</>
+                  : looksLikeBarcodeInput(normalizeBarcodeRaw(srch) || srch)
                   ? <>Código de barras no registrado: <strong style={{color:C.text}}>{srch.trim()}</strong></>
                   : <>No se encontró ningún producto con "<strong style={{color:C.text}}>{srch}</strong>".</>}
                 <br/>
