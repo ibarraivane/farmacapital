@@ -162,3 +162,20 @@ export function etiquetaIntencionMostrador(queryRaw) {
   const intents = intencionesParaConsulta(queryRaw);
   return intents.length === 1 ? intents[0].label : "";
 }
+
+/** La consulta es exactamente una frase de mostrador ("diarrea", "dolor de cabeza"). */
+export function consultaEsIntencionExacta(queryRaw) {
+  const query = normalizeForSearch(queryRaw);
+  if (!query) return false;
+  const intents = intencionesParaConsulta(queryRaw);
+  if (intents.length !== 1) return false;
+  return intents[0].q.some((frase) => normalizeForSearch(frase) === query);
+}
+
+export function tokenEsPalabraDeIntencion(tokenRaw) {
+  const token = normalizeForSearch(tokenRaw);
+  if (!token || token.length < 4) return false;
+  return INTENCIONES_MOSTRADOR.some((intent) =>
+    intent.q.some((frase) => normalizeForSearch(frase).split(" ").includes(token))
+  );
+}

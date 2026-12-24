@@ -8,7 +8,7 @@ import {
   isNormalizedDoseUnitToken,
   tokenMatchesInNormalizedHaystack,
 } from "../utils";
-import { coincidenciaIntencionMostrador } from "./intencionMostrador";
+import { coincidenciaIntencionMostrador, consultaEsIntencionExacta, tokenEsPalabraDeIntencion } from "./intencionMostrador";
 import {
   normalizarCampo,
   normalizarConsulta,
@@ -161,6 +161,10 @@ function catalogTokenMatchesField(tok, kind, fieldNorm, { queryTokens = [], prod
   if (clase.ambiguo) {
     return matchesAmbiguousShortCatalogToken(t, fieldNorm);
   }
+  // "vitamina c" no es la C de "C/30". La letra sola solo cuenta como palabra.
+  if (t.length === 1 && /[a-z]/.test(t)) {
+    return palabraLetraSuelta(t, fieldNorm);
+  }
   if (tokenMatchesInNormalizedHaystack(t, fieldNorm)) return true;
   if (coincideSinGuion(t, fieldNorm)) return true;
   // Un código no se corrige por typo: "paracetmol" contra un SKU solo gasta tiempo.
@@ -219,6 +223,9 @@ export function registrarVocabularioCatalogo(productos) {
 
 /** True cuando el token ya es palabra del catálogo o prefijo de una. */
 function tokenAncladoAlCatalogo(tok, product) {
+  const prefijoSinonimo = String(tok || "");
+  // "dihidroxi" es el inicio de dihidroxiyodoquinolina, no un typo de Hidroxin.
+  if (prefijoSinonimo.length >= 8 && esPrefijoDeSinonimoVernaculo(prefijoSinonimo)) return true;
   if (!vocabularioCatalogo || !productosDelVocabulario || !product || !productosDelVocabulario.has(product)) {
     return false;
   }
@@ -437,7 +444,53 @@ const CATALOG_VERNACULAR_GROUPS = [
     catalog: ["sildenafil", "tadalafil", "viagra", "cialis"],
     bidirectional: true,
   },
+  {
+    // En caja: diyodohidroxiquinoleína. En receta también dihidroxiyodoquinolina / iodoquinol.
+    query: [
+      "dihidroxiyodoquinolina",
+      "dihidroxiyodoquinoleina",
+      "diyodohidroxiquinolina",
+      "diyodohidroxiquinoleina",
+      "iodoquinol",
+      "diiodohydroxyquinoline",
+      "diiodohidroxiquinolina",
+    ],
+    catalog: [
+      "diyodohidroxiquinoleina",
+      "dihidroxiyodoquinolina",
+      "dihidroxiyodoquinoleina",
+      "diyodohidroxiquinolina",
+      "iodoquinol",
+    ],
+    bidirectional: true,
+  },
 ];
+
+const PREFIJO_SINONIMO_MIN = 8;
+
+function terminosVernaculosDeGrupo(g) {
+  const query = g.query || [];
+  if (!g.bidirectional) return query;
+  return [...query, ...(g.catalog || [])];
+}
+
+/** Prefijo único y largo de un sinónimo ("dihidroxi" → el grupo de la diyodohidroxiquinoleína). */
+function grupoPorPrefijoVernaculo(t) {
+  if (!t || t.length < PREFIJO_SINONIMO_MIN) return null;
+  let hit = null;
+  for (const g of CATALOG_VERNACULAR_GROUPS) {
+    const terminos = terminosVernaculosDeGrupo(g);
+    if (terminos.some((w) => w === t)) return null;
+    if (!terminos.some((w) => w.length > t.length && w.startsWith(t))) continue;
+    if (hit) return null;
+    hit = g;
+  }
+  return hit;
+}
+
+function esPrefijoDeSinonimoVernaculo(t) {
+  return grupoPorPrefijoVernaculo(String(t || "")) != null;
+}
 
 const vernacularCache = new Map();
 
@@ -465,6 +518,13 @@ function computeVernacularAlts(t) {
     if (g.bidirectional && catalog.includes(t)) {
       return [...new Set([...query, ...catalog])].filter((x) => x !== t);
     }
+  }
+  const porPrefijo = grupoPorPrefijoVernaculo(t);
+  if (porPrefijo) {
+    const query = porPrefijo.query || [];
+    const catalog = porPrefijo.catalog || [];
+    const alts = porPrefijo.bidirectional ? [...new Set([...query, ...catalog])] : catalog;
+    return alts.filter((x) => x !== t);
   }
   return [];
 }
@@ -739,15 +799,28 @@ export function minEditDistanceQueryToText(queryNorm, textNorm) {
   return m;
 }
 
-function maxTypoForLength(len) {
-  // En seis letras, dos cambios generan falsos positivos peligrosos:
-  // "paleta" terminaba coincidiendo con "tableta".
-  if (len <= 6) return 1;
-  if (len <= 7) return 2;
-  return Math.min(4, Math.floor(len * 0.35));
+/** Dos letras seguidas cambiadas de lugar: "cefagen" → "ceafgen". Cuenta como un error. */
+function esTransposicionAdyacente(a, b) {
+  if (!a || !b || a.length !== b.length || a === b) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i += 1;
+  if (i >= a.length - 1) return false;
+  if (a[i] !== b[i + 1] || a[i + 1] !== b[i]) return false;
+  return a.slice(i + 2) === b.slice(i + 2);
 }
 
-const RATIO_FUZZY_MAX = 0.34;
+function distanciaTypo(a, b, max) {
+  if (esTransposicionAdyacente(a, b)) return 1;
+  return levenshteinTope(a, b, max);
+}
+
+function maxTypoForLength(len) {
+  // Hasta siete letras, dos cambios juntan palabras distintas:
+  // "paleta"/"tableta", "fiebre"/"fibra", "diarrea"/"diaria", "agruras"/"agujas".
+  if (len <= 7) return 1;
+  // Tres cambios ya cruzan antibióticos distintos: azitromicina / eritromicina.
+  return 2;
+}
 
 /**
  * Typo tolerado contra el campo completo o contra cada palabra (y cada parte
@@ -781,25 +854,19 @@ function calcularFuzzyMatch(queryNorm, textNorm) {
   const words = palabrasFuzzy(textNorm);
 
   if (!isAffixedSubstanceCollision(queryNorm, textNorm)) {
-    if (levenshteinTope(queryNorm, textNorm, maxTypo) <= maxTypo) return true;
+    if (distanciaTypo(queryNorm, textNorm, maxTypo) <= maxTypo) return true;
     if (!words.length) {
-      const denom = Math.max(queryNorm.length, textNorm.length);
-      const tope = Math.floor(RATIO_FUZZY_MAX * denom + 1e-9);
-      const d = levenshteinTope(queryNorm, textNorm, tope);
-      return denom > 0 && d / denom <= RATIO_FUZZY_MAX;
+      return distanciaTypo(queryNorm, textNorm, maxTypo) <= maxTypo;
     }
   }
 
   const mq = maskLetras(queryNorm);
   for (const { w, m } of words) {
-    if (Math.abs(w.length - queryNorm.length) > 6) continue;
-    const denom = Math.max(queryNorm.length, w.length);
-    const tope = Math.max(maxTypo, Math.floor(RATIO_FUZZY_MAX * denom + 1e-9));
-    if (Math.abs(w.length - queryNorm.length) > tope) continue;
-    if (cotaMascaras(mq, m) > tope) continue;
+    if (Math.abs(w.length - queryNorm.length) > maxTypo) continue;
+    if (!esTransposicionAdyacente(queryNorm, w) && cotaMascaras(mq, m) > maxTypo) continue;
     if (isAffixedSubstanceCollision(queryNorm, w)) continue;
-    const d = levenshteinTope(queryNorm, w, tope);
-    if (d <= maxTypo || d / denom <= RATIO_FUZZY_MAX) return true;
+    const d = distanciaTypo(queryNorm, w, maxTypo);
+    if (d <= maxTypo) return true;
   }
   return false;
 }
@@ -1008,15 +1075,65 @@ export function productMatchesSearchQuery(product, queryRaw, valueGetters) {
 
 /** Producto de catálogo con campos estándar (tienda / POS). */
 export function tiendaProductMatchesBusqueda(product, queryRaw) {
-  return catalogProductMatchesBusqueda(product, queryRaw, { inventario: false, allowDescripcion: false })
-    || Boolean(coincidenciaIntencionMostrador(product, queryRaw));
+  const catalogo = catalogProductMatchesBusqueda(product, queryRaw, { inventario: false, allowDescripcion: false });
+  const intent = coincidenciaIntencionMostrador(product, queryRaw);
+  // "formula" en mostrador es leche infantil. "formula corporal" del jabón no cuenta.
+  if (normalizarCampo(queryRaw) === "formula") {
+    if (intent) return true;
+    const nombre = normalizarCampo(`${product?.nombre || ""} ${product?.marca || ""}`);
+    return Boolean(catalogo && nombre.includes("formula"));
+  }
+  return catalogo || Boolean(intent);
+}
+
+/** La letra es palabra propia ("vitamina c"), no el prefijo de caja C/30. */
+function palabraLetraSuelta(letra, fieldNorm) {
+  const h = ` ${String(fieldNorm || "")} `;
+  const re = new RegExp(`[^a-z0-9]${letra}(?![a-z0-9/])`);
+  return re.test(h);
+}
+
+function productoPareceInyectable(product) {
+  const texto = normalizarCampo(`${product?.forma_farmaceutica || ""} ${product?.subcategoria || ""} ${product?.nombre || ""}`);
+  return /inyect|ampolleta|ampula|jeringa/.test(texto);
 }
 
 export function tiendaSearchRelevanceRank(product, queryRaw) {
   const catalogRank = catalogSearchRelevanceRank(product, queryRaw, { inventario: false });
+  const intent = coincidenciaIntencionMostrador(product, queryRaw);
+  // "formula", "diarrea" o "fiebre" son la pregunta del mostrador. Un jabón
+  // con "formula corporal" o una crema "diaria" no debe quedar arriba.
+  const qNorm = normalizarCampo(queryRaw);
+  if (qNorm === "complejo" || qNorm === "complejo b") {
+    const texto = normalizarCampo(`${product?.nombre || ""} ${product?.principio_activo || ""} ${product?.denominacion_generica || ""}`);
+    const combo = /diclofenaco|dexametasona|lidocaina|ketorolaco/.test(texto);
+    const vitaminaB = !combo && /complejo b|bedoyecta|aderogyl|tribedoce|neurobion/.test(texto);
+    if (vitaminaB) return Math.min(catalogRank, 4);
+    if (combo || /polimaltosado|ferrico/.test(texto)) return Math.max(catalogRank, 18);
+  }
+  if (qNorm === "vitamina c" || qNorm === "vitamina d") {
+    const nombre = normalizarCampo(product?.nombre || "");
+    const pa = normalizarCampo(product?.principio_activo || "");
+    const propia = nombre.includes(qNorm) || pa === qNorm || pa.startsWith(`${qNorm} `) || pa.startsWith("acido ascorbico") || pa.startsWith("colecalciferol");
+    const mezcla = pa.includes("+") || pa.includes("/");
+    const cosmetico = /gel|serum|limpiador|facial|crema|jabon|shampoo/.test(nombre)
+      || /cuidado personal|dermocosm|higiene/.test(normalizarCampo(product?.categoria || ""));
+    if (cosmetico) return Math.max(catalogRank, 16);
+    if (propia && !mezcla) return Math.min(catalogRank, 3);
+    if (propia) return Math.max(Math.min(catalogRank, 12), 10);
+    return Math.max(catalogRank, 16);
+  }
+  if (consultaEsIntencionExacta(queryRaw)) {
+    let rank = intent ? (catalogRank < 60 ? Math.min(catalogRank, 8) : 8) : (catalogRank < 60 ? Math.max(catalogRank, 24) : catalogRank);
+    // Dolor, fiebre y gripa de mostrador se atienden por vía oral. El inyectable no va primero.
+    if (intent && /dolor-cabeza|fiebre|gripa|dolor-general/.test(intent.id) && productoPareceInyectable(product)) {
+      rank += 12;
+    }
+    return rank;
+  }
   // Identidad, marca, activo y atributos del SKU siempre ganan a una intención.
   if (catalogRank < 60) return catalogRank;
-  return coincidenciaIntencionMostrador(product, queryRaw) ? 30 : catalogRank;
+  return intent ? 30 : catalogRank;
 }
 
 export function tiendaCatalogSearchSuggestions(products, queryRaw, { limit = 8 } = {}) {
@@ -1059,13 +1176,24 @@ function palabrasDeProducto(p) {
  * Corrige la consulta con palabras del catálogo.
  * "parasetamol" → "paracetamol". No propone nombres de productos ajenos.
  */
-export function correccionPalabrasBusqueda(products, queryRaw) {
-  const original = String(queryRaw || "").trim();
-  if (original.length < 4 || !products?.length) return null;
+let vocabCorreccionProductos = null;
+let vocabCorreccion = null;
+
+function vocabularioDeCorreccion(products) {
+  if (products === vocabCorreccionProductos && vocabCorreccion) return vocabCorreccion;
   const vocab = new Set();
   for (const p of products) {
     for (const w of palabrasDeProducto(p)) vocab.add(w);
   }
+  vocabCorreccionProductos = products;
+  vocabCorreccion = vocab;
+  return vocab;
+}
+
+export function correccionPalabrasBusqueda(products, queryRaw) {
+  const original = String(queryRaw || "").trim();
+  if (original.length < 4 || !products?.length) return null;
+  const vocab = vocabularioDeCorreccion(products);
   if (!vocab.size) return null;
   const partes = original.split(/(\s+)/);
   let cambio = false;
@@ -1073,12 +1201,15 @@ export function correccionPalabrasBusqueda(products, queryRaw) {
     if (/^\s+$/.test(parte)) return parte;
     const token = normalizarCampo(parte);
     if (token.length < 4 || vocab.has(token) || /^\d+$/.test(token)) return parte;
+    if (esPrefijoDeSinonimoVernaculo(token)) return parte;
+    // "diarrea" no es "diaria", "dolor" no es "dolo", "gripa" no es "grip3".
+    if (tokenEsPalabraDeIntencion(token)) return parte;
     const maxTypo = maxTypoForLength(token.length);
     let mejor = null;
     let mejorDist = maxTypo + 1;
     for (const w of vocab) {
       if (Math.abs(w.length - token.length) > maxTypo) continue;
-      const d = levenshteinTope(token, w, maxTypo);
+      const d = distanciaTypo(token, w, maxTypo);
       if (d > 0 && d < mejorDist) {
         mejorDist = d;
         mejor = w;

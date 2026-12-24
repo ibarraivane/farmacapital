@@ -225,13 +225,15 @@ const poolCatalogoTienda = (productos) =>
 /** Orden: disponibles primero, agotados al final; respeta rank de búsqueda si aplica. */
 function sortCatalogoTienda(arr, busq) {
   const q = String(busq || "").trim();
+  const correccion = q ? correccionPalabrasBusqueda(arr, q) : null;
+  const qRango = correccion?.corregida || busq;
   return [...arr].sort((a, b) => {
     const agA = productoAgotadoTienda(a) ? 1 : 0;
     const agB = productoAgotadoTienda(b) ? 1 : 0;
     if (agA !== agB) return agA - agB;
     if (q) {
-      const ra = tiendaSearchRelevanceRank(a, busq);
-      const rb = tiendaSearchRelevanceRank(b, busq);
+      const ra = tiendaSearchRelevanceRank(a, qRango);
+      const rb = tiendaSearchRelevanceRank(b, qRango);
       if (ra !== rb) return ra - rb;
     }
     return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { sensitivity: "base" });

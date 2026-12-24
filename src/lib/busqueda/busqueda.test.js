@@ -8,6 +8,7 @@ import {
   tiendaProductMatchesBusqueda,
   tiendaSearchRelevanceRank,
   catalogSearchSuggestions,
+  correccionPalabrasBusqueda,
 } from "../../utils/fuzzySearch";
 
 const P = (id, o) => ({ id, activo: true, stock: 5, ...o });
@@ -460,6 +461,139 @@ describe("complejo B no se confunde con Oral-B Complete", () => {
 
   test("una errata que no es palabra del catálogo se sigue corrigiendo", () => {
     expect(buscarProductos(catalogo, "paracetmol", { exacto: false }).map((p) => p.id)).toEqual([5]);
+  });
+});
+
+describe("diyodohidroxiquinoleína: la otra grafía de la receta", () => {
+  const lambliquin = P(964, {
+    nombre: "Lambliquin 400/200 mg tabletas C/30",
+    marca: "Novag",
+    principio_activo: "Diyodohidroxiquinoleína / Metronidazol",
+    denominacion_generica: "Diyodohidroxiquinoleína / Metronidazol",
+    stock: 1,
+  });
+  const stomffler = P(1790, {
+    nombre: "Stomffler Plus suspensión 120 mL",
+    marca: "Stomffler Plus",
+    principio_activo: "Metronidazol / Diyodohidroxiquinoleína",
+    stock: 2,
+  });
+  const hidroxin = P(884, {
+    nombre: "Hidroxin",
+    marca: "Armstrong",
+    principio_activo: "Hidroxizina 10 mg",
+    stock: 1,
+  });
+  const catalogo = [lambliquin, stomffler, hidroxin];
+
+  test.each([
+    "diyodohidroxiquinoleina",
+    "dihidroxiyodoquinolina",
+    "Dihidroxiyodoquinolina",
+    "dihidroxiyodoquinoleina",
+    "diyodohidroxiquinolina",
+    "iodoquinol",
+    "dihidroxi",
+  ])("«%s» encuentra Lambliquin y Stomffler, no Hidroxin", (q) => {
+    const ids = buscarProductos(catalogo, q, { exacto: false }).map((p) => p.id).sort((a, b) => a - b);
+    expect(ids).toEqual([964, 1790]);
+    expect(inventarioProductMatchesBusqueda(lambliquin, q)).toBe(true);
+    expect(inventarioProductMatchesBusqueda(hidroxin, q)).toBe(false);
+  });
+
+  test("«dihidroxi» no se corrige a hidroxin", () => {
+    expect(correccionPalabrasBusqueda(catalogo, "dihidroxi")).toBeNull();
+  });
+
+  test("lambliquin y diyodo siguen encontrando la caja", () => {
+    expect(buscarProductos(catalogo, "lambliquin", { exacto: false }).map((p) => p.id)).toEqual([964]);
+    expect(buscarProductos(catalogo, "diyodo", { exacto: false }).map((p) => p.id).sort((a, b) => a - b)).toEqual([964, 1790]);
+  });
+});
+
+describe("contexto de mostrador y corrector", () => {
+  const catalogo = [
+    P(1, { nombre: "Treda antidiarreico C/20", marca: "Senosiain", principio_activo: "Neomicina + Caolin + Pectina", subcategoria: "Antidiarreico" }),
+    P(2, { nombre: "Lubriderm Humectación Diaria piel normal 200 ml", marca: "Lubriderm", subcategoria: "Piel" }),
+    P(3, { nombre: "Tempra 500 mg", marca: "Tempra", principio_activo: "Paracetamol", subcategoria: "Antipiretico" }),
+    P(4, { nombre: "Metamucil Natural", marca: "Metamucil", principio_activo: "Fibra soluble", subcategoria: "Fibra" }),
+    P(5, { nombre: "Leche en polvo NAN Optimal Pro 1", marca: "NAN", categoria: "Bebés" }),
+    P(6, { nombre: "Escudo Antibacterial Frescura", marca: "Escudo", principio_activo: "Surfactantes / formula corporal" }),
+    P(7, { nombre: "Paracetamol 500 mg", marca: "Genérico", principio_activo: "Paracetamol" }),
+    P(8, { nombre: "Dolo-Neurobion tabletas", marca: "Dolo", principio_activo: "Diclofenaco" }),
+    P(9, { nombre: "Omeprazol 20 mg", marca: "Genérico", principio_activo: "Omeprazol", subcategoria: "Protector gastrico" }),
+    P(10, { nombre: "Wegovy pluma + 4 agujas", marca: "Wegovy", principio_activo: "Semaglutida" }),
+  ];
+
+  test("diarrea pone el antidiarreico antes que la crema diaria", () => {
+    const ids = buscarProductos(catalogo, "diarrea", { exacto: false }).map((p) => p.id);
+    expect(ids[0]).toBe(1);
+    expect(ids).not.toContain(2);
+    expect(correccionPalabrasBusqueda(catalogo, "diarrea")).toBeNull();
+  });
+
+  test("fiebre no se confunde con fibra", () => {
+    const ids = buscarProductos(catalogo, "fiebre", { exacto: false }).map((p) => p.id);
+    expect(ids).toContain(3);
+    expect(ids).not.toContain(4);
+  });
+
+  test("formula de mostrador pone la leche infantil y no el jabón", () => {
+    const ids = buscarProductos(catalogo, "formula", { exacto: false }).map((p) => p.id);
+    expect(ids).toContain(5);
+    expect(ids).not.toContain(6);
+  });
+
+  test("agruras no sugiere agujas ni pone Wegovy primero", () => {
+    const ids = buscarProductos(catalogo, "agruras", { exacto: false }).map((p) => p.id);
+    expect(ids).toContain(9);
+    expect(ids).not.toContain(10);
+    expect(correccionPalabrasBusqueda(catalogo, "agruras")).toBeNull();
+  });
+
+  test("dolor de cabeza no se corrige a dolo", () => {
+    expect(correccionPalabrasBusqueda(catalogo, "dolor de cabeza")).toBeNull();
+  });
+
+  test("un typo de medicamento sí se corrige", () => {
+    expect(correccionPalabrasBusqueda(catalogo, "paracetmol")?.corregida).toBe("paracetamol");
+    expect(buscarProductos(catalogo, "omeprasol", { exacto: false }).map((p) => p.id)).toContain(9);
+  });
+
+  test("letras cambiadas de lugar siguen encontrando la marca", () => {
+    const cefagen = P(11, { nombre: "Cefagen 250 mg", marca: "Cefagen", principio_activo: "Cefalexina" });
+    expect(buscarProductos([cefagen], "ceafgen", { exacto: false }).map((p) => p.id)).toEqual([11]);
+    expect(correccionPalabrasBusqueda([cefagen], "ceafgen")?.corregida).toBe("cefagen");
+  });
+
+  test("paracetmol ordena el paracetamol solo antes que el antigripal", () => {
+    const ids = buscarProductos(catalogo, "paracetmol", { exacto: false }).map((p) => p.id);
+    expect(ids[0]).toBe(7);
+  });
+
+  test("vitamina c no entra por la C de C/30", () => {
+    const redoxon = P(12, { nombre: "Redoxon 1 g", marca: "Redoxon", principio_activo: "Vitamina C" });
+    const vite = P(13, { nombre: "Vitamina E Progela 850 mg C/30", marca: "Progela", principio_activo: "Vitamina E" });
+    const ids = buscarProductos([redoxon, vite], "vitamina c", { exacto: false }).map((p) => p.id);
+    expect(ids).toEqual([12]);
+    const ponds = P(18, { nombre: "Pond's gel limpiador facial", marca: "Pond's", principio_activo: "Vitamina C", categoria: "Cuidado personal" });
+    const orden = buscarProductos([ponds, redoxon], "vitamina c", { exacto: false }).map((p) => p.id);
+    expect(orden[0]).toBe(12);
+  });
+
+  test("complejo B pone la vitamina antes que el combo con diclofenaco", () => {
+    const dolo = P(14, { nombre: "Dolo-Neurobion tabletas", principio_activo: "Diclofenaco / Complejo B" });
+    const bedo = P(15, { nombre: "Bedoyecta cápsulas", principio_activo: "Complejo B + Acido folico" });
+    const ids = buscarProductos([dolo, bedo], "complejo b", { exacto: false }).map((p) => p.id);
+    expect(ids[0]).toBe(15);
+  });
+
+  test("azitromcina no trae eritromicina", () => {
+    const azi = P(16, { nombre: "Azitromicina 500 mg", principio_activo: "Azitromicina" });
+    const eri = P(17, { nombre: "Eritromicina 500 mg", principio_activo: "Eritromicina" });
+    const ids = buscarProductos([azi, eri], "azitromcina", { exacto: false }).map((p) => p.id);
+    expect(ids).toContain(16);
+    expect(ids).not.toContain(17);
   });
 });
 
