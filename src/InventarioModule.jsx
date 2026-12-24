@@ -3222,6 +3222,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
   const btnGreen = mkBtnGreen(C);
   const btnSecondary = mkBtnSecondary(C);
   const isMobileInv = useMediaQuery("(max-width: 768px)");
+  const tarjetasInv = useMediaQuery("(max-width: 760px)");
   /** Foto principal del catálogo para los productos sin imagen_url propia. */
   const fotoCatalogoDe = useImagenesPrincipales();
   const [productos,       setProductos]       = useState([]);
@@ -5084,6 +5085,55 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
         />
       ) : (
         <>
+        {tarjetasInv ? (
+          <div data-tour="inv-tarjetas" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {filtrados.map((p) => {
+              const stock = Number(p.stock) || 0;
+              const precio = Number(p.precio) || 0;
+              return (
+                <article
+                  key={p.id}
+                  style={{
+                    background: C.card,
+                    border: `1px solid ${C.border}`,
+                    borderRadius: 12,
+                    padding: 12,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    {!modoConsulta ? (
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(p.id)}
+                        onChange={() => toggleSelectId(p.id)}
+                        aria-label={`Seleccionar ${p.nombre}`}
+                        style={{ width: 18, height: 18, marginTop: 2, accentColor: BRAND.primary }}
+                      />
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => { if (!modoConsulta) abrirEdicionProducto(p); }}
+                      style={{ flex: 1, textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit" }}
+                    >
+                      <div style={{ fontWeight: 800, color: C.text, fontSize: 15, lineHeight: 1.3 }}>{p.nombre}</div>
+                      <div style={{ color: C.textMid, fontSize: 12, marginTop: 2 }}>{p.sku || "Sin SKU"}{p.codigo_barras ? ` · ${p.codigo_barras}` : ""}</div>
+                    </button>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
+                    <span style={{ fontWeight: 800, color: stock <= 0 ? C.red : C.text }}>{stock} en stock</span>
+                    <span style={{ fontWeight: 800, color: C.text }}>${precio.toFixed(2)}</span>
+                  </div>
+                  {p.presentacion || p.concentracion ? (
+                    <div style={{ color: C.textMid, fontSize: 12 }}>{[p.concentracion, p.presentacion].filter(Boolean).join(" · ")}</div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
         <HorizontalScrollSync data-tour="inv-tabla" style={{ margin: `0 -${invPad}px`, width: `calc(100% + ${2 * invPad}px)`, maxWidth: "none" }}>
           <table
             ref={tableRef}
@@ -5279,6 +5329,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
             </tbody>
           </table>
         </HorizontalScrollSync>
+        )}
         <Paginador
           total={filtradosTodosInv.length}
           porPagina={INV_POR_PAG}
