@@ -1836,16 +1836,16 @@ const VOLUMEN_MUSICA = { reposo: 0.16, cobro: 0.055, gracias: 0.08 };
  * Música de marca: baja durante el cobro y sube en reposo. ?musica=0 la apaga.
  * Chrome solo deja sonar sin un clic si el acceso directo lleva --autoplay-policy=no-user-gesture-required.
  */
-const MUSICA = { normal: "/pantalla/farmacapital_brand_bed.mp3", navidad: "/pantalla/farmacapital_navidad_tarareo.mp3" };
+const MUSICA = "/pantalla/farmacapital_brand_bed.mp3";
 
-function useMusica(modo, navidad = false) {
+function useMusica(modo) {
   const audioRef = useRef(null);
   const activa = useMemo(() => {
     try { return new URLSearchParams(window.location.search).get("musica") !== "0"; } catch (_) { return true; }
   }, []);
   useEffect(() => {
     if (!activa) return undefined;
-    const a = new Audio(navidad ? MUSICA.navidad : MUSICA.normal);
+    const a = new Audio(MUSICA);
     a.loop = true;
     a.volume = VOLUMEN_MUSICA.reposo;
     audioRef.current = a;
@@ -1859,7 +1859,7 @@ function useMusica(modo, navidad = false) {
       a.pause();
       audioRef.current = null;
     };
-  }, [activa, navidad]);
+  }, [activa]);
   useEffect(() => {
     const a = audioRef.current;
     if (!a) return;
@@ -2049,7 +2049,7 @@ export default function PantallaCliente() {
   const servicioVivo = estadoV?.tipo === "servicio" ? estadoV : null;
   // Navidad: sola del 1 de diciembre al 6 de enero; ?tema=navidad o ?tema=normal para forzarla.
   const navidad = useMemo(() => esTemporadaNavidad(hoy, temaForzado()), [hoy]);
-  useMusica(gracias ? "gracias" : carrito?.items?.length || servicioVivo ? "cobro" : "reposo", navidad);
+  useMusica(gracias ? "gracias" : carrito?.items?.length || servicioVivo ? "cobro" : "reposo");
 
   // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
   const [reposo, setReposo] = useState(false);
