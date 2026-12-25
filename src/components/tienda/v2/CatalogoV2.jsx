@@ -2,6 +2,8 @@ import { ArrowRight, FlaskConical } from "lucide-react";
 import TarjetaProducto from "./TarjetaProducto";
 import FiltroChips from "./FiltroChips";
 import EnlaceTienda from "./EnlaceTienda";
+import FiltroPresentacionChips from "../../FiltroPresentacionChips";
+import { C_LIGHT } from "../../../constants";
 import { pageIdToTiendaPath } from "../../../shared/tiendaRoutes";
 
 const ORDENES = [
@@ -49,6 +51,9 @@ export default function CatalogoV2({
   onAgregar,
   setPage,
   avisoRx = null,
+  correccion = null,
+  onElegirCorreccion,
+  filtroPresentacion = null,
 }) {
   const lista = ordenarCatalogoV2(productos, orden);
 
@@ -61,6 +66,15 @@ export default function CatalogoV2({
       <p className="fc-description">{descripcion}</p>
 
       {avisoRx}
+
+      {correccion?.corregida ? (
+        <p className="fc-description" style={{ marginBottom: 12 }}>
+          <span style={{ fontWeight: 700 }}>¿Quisiste decir? </span>
+          <button type="button" className="fc-textbtn" onClick={() => onElegirCorreccion?.(correccion.corregida)}>
+            {correccion.corregida}
+          </button>
+        </p>
+      ) : null}
 
       {categorias.length > 1 ? (
         <div className="fc-filters">
@@ -82,6 +96,17 @@ export default function CatalogoV2({
             {ORDENES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </div>
+      ) : null}
+
+      {filtroPresentacion ? (
+        <FiltroPresentacionChips
+          opciones={filtroPresentacion.opciones}
+          forma={filtroPresentacion.forma}
+          dosis={filtroPresentacion.dosis}
+          onForma={filtroPresentacion.onForma}
+          onDosis={filtroPresentacion.onDosis}
+          C={C_LIGHT}
+        />
       ) : null}
 
       <p className="fc-small" role="status" style={{ marginBottom: 15 }}>

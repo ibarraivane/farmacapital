@@ -57,6 +57,21 @@ test("dermocosmética no pinta un botón por cada marca", () => {
   expect(screen.getByRole("button", { name: /Más marcas/ })).toBeInTheDocument();
 });
 
+test("si hay corrección, pregunta si quiso decir esa palabra", () => {
+  const onHint = jest.fn();
+  render(
+    <CatalogoV2
+      productos={PRODUCTOS}
+      total={1}
+      correccion={{ corregida: "paracetamol" }}
+      onElegirCorreccion={onHint}
+      setPage={() => {}}
+    />
+  );
+  fireEvent.click(screen.getByRole("button", { name: "paracetamol" }));
+  expect(onHint).toHaveBeenCalledWith("paracetamol");
+});
+
 test("el filtro de categoría avisa al contenedor", () => {
   const onCategoria = jest.fn();
   render(

@@ -99,6 +99,105 @@ function mismaMarca(texto, marca) {
   return Boolean(a && b && a === b);
 }
 
+function claveLaboratorio(texto) {
+  return String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\b(laboratorios?|labs?)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function partesLaboratorio(texto) {
+  return String(texto || "")
+    .split(/[/,;|]/)
+    .map(claveLaboratorio)
+    .filter((parte) => parte.length >= 3);
+}
+
+/**
+ * Laboratorios que en el catálogo también viven en `marca` cuando falta
+ * `laboratorio`. No incluye marcas de caja (Tervutan, Sinkel, Cloxan).
+ */
+const MARCAS_QUE_SON_LABORATORIO = new Set([
+  "amsa",
+  "maver",
+  "novag",
+  "collins",
+  "serral",
+  "quifa",
+  "biomep",
+  "sons",
+  "alpharma",
+  "ultra",
+  "wermar",
+  "quimpharma",
+  "randall",
+  "raam",
+  "pisa",
+  "loeffler",
+  "bruluart",
+  "beadvance",
+  "avivia",
+  "mavi",
+  "wandel",
+  "liferpal",
+  "psicofarma",
+  "offenbach",
+  "chinoin",
+  "gelpharma",
+  "andromaco",
+  "armstrong",
+  "liomont",
+  "sanfer",
+  "progela",
+  "quirmex",
+  "solfran",
+  "apotex",
+  "aurovida",
+  "landsteiner",
+  "dankel",
+  "bruluagsa",
+]);
+
+/** La marca de la ficha es el laboratorio, no el nombre con el que se pide. */
+export function marcaEsNombreDeLaboratorio(marca, laboratorio) {
+  const partesMarca = partesLaboratorio(marca);
+  if (!partesMarca.length) return false;
+  const partesLab = partesLaboratorio(laboratorio);
+  if (partesLab.length) {
+    return partesMarca.some((marcaParte) =>
+      partesLab.some(
+        (labParte) =>
+          marcaParte === labParte ||
+          (marcaParte.length >= 4 &&
+            labParte.length >= 4 &&
+            (labParte.includes(marcaParte) || marcaParte.includes(labParte)))
+      )
+    );
+  }
+  return partesMarca.some((parte) => MARCAS_QUE_SON_LABORATORIO.has(parte));
+}
+
+function nombreSinLaboratorio(nombre, laboratorio, marca) {
+  const limpio = String(nombre || "").trim();
+  if (!limpio) return "";
+  const candidatos = [laboratorio, marcaEsNombreDeLaboratorio(marca, laboratorio) ? marca : ""]
+    .map((x) => String(x || "").trim())
+    .filter(Boolean);
+  for (const candidato of candidatos) {
+    const partes = candidato.split(/[/,;|]/).map((p) => p.trim()).filter((p) => p.length >= 3);
+    for (const parte of partes) {
+      const re = new RegExp(`^${parte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i");
+      if (re.test(limpio)) {
+        const resto = limpio.replace(re, "").trim();
+        if (resto.length >= 3) return resto;
+      }
+    }
+  }
+  return limpio;
+}
+
 function concentracionVisible(p) {
   return String(p?.concentracion || "").trim();
 }
@@ -127,58 +226,43 @@ export function tituloPublicoProducto(p) {
 export function posTituloProducto(p) {
   if (!p) return "";
   const marca = String(p.marca || "").trim();
-  const pa = String(p.principio_activo || "").trim();
+  const laboratorio = String(p.laboratorio || "").trim();
+  const pa = String(p.principio_activo || p.denominacion_generica || "").trim();
   const forma = String(p.forma_farmaceutica || "").trim();
-  const limpio = limpiarNombrePosCrudo(p.nombre);
-  const comercial = nombreComercialPos(p.nombre);
+  const marcaEsLab = marcaEsNombreDeLaboratorio(marca, laboratorio);
+  const nombreBase = nombreSinLaboratorio(p.nombre, laboratorio, marca);
+  const limpio = limpiarNombrePosCrudo(nombreBase);
+  const comercial = nombreComercialPos(nombreBase);
 
   const tipo = nombreTipoProducto(p.nombre) || nombreTipoProducto(limpio);
   if (tipo) return titleCase(tipo);
 
-  if (comercial && !mismaMarca(comercial, marca)) {
+  if (comercial && !mismaMarca(comercial, marca) && !(marcaEsLab && mismaMarca(comercial, laboratorio))) {
     const cortoConMarca =
       marca &&
+      !marcaEsLab &&
       !/gen[eé]rico/i.test(marca) &&
       limpio.toLowerCase().startsWith(marca.toLowerCase()) &&
       limpio.split(/\s+/).length <= 5 &&
       limpio.length <= 40;
     if (cortoConMarca) return titleCase(limpio);
 
-    // Genérico cuyo nombre es la molécula (Oxitetraciclina) pero en caja/anaquel
-    // va la marca (Tervutan bajo la T). No anteponer laboratorio (Merck, Novag)
-    // a nombres ya comerciales (Dolo-Neurobion, Alu-Mag).
-    if (
-      marca &&
-      !/gen[eé]rico/i.test(marca) &&
-      !limpio.toLowerCase().startsWith(marca.toLowerCase()) &&
-      !comercial.toLowerCase().includes(marca.toLowerCase())
-    ) {
-      const primera = comercial.split(/\s+/)[0].replace(/[.,;:()]/g, "");
-      const paTok = String(pa || p.denominacion_generica || "")
-        .trim()
-        .toLowerCase()
-        .split(/[^a-záéíóúñü]+/i)[0] || "";
-      const coincidePa =
-        Boolean(paTok) &&
-        primera.toLowerCase().startsWith(paTok.slice(0, Math.min(6, paTok.length)));
-      const moleculaSinMarcaEnNombre =
-        !/-/.test(primera) &&
-        primera.length >= 10 &&
-        (p.tipo === "generico" || p.requiere_receta);
-      if (coincidePa || moleculaSinMarcaEnNombre) {
-        return titleCase(`${marca} · ${comercial}`);
-      }
-    }
-
+    // El título es el nombre guardado o el activo. No se le antepone
+    // laboratorio ni marca: eso queda en el subtítulo.
     return titleCase(comercial);
   }
 
-  if (pa && (p.tipo === "generico" || p.requiere_receta)) {
+  if (
+    pa &&
+    (marcaEsLab ||
+      ((p.tipo === "generico" || p.requiere_receta) &&
+        (!limpio || mismaMarca(limpio, marca) || mismaMarca(limpio, laboratorio))))
+  ) {
     return titleCase(pa);
   }
 
   if (forma && !/material de curaci[oó]n|producto|medicamento|otro/i.test(forma)) {
-    if (marca && !/gen[eé]rico/i.test(marca)) return titleCase(`${marca} ${forma}`);
+    if (marca && !marcaEsLab && !/gen[eé]rico/i.test(marca)) return titleCase(`${marca} ${forma}`);
     return titleCase(forma);
   }
 
@@ -186,7 +270,8 @@ export function posTituloProducto(p) {
     return titleCase(limpio);
   }
 
-  if (marca && !/gen[eé]rico/i.test(marca)) return titleCase(marca);
+  if (pa) return titleCase(pa);
+  if (marca && !marcaEsLab && !/gen[eé]rico/i.test(marca)) return titleCase(marca);
   return titleCase(limpio || p.nombre || "");
 }
 

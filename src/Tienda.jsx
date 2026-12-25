@@ -12,7 +12,9 @@ import {
   consumePostLoginPage,
   navigateToCita,
 } from "./utils/clienteSession";
-import { tiendaProductMatchesBusqueda, spellSuggestFromProducts, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank } from "./utils/fuzzySearch";
+import { tiendaProductMatchesBusqueda, correccionPalabrasBusqueda, tiendaCatalogSearchSuggestions, tiendaSearchRelevanceRank, registrarVocabularioCatalogo } from "./utils/fuzzySearch";
+import { opcionesFiltroPresentacion, productoPasaFiltroPresentacion } from "./lib/filtroPresentacion";
+import FiltroPresentacionChips from "./components/FiltroPresentacionChips";
 import { tituloPublicoProducto } from "./utils/posProductDisplay";
 import { CONSULTA_PRECIO_DEFAULT, citaPagoOk, labelEstadoPagoCita } from "./utils/consultaConstants";
 import { fetchPrecioConsultaConfig } from "./utils/consumiblesConsultorio";
@@ -145,6 +147,7 @@ import {
 import { FARMACIA_FISCAL } from "./constants/farmaciaFiscal";
 import { politicaProducto, validarCarritoPolitica, textosPolitica } from "./config/politicaMedicamentos";
 import { HORARIO_FARMACIA } from "./constants/turnos";
+import { horarioAtencionTienda } from "./lib/horarioFiestasPantalla";
 import { validarPasswordTienda, PASSWORD_RULES_TEXT, PASSWORD_MIN_LENGTH } from "./utils/passwordPolicy";
 import { completeClienteOAuth, enabledSocialProviders } from "./utils/clienteOAuth";
 import { horariosDisponiblesCita, motivoSinHorariosCita, normalizarHoraCita } from "./utils/citasAgenda";
@@ -209,7 +212,11 @@ function tiendaEffectiveStockFromDb(dbp, sumLotesMap) {
 // Recibir sube lotes → trigger → productos.stock. Compra online (SQL
  // patch_online_stock_al_crear) baja el mismo stock al crear el pedido.
 // Bajo pedido no es agotado: es vitrina /conseguir a propósito.
-const productoAgotadoTienda = (p) => Number(p?.stock) <= 0 && !esBajoPedido(p);
+const productoAgotadoTienda = (p) =>
+  Number(p?.stock) <= 0
+  && Number(p?.stock_unidades) <= 0
+  && Number(p?.stock_blisters) <= 0
+  && !esBajoPedido(p);
 
 /** Catálogo de anaquel. La vitrina (suplementos y dermatología) vive en /conseguir. */
 const poolCatalogoTienda = (productos) =>
@@ -218,13 +225,15 @@ const poolCatalogoTienda = (productos) =>
 /** Orden: disponibles primero, agotados al final; respeta rank de búsqueda si aplica. */
 function sortCatalogoTienda(arr, busq) {
   const q = String(busq || "").trim();
+  const correccion = q ? correccionPalabrasBusqueda(arr, q) : null;
+  const qRango = correccion?.corregida || busq;
   return [...arr].sort((a, b) => {
     const agA = productoAgotadoTienda(a) ? 1 : 0;
     const agB = productoAgotadoTienda(b) ? 1 : 0;
     if (agA !== agB) return agA - agB;
     if (q) {
-      const ra = tiendaSearchRelevanceRank(a, busq);
-      const rb = tiendaSearchRelevanceRank(b, busq);
+      const ra = tiendaSearchRelevanceRank(a, qRango);
+      const rb = tiendaSearchRelevanceRank(b, qRango);
       if (ra !== rb) return ra - rb;
     }
     return String(a.nombre || "").localeCompare(String(b.nombre || ""), "es", { sensitivity: "base" });
@@ -3482,6 +3491,8 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     }
   });
   const [busq,setBusq]=useState(busqHero||sessionStorage.getItem("farmacapital_busq")||"");
+  const [filtroForma, setFiltroForma] = useState("");
+  const [filtroDosis, setFiltroDosis] = useState("");
   const [tipo,setTipo]=useState(()=>sessionStorage.getItem("farmacapital_tipo")||"todos");
   const [busqFocus,setBusqFocus]=useState(false);
   const [visibles, setVisibles] = useState(() => leerVisiblesCatalogo(CATALOGO_PAGE_SIZE));
@@ -3553,10 +3564,23 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     .filter(p=>tipo==="todos"||p.tipo===tipo)
     .filter(p=>!filtroRx || p.requiere_receta || esCategoriaAntibiotico(p.categoria)),
   [v2, productos, seccion, chip, busq, cat, tipo, filtroRx]);
-  const fil = useMemo(()=>{
+  const filBusqueda = useMemo(()=>{
+    registrarVocabularioCatalogo(basePool);
     const arr = basePool.filter((p)=>tiendaProductMatchesBusqueda(p, busq));
     return sortCatalogoTienda(arr, busq);
   }, [basePool, busq]);
+  const opcionesPresentacion = useMemo(
+    () => (String(busq || "").trim() ? opcionesFiltroPresentacion(filBusqueda, { forma: filtroForma }) : { formas: [], dosis: [] }),
+    [busq, filBusqueda, filtroForma],
+  );
+  const fil = useMemo(
+    () => filBusqueda.filter((p) => productoPasaFiltroPresentacion(p, { forma: filtroForma, dosis: filtroDosis })),
+    [filBusqueda, filtroForma, filtroDosis],
+  );
+  useEffect(() => {
+    setFiltroForma("");
+    setFiltroDosis("");
+  }, [busq]);
   const pageFil = useMemo(() => fil.slice(0, visibles), [fil, visibles]);
   const hayMasCatalogo = fil.length > visibles;
   const bandasVista = useMemo(
@@ -3568,17 +3592,23 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
     [productos]
   );
   const suggestions = useMemo(
-    ()=>(busqFocus&&busq.trim().length>=2?tiendaCatalogSearchSuggestions(poolCatalogo,busq,{limit:8}):[]),
+    ()=>{
+      if (!(busqFocus && busq.trim().length >= 2)) return [];
+      registrarVocabularioCatalogo(poolCatalogo);
+      return tiendaCatalogSearchSuggestions(poolCatalogo, busq, { limit: 8 });
+    },
     [poolCatalogo,busq,busqFocus]
   );
   const hayCoincidenciasSinFiltrosLaterales = useMemo(()=>{
     if (!busq.trim()) return false;
-    return poolCatalogoTienda(productos).some(p=>tiendaProductMatchesBusqueda(p,busq));
+    const pool = poolCatalogoTienda(productos);
+    registrarVocabularioCatalogo(pool);
+    return pool.some(p=>tiendaProductMatchesBusqueda(p,busq));
   },[productos,busq]);
   const filtrosLateralesActivos = cat!=="Todos"||tipo!=="todos";
-  const spellHints = useMemo(
-    ()=>(busq.trim().length>=3&&fil.length===0?spellSuggestFromProducts(poolCatalogo,busq):[]),
-    [poolCatalogo,busq,fil.length]
+  const correccionBusqueda = useMemo(
+    ()=>correccionPalabrasBusqueda(poolCatalogo, busq),
+    [poolCatalogo, busq]
   );
   const limpiarFiltrosLaterales = ()=>{
     setCat("Todos"); setTipo("todos");
@@ -3612,6 +3642,18 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
         onProducto={(prod) => { setProdDetalle(prod); setPage("detalle", { productId: prod?.id }); }}
         onAgregar={addToCart}
         setPage={setPage}
+        correccion={correccionBusqueda}
+        onElegirCorreccion={(texto) => {
+          setBusq(texto);
+          setBusqHero?.(texto);
+        }}
+        filtroPresentacion={busqActiva ? {
+          opciones: opcionesPresentacion,
+          forma: filtroForma,
+          dosis: filtroDosis,
+          onForma: (id) => { setFiltroForma(id); setFiltroDosis(""); },
+          onDosis: setFiltroDosis,
+        } : null}
         avisoRx={filtroRx ? (
           <div className="fc-info-box" style={{ marginBottom: 16 }}>
             <strong>Medicamentos con receta</strong>
@@ -3751,6 +3793,16 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
           setPage={setPage}
           stack={stack}
         />
+        {busq.trim() ? (
+          <FiltroPresentacionChips
+            opciones={opcionesPresentacion}
+            forma={filtroForma}
+            dosis={filtroDosis}
+            onForma={setFiltroForma}
+            onDosis={setFiltroDosis}
+            C={C}
+          />
+        ) : null}
         {fil.length===0&&busq.trim()&&hayCoincidenciasSinFiltrosLaterales&&filtrosLateralesActivos&&(
           <div style={{marginBottom:14,padding:"10px 12px",borderRadius:10,background:"#fef3c7",border:"1px solid #f59e0b40",fontSize:13,color:"#92400e",lineHeight:1.5}}>
             Hay resultados para tu búsqueda pero los filtros de categoría o tipo los ocultan.{" "}
@@ -3759,15 +3811,10 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
             </button>
           </div>
         )}
-        {spellHints.length>0&&(
+        {correccionBusqueda?.corregida&&(
           <div style={{marginBottom:14,padding:"10px 12px",borderRadius:10,background:BRAND.primary+"12",border:`1px solid ${BRAND.primary}35`,fontSize:13,color:C.dark,lineHeight:1.5}}>
             <span style={{fontWeight:700,color:BRAND.primary}}>¿Quisiste decir? </span>
-            {spellHints.map((h,i)=>(
-              <span key={h.label}>
-                {i>0&&" · "}
-                <button type="button" onClick={()=>setBusq(h.label)} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit"}}>{h.label}</button>
-              </span>
-            ))}
+            <button type="button" onClick={()=>setBusq(correccionBusqueda.corregida)} style={{background:"none",border:"none",padding:0,cursor:"pointer",color:BRAND.primary,fontWeight:700,textDecoration:"underline",fontSize:"inherit"}}>{correccionBusqueda.corregida}</button>
           </div>
         )}
         <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
@@ -5482,6 +5529,21 @@ function AgendarCita({setPage,user}){
         <TiendaIconWell Icon={Stethoscope} />
         <h1 style={{color:C.dark,fontSize:"clamp(22px,5vw,28px)",fontWeight:800,marginBottom:8,lineHeight:1.2}}>Consultorio FarmaCapital</h1>
         <p style={{color:C.mid,fontSize:"clamp(14px,3.5vw,15px)",lineHeight:1.5}}>Médico general · $80 por consulta (pago en farmacia el día de la cita) · O gratis con 800 puntos FarmaCapital</p>
+        {(() => {
+          const horario = horarioAtencionTienda(hoyISOMexico(), HORARIO_FARMACIA);
+          return (
+            <div style={{marginTop:12,color:C.dark,fontSize:14,lineHeight:1.5}}>
+              <strong>Farmacia hoy: {horario.textoLargo}</strong>
+              {horario.aviso ? (
+                <div style={{marginTop:6,color:C.mid,fontSize:13}}>
+                  {horario.aviso.dias.map((d) => (
+                    <div key={d.fecha}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
       </div>
       <div style={{display:"grid",gridTemplateColumns:stack?"1fr":"1fr 1fr",gap:24,marginBottom:24}}>
         {/* Info doctora */}
@@ -6266,9 +6328,22 @@ function Login({setUser,setPage}){
         <div style={{display:"flex",justifyContent:"center",marginBottom:20}}><Logo size={40}/></div>
         <h1 style={{color:C.dark,fontSize:24,fontWeight:800,marginBottom:6,textAlign:"center"}}>Iniciar sesión</h1>
         {getPostLoginPage() === "cita" ? (
-          <p style={{color:C.textMid,fontSize:14,marginBottom:28,textAlign:"center",lineHeight:1.5}}>
+          <>
+          <p style={{color:C.textMid,fontSize:14,marginBottom:12,textAlign:"center",lineHeight:1.5}}>
             Ingresa con tu correo o teléfono para <strong style={{color:BRAND.primary}}>agendar tu cita</strong>.
           </p>
+          {(() => {
+            const horario = horarioAtencionTienda(hoyISOMexico(), HORARIO_FARMACIA);
+            return (
+              <div style={{marginBottom:20,color:C.dark,fontSize:13,lineHeight:1.45,textAlign:"center"}}>
+                <strong>Farmacia hoy: {horario.textoLargo}</strong>
+                {horario.aviso ? horario.aviso.dias.map((d) => (
+                  <div key={d.fecha} style={{color:C.mid}}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</div>
+                )) : null}
+              </div>
+            );
+          })()}
+          </>
         ) : (
           <p style={{color:C.mid,fontSize:14,marginBottom:28,textAlign:"center"}}>Accede a tus puntos, pedidos e historial</p>
         )}

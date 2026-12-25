@@ -1,4 +1,7 @@
 import { logoFullSrc, logoFullSrcSet } from "../../../brand";
+import { hoyISOMexico } from "../../../lib/fecha";
+import { horarioAtencionTienda } from "../../../lib/horarioFiestasPantalla";
+import { HORARIO_FARMACIA } from "../../../constants/turnos";
 import { FARMACIA_FISCAL } from "../../../constants/farmaciaFiscal";
 import { pageIdToTiendaPath } from "../../../shared/tiendaRoutes";
 import EnlaceTienda from "./EnlaceTienda";
@@ -30,8 +33,9 @@ export const ENLACES_PIE = [
   { id: "envios", label: "Política de envíos" },
 ];
 
-export default function PieV2({ setPage, farmacia = FARMACIA_FISCAL }) {
+export default function PieV2({ setPage, farmacia = FARMACIA_FISCAL, hoyISO = hoyISOMexico() }) {
   const legal = lineaLegalPie(farmacia);
+  const horario = horarioAtencionTienda(hoyISO, HORARIO_FARMACIA);
 
   const irSucursal = () => {
     const url = farmacia.maps_url || FARMACIA_FISCAL.maps_url;
@@ -83,6 +87,17 @@ export default function PieV2({ setPage, farmacia = FARMACIA_FISCAL }) {
           <a href={`mailto:${farmacia.email}`}>{farmacia.email}</a>
         ) : null}
       </nav>
+
+      <div className="fc-small" style={{ marginTop: 12 }}>
+        Horario de la farmacia · hoy {horario.textoLargo}
+        {horario.aviso ? (
+          <div>
+            {horario.aviso.dias.map((d) => (
+              <div key={d.fecha}>{d.cuando === "Hoy" || d.cuando === "Mañana" ? `${d.cuando}, ${d.dia}` : d.dia}: {d.horario}</div>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
       {legal ? <span className="fc-legal">{legal}</span> : null}
     </footer>

@@ -46,7 +46,10 @@ export const COLUMNAS_TIENDA = [
   "grupo_controlado",
   "visible_tienda",
   "venta_unidad",
+  "stock_unidades",
+  "stock_blisters",
   "tipo",
+  "laboratorio",
 ].join(",");
 
 /** 57014 y el timeout del gateway: se puede reintentar. */

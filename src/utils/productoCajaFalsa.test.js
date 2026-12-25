@@ -143,9 +143,9 @@ test("caja abierta: no está agotada mientras queden piezas", () => {
   };
   const abierta = existenciaMostradorPos(aspirina, 0);
   expect(abierta.agotado).toBe(false);
-  expect(abierta.texto).toBe("40 piezas");
+  expect(abierta.texto).toBe("Caja abierta · 40 piezas");
   expect(existenciaMostradorPos({ ...aspirina, stock_unidades: 0 }, 0).agotado).toBe(true);
-  expect(existenciaMostradorPos(aspirina, 2).texto).toBe("2 en stock");
+  expect(existenciaMostradorPos(aspirina, 2).texto).toBe("2 en stock · Caja abierta · 40 piezas");
 });
 
 test("pote y caja falsa no se abren para vender piezas", () => {

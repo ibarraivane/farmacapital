@@ -72,7 +72,15 @@ Admin → **Banners** → «+ Nuevo banner» → Zona: **🖥 Pantalla del clien
 - Orden, activo y vigencia (desde / hasta) funcionan igual que en la tienda. La pantalla revisa los cambios cada 10 minutos.
 - Las promos del día salen solas de **Promociones → Promos de mostrador**.
 
+## Horario de fiestas (24-dic-2026 a 1-ene-2027)
+- En la rotación hay una hoja «Horario de atención» y, abajo, una franja fija con los cuatro días.
+- 24 de diciembre: 10:00 a 22:00
+- 25 de diciembre: 11:00 a 19:00
+- 31 de diciembre: 10:00 a 20:00
+- 1 de enero: 11:00 a 19:00
+- El día en curso se marca «Hoy»; el siguiente, «Mañana». El 2 de enero el aviso se quita solo.
+
 ## Navidad (desde 15-dic-2026)
 - Se activa sola del 1 de diciembre al 6 de enero (fecha de México). Forzar: `?tema=navidad` o `?tema=normal`.
 - Qué cambia: nieve sobre los anuncios, serie de foquitos entre los anuncios y la parte de abajo, pieza «¡Felices fiestas!» (árbol hecho con las cruces de la marca) al inicio de la rotación, y el gracias con nieve y «felices fiestas».
-- Música de temporada: `public/pantalla/farmacapital_navidad_tarareo.mp3` (3:10, en bucle). Hoy no suena: `MUSICA_PANTALLA` está en `false`. Popurrí tarareado de villancicos de dominio público (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, Noche de paz), sintetizado con `scripts/pantalla/tarareo_navidad.py` (numpy/scipy, sin muestras de terceros). Misma sonoridad que la música normal (-15 LUFS).
+- Música: en Navidad ya no suena el popurrí de villancicos. La música de marca también está apagada mientras `MUSICA_PANTALLA` esté en `false`.

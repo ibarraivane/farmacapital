@@ -41,6 +41,10 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
         ? supabase.rpc("empleado_contar_productos_bajo_stock", { p_session_token: tok })
         : Promise.resolve({ data: 0, error: null });
 
+      const ajustesRpc = tok
+        ? supabase.rpc("admin_contar_ajustes_stock", { p_session_token: tok })
+        : Promise.resolve({ data: 0, error: null });
+
       const mostradorRpc = tok
         ? supabase.rpc("empleado_contar_solicitudes_mostrador_abiertas", { p_session_token: tok })
         : Promise.resolve({ data: 0, error: null });
@@ -52,6 +56,7 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
 
       const [
         stockRes,
+        ajustesRes,
         cortesRes,
         mostradorRes,
         recibirRes,
@@ -59,6 +64,7 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
         { data: cofeprisVentana, error: errCof },
       ] = await Promise.all([
         stockRpc,
+        ajustesRpc,
         cortesRpc,
         mostradorRpc,
         recibirRpc,
@@ -67,6 +73,7 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
       ]);
       const bajoStock = Number(stockRes?.data);
       const errBajo = stockRes?.error;
+      const ajustesPend = ajustesRes?.error ? 0 : Number(ajustesRes?.data) || 0;
       const cortesDif = Number(cortesRes?.data);
       const errCortes = cortesRes?.error;
       const mostradorAbiertas = Number(mostradorRes?.data);
@@ -92,7 +99,7 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
         ped_online: pend,
         ped_mostrador: Number.isFinite(mostradorAbiertas) ? mostradorAbiertas : 0,
         recibir: recibirPend,
-        inv:  Number.isFinite(bajoStock) ? bajoStock : 0,
+        inv:  (Number.isFinite(bajoStock) ? bajoStock : 0) + ajustesPend,
         caja: Number.isFinite(cortesDif) ? cortesDif : 0,
         cof:  cofeprisCount,
       };
@@ -101,7 +108,7 @@ export default function useSidebarBadges(currentPage, { incluirRecibir = false }
         ped_online: pend > 0,
         ped_mostrador: (Number.isFinite(mostradorAbiertas) ? mostradorAbiertas : 0) > 0,
         recibir: recibirPend > 0,
-        inv:  (Number.isFinite(bajoStock) ? bajoStock : 0) > 0,
+        inv:  (Number.isFinite(bajoStock) ? bajoStock : 0) > 0 || ajustesPend > 0,
         caja: (Number.isFinite(cortesDif) ? cortesDif : 0) > 0,
         cof:  cofeprisVencidas > 0,
       };

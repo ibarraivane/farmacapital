@@ -31,13 +31,9 @@ const FUENTE_POR_SURTIDOR = {
 };
 
 export function stockDe(p) {
-  const cajas = Number(p?.stock_peps ?? p?.stock) || 0;
-  if (cajas > 0) return cajas;
-  // Caja ya abierta: hay piezas o blisters → no es “agotado” (0).
-  // Devolvemos 1 (= hay mercancía), no las 40 tabletas como si fueran 40 cajas.
-  if ((Number(p?.stock_unidades) || 0) > 0) return 1;
-  if ((Number(p?.stock_blisters) || 0) > 0) return 1;
-  return 0;
+  // Surtido cuenta cajas cerradas. Las piezas de la caja abierta se venden
+  // en mostrador, pero no tapan el hueco de compra.
+  return Math.max(0, Number(p?.stock_peps ?? p?.stock) || 0);
 }
 
 function normCampoCompra(v) {

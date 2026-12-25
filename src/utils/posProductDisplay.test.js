@@ -39,7 +39,7 @@ describe("posTituloProducto", () => {
     expect(posTituloProducto({ nombre: "Novag", marca: "Novag" })).toBe("Novag");
   });
 
-  test("Tervutan: marca de caja delante cuando el nombre es solo la molécula", () => {
+  test("Tervutan: si el nombre es solo la molécula, el título es el activo", () => {
     const oxi = {
       nombre: "Oxitetraciclina 500 mg 16 cápsulas",
       marca: "Tervutan",
@@ -47,8 +47,9 @@ describe("posTituloProducto", () => {
       principio_activo: "Oxitetraciclina",
       forma_farmaceutica: "Cápsulas",
     };
-    expect(posTituloProducto(oxi)).toMatch(/^Tervutan/i);
-    expect(posTituloProducto(oxi)).toMatch(/oxitetraciclina/i);
+    expect(posTituloProducto(oxi)).toMatch(/^Oxitetraciclina/i);
+    expect(posTituloProducto(oxi)).not.toMatch(/tervutan/i);
+    expect(posSubtituloProducto(oxi)).toMatch(/Tervutan/i);
     expect(posTituloProducto({
       nombre: "Tervutan Oxitetraciclina 500 mg 16 cápsulas",
       marca: "Tervutan",
@@ -56,15 +57,63 @@ describe("posTituloProducto", () => {
     })).toMatch(/^Tervutan/i);
   });
 
-  test("Kenciclen: marca delante si el nombre sigue siendo solo doxiciclina", () => {
+  test("el laboratorio no va en el título: queda el activo", () => {
+    const gotas = {
+      nombre: "Dexametasona/neomicina gotas 1/3.5 mg/10 mL",
+      marca: "AMSA",
+      laboratorio: "AMSA",
+      tipo: "generico",
+      principio_activo: "Dexametasona / neomicina",
+      concentracion: "1 mg / 3.5 mg por ml",
+      forma_farmaceutica: "Gotas",
+    };
+    expect(posTituloProducto(gotas)).toMatch(/^Dexametasona/i);
+    expect(posTituloProducto(gotas)).not.toMatch(/amsa/i);
+    expect(posSubtituloProducto(gotas)).toMatch(/AMSA/i);
+
+    const amikacina = {
+      nombre: "Amikacina 500 mg/2 mL ampolleta",
+      marca: "AMSA",
+      laboratorio: "AMSA",
+      tipo: "generico",
+      principio_activo: "Amikacina",
+    };
+    expect(posTituloProducto(amikacina)).toMatch(/^Amikacina/i);
+    expect(posTituloProducto(amikacina)).not.toMatch(/amsa/i);
+
+    const avivia = {
+      nombre: "Candesartán 16 mg",
+      marca: "Avivia",
+      laboratorio: "Avivia Pharma",
+      tipo: "generico",
+      principio_activo: "Candesartán cilexetilo",
+    };
+    expect(posTituloProducto(avivia)).toMatch(/^Candesart/i);
+    expect(posTituloProducto(avivia)).not.toMatch(/avivia/i);
+  });
+
+  test("la marca de la caja sí puede ir delante del activo", () => {
+    expect(
+      posTituloProducto({
+        nombre: "Sinkel dexametasona 8 mg/2 ml",
+        marca: "Sinkel",
+        laboratorio: "Dankel",
+        tipo: "generico",
+        principio_activo: "Dexametasona",
+      })
+    ).toMatch(/^Sinkel/i);
+  });
+
+  test("Kenciclen: si el nombre es solo doxiciclina, el título es el activo", () => {
     const ken = {
       nombre: "Doxiciclina 100 mg 10 cápsulas Ken LGEN",
       marca: "Kenciclen",
       tipo: "generico",
       principio_activo: "Doxiciclina",
     };
-    expect(posTituloProducto(ken)).toMatch(/^Kenciclen/i);
     expect(posTituloProducto(ken)).toMatch(/doxiciclina/i);
+    expect(posTituloProducto(ken)).not.toMatch(/kenciclen/i);
+    expect(posSubtituloProducto(ken)).toMatch(/Kenciclen/i);
   });
 
   test("leche en polvo no se corta en la palabra polvo", () => {

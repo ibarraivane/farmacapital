@@ -51,12 +51,12 @@ describe("urgencia de stock", () => {
     expect(filasAlertaStockAnaquel([presion, prod({ id: 2 })]).map((p) => p.id)).toEqual([2]);
   });
 
-  test("caja abierta con piezas no cuenta como agotado", () => {
-    expect(nivelStockUrgencia(prod({ stock: 0, stock_unidades: 40, stock_minimo: 5 }))).not.toBe("AGOTADO");
-    expect(nivelStockUrgencia(prod({ stock: 0, stock_blisters: 2, stock_minimo: 5 }))).not.toBe("AGOTADO");
+  test("caja abierta con piezas sí entra a surtido: no quedan cajas cerradas", () => {
+    expect(nivelStockUrgencia(prod({ stock: 0, stock_unidades: 40, stock_minimo: 5 }))).toBe("AGOTADO");
+    expect(nivelStockUrgencia(prod({ stock: 0, stock_blisters: 2, stock_minimo: 5 }))).toBe("AGOTADO");
     expect(
-      clasificarAlertas([prod({ id: 9, stock: 0, stock_unidades: 12 })]).agotados,
-    ).toEqual([]);
+      clasificarAlertas([prod({ id: 9, stock: 0, stock_unidades: 12 })]).agotados.map((p) => p.id),
+    ).toEqual([9]);
   });
 
   test("otra presentación con el mismo nombre sigue en agotados", () => {
