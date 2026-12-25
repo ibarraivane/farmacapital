@@ -3647,6 +3647,13 @@ function Catalogo({addToCart,productos,setProdDetalle,setPage,busqHero,setBusqHe
           setBusq(texto);
           setBusqHero?.(texto);
         }}
+        filtroPresentacion={busqActiva ? {
+          opciones: opcionesPresentacion,
+          forma: filtroForma,
+          dosis: filtroDosis,
+          onForma: (id) => { setFiltroForma(id); setFiltroDosis(""); },
+          onDosis: setFiltroDosis,
+        } : null}
         avisoRx={filtroRx ? (
           <div className="fc-info-box" style={{ marginBottom: 16 }}>
             <strong>Medicamentos con receta</strong>
