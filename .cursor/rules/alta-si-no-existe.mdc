@@ -14,12 +14,17 @@ Cuando en Recibir salga **“productos sin registrar en catálogo”** (o un esc
 3. **SKU canónico:** `FC-` + últimos 8 dígitos del EAN (`skuAltaRecepcion` en `src/lib/recepcionAlta.js`).
    - Si ese SKU ya pertenece a **otro** EAN → `FC-ND-` + últimos 8.
    - Sin código usable (≥8 dígitos) → `FC-` + reloj (`Date.now()`), no inventes letras libres.
-4. SQL idempotente: inserta solo si `fc_buscar_producto_escaneo(ean)` es null y no existe el `codigo_barras` / SKU. Stock `0` hasta Recibir. Sin inventar caducidad.
+4. SQL idempotente:
+   - Si `fc_buscar_producto_escaneo(ean)` es null **pero** ya hay fila con ese `codigo_barras` / SKU (casi siempre `activo = false`): **reactiva** (`activo = true`), actualiza ficha/costo y enlaza el renglón. No dejes el rojo.
+   - Si no existe fila: inserta alta. Stock `0` hasta Recibir. Sin inventar caducidad.
+   - Caso 12-dic-2026: CeraVe `3337875773430` / `FC-75773430` estaba inactivo → pistola “NO registrado” aunque el EAN existía.
 5. Campos mínimos: `nombre`, `sku`, `codigo_barras`, `marca`, `presentacion`, `categoria`, `subcategoria`, `forma_farmaceutica`, `tipo`, `precio` (ancla retail si no hay costo), `imagen_url` (o SQL de foto + `catalogo-propia/` después del deploy).
-6. Tras el alta: vuelve a escanear o enlaza pendientes; las piezas deben poder entrar a stock.
+6. Tras el alta / reactivación: enlaza `recepcion_items.producto_id`, `pendiente_alta = false`. Verifica `fc_buscar_producto_escaneo(ean)` y `count(pendiente_alta) = 0` en ese ticket.
+7. En SQL de tickets Recibir: el match de update/enlace no puede depender solo de `fc_buscar` (ignora inactivos). También matchea por `codigo_barras` / `sku` y pone `activo = true`.
 
 ## No hacer
 
-- Dejar el aviso rojo como única instrucción (“dalos de alta en Catálogo”).
+- Dejar el aviso rojo como única instrucción (“dalos de alta en Catálogo” / “Dale de alta en el form”).
 - SKUs inventados tipo `STI-CR-COL-200ML` o hex al azar cuando hay EAN.
-- Cerrar Recibir dejando esos EANs fuera del catálogo.
+- Cerrar Recibir dejando esos EANs fuera del catálogo o inactivos.
+- Marcar `ya = true` en el SQL del ticket sin comprobar que `fc_buscar` sí lo encuentra (activo).
