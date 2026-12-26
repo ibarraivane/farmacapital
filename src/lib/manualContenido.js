@@ -264,6 +264,7 @@ export const TEMAS = [
     dudas: [
       { q: "¿Por qué hay Recibir e Inventario?", a: "Porque no son lo mismo. Inventario = consultar. Recibir = pistola + [[mmaa]]. Antes Recibir era una pestaña; ya no." },
       { q: "No encuentro un producto que sí vendí", a: "Puede estar inactivo o con otro nombre. Prueba el código de barras. Si no, Recibir o avísale al dueño." },
+      { q: "Está en 0 y no sale en Agotados", a: "Agotados muestra lo que hay que comprar. Si se vendió en los últimos 90 días, sale aunque haya un equivalente con piezas. Si no se vendió y el equivalente sí tiene, está en la pastilla Cubiertos por equivalente." },
       { q: "¿Por qué no veo precios?", a: "El [[costo]] (en cuánto compramos) y el [[pvp]] no salen en Inventario del piso. El PVP se ve en el POS al escanear." },
       { q: "Activos no me quita Bajo stock", a: "En la versión nueva sí. Recarga. Activos limpia el filtro; no hace falta Limpiar filtros para eso." },
     ],

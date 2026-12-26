@@ -138,7 +138,8 @@ export function coberturaAgotado(p, indice) {
     .map((c) => ({ id: c.p.id, nombre: c.p.nombre, piezas: c.piezas, relacion: clasificarRelacionProducto(c.p, p) }))
     .filter((c) => c.relacion !== "ninguna")
     .sort((a, b) => (a.relacion === "otra_forma") - (b.relacion === "otra_forma") || b.piezas - a.piezas);
-  const exactos = sust.filter((s) => s.relacion !== "otra_forma");
+  // Otra caja (C/14 vs C/30) u otra dosis no tapan el hueco: el cliente pide esa presentación.
+  const exactos = sust.filter((s) => s.relacion === "misma_configuracion");
   return {
     nivel: exactos.length ? "cubierto" : sust.length ? "otra_dosis" : "sin_sustituto",
     sustitutos: sust.slice(0, 4),
@@ -157,7 +158,10 @@ export function estadoAgotado(p, { stockPorIdentidad, indice, senal } = {}) {
   if (p.no_resurtir) return "no_resurtir";
   const [tuvoLote, v90] = senal || [false, 0];
   if (!tuvoLote && !(v90 > 0)) return "nunca_surtido";
-  if (!p.siempre_tener && coberturaAgotado(p, indice).nivel === "cubierto") return "cubierto";
+  // Si este SKU se vendió, el hueco sigue en Agotados: el equivalente no reemplaza
+  // lo que el cliente pidió (Ardosons en 0 aunque haya Veratrin).
+  const vendido = (Number(v90) || 0) > 0;
+  if (!p.siempre_tener && !vendido && coberturaAgotado(p, indice).nivel === "cubierto") return "cubierto";
   return "comprar";
 }
 
@@ -329,7 +333,7 @@ export function filaReporteDe(p, stockPorIdentidad, opts = {}) {
       .map((o) => `${o.label} ${fmtPrecioRef(o.precio)}`)
       .join(" · "),
     equivalente: cob.sustitutos
-      .filter((s) => s.relacion !== "otra_forma")
+      .filter((s) => s.relacion === "misma_configuracion")
       .slice(0, 2)
       .map((s) => `${s.nombre} (${s.piezas})`)
       .join(" · "),
@@ -379,7 +383,7 @@ export function filasCubiertosEquivalente(productos, senales) {
       precio: null,
       alternativas: "",
       equivalente: cob.sustitutos
-        .filter((s) => s.relacion !== "otra_forma")
+        .filter((s) => s.relacion === "misma_configuracion")
         .map((s) => `${s.nombre} (${s.piezas})`)
         .join(" · "),
       producto: p,
