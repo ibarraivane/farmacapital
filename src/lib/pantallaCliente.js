@@ -24,6 +24,27 @@ export const RUTA_PANTALLA = "/pantalla-cliente";
  */
 export const MOSTRAR_CONSULTORIO = false;
 
+/**
+ * Música de fondo de la pantalla del cliente (y la campanita del «gracias»).
+ * false = apagada. Pon true para volver a encenderla.
+ * Con la bandera en false, ?musica=1 la enciende solo en esa ventana.
+ * Con la bandera en true, ?musica=0 la apaga solo en esa ventana.
+ */
+export const MUSICA_PANTALLA = false;
+
+/** ¿Suena la música en esta carga de /pantalla-cliente? */
+export function musicaPantallaActiva(search = "") {
+  let param = null;
+  try {
+    const q = String(search || "");
+    param = new URLSearchParams(q.startsWith("?") ? q.slice(1) : q).get("musica");
+  } catch (_) {
+    param = null;
+  }
+  if (MUSICA_PANTALLA) return param !== "0";
+  return param === "1";
+}
+
 const centavos = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
 /** "María Guadalupe Pérez" → "María G." (no se muestra el nombre completo en el mostrador). */

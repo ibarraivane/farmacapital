@@ -7,6 +7,7 @@ import {
   CLAVE_EXTRAS,
   HORARIO_MEDICO_TEXTO,
   MOSTRAR_CONSULTORIO,
+  musicaPantallaActiva,
   armarDiapositivas,
   cuandoPromos,
   escucharPantalla,
@@ -31,7 +32,8 @@ import { avisoHorarioFiestas } from "../../lib/horarioFiestasPantalla";
  * Si la pantalla está de pie (más alta que ancha) usa el diseño vertical 1080×1920:
  * sin venta, los anuncios ocupan toda la pantalla (menos la franja de abajo); al escanear
  * se comprimen y entra la cuenta desde abajo; al cobrar, «¡Gracias por tu visita!» 8 s.
- * Se puede forzar con ?modo=vertical o ?modo=horizontal. ?musica=0 apaga la música.
+ * Se puede forzar con ?modo=vertical o ?modo=horizontal.
+ * Música: bandera MUSICA_PANTALLA en pantallaCliente.js (false = apagada). ?musica=1 la enciende.
  * Consultorio: bandera MOSTRAR_CONSULTORIO en pantallaCliente.js (false = apagado).
  */
 
@@ -1833,7 +1835,8 @@ function useServicios() {
 const VOLUMEN_MUSICA = { reposo: 0.16, cobro: 0.055, gracias: 0.08 };
 
 /**
- * Música de marca: baja durante el cobro y sube en reposo. ?musica=0 la apaga.
+ * Música de marca: baja durante el cobro y sube en reposo.
+ * Apagada mientras MUSICA_PANTALLA sea false. ?musica=1 la enciende en esa ventana.
  * Chrome solo deja sonar sin un clic si el acceso directo lleva --autoplay-policy=no-user-gesture-required.
  */
 const MUSICA = "/pantalla/farmacapital_brand_bed.mp3";
@@ -1841,7 +1844,7 @@ const MUSICA = "/pantalla/farmacapital_brand_bed.mp3";
 function useMusica(modo) {
   const audioRef = useRef(null);
   const activa = useMemo(() => {
-    try { return new URLSearchParams(window.location.search).get("musica") !== "0"; } catch (_) { return true; }
+    try { return musicaPantallaActiva(window.location.search); } catch (_) { return false; }
   }, []);
   useEffect(() => {
     if (!activa) return undefined;
@@ -1861,11 +1864,11 @@ function useMusica(modo) {
     };
   }, [activa]);
   useEffect(() => {
+    if (!activa) return;
     const a = audioRef.current;
-    if (!a) return;
-    a.volume = VOLUMEN_MUSICA[modo] ?? VOLUMEN_MUSICA.reposo;
+    if (a) a.volume = VOLUMEN_MUSICA[modo] ?? VOLUMEN_MUSICA.reposo;
     if (modo === "gracias") campanita();
-  }, [modo]);
+  }, [activa, modo]);
 }
 
 function campanita() {
