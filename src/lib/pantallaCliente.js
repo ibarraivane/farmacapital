@@ -595,3 +595,16 @@ export function esTemporadaNavidad(hoyISO, forzado) {
   const dia = Number(m[3]);
   return mes === 12 || (mes === 1 && dia <= 6);
 }
+
+/**
+ * Año Nuevo: del 26 de diciembre al 6 de enero, por fecha de México. Gana sobre Navidad.
+ * `forzado` = "anonuevo" | "navidad" | "normal" (de ?tema=) gana sobre la fecha.
+ */
+export function esTemporadaAnioNuevo(hoyISO, forzado) {
+  if (forzado) return forzado === "anonuevo";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(hoyISO || ""));
+  if (!m) return false;
+  const mes = Number(m[2]);
+  const dia = Number(m[3]);
+  return (mes === 12 && dia >= 26) || (mes === 1 && dia <= 6);
+}

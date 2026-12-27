@@ -8,7 +8,7 @@ const { pathToFileURL } = require("url");
 describe("pantallaCliente", async () => {
   const mod = await import(pathToFileURL(path.join(__dirname, "pantallaCliente.js")).href);
   const promoMod = await import(pathToFileURL(path.join(__dirname, "promoPaquetePos.js")).href);
-  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, snapshotServicio, snapshotServicioTerminado, formatoTelefonoRecarga, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, MOSTRAR_CONSULTORIO, MUSICA_PANTALLA, musicaPantallaActiva } = mod;
+  const { snapshotCarrito, snapshotVentaTerminada, snapshotExtras, snapshotServicio, snapshotServicioTerminado, formatoTelefonoRecarga, armarDiapositivas, nombreCortoCliente, formatoPesos, firmaMensaje, resumenPago, estadoMedico, hayConsultaEnCurso, relojMexico, cuandoPromos, nombreMedicoPantalla, fotoBuenaProducto, esTemporadaNavidad, esTemporadaAnioNuevo, MOSTRAR_CONSULTORIO, MUSICA_PANTALLA, musicaPantallaActiva } = mod;
   const { indexarPromosPos, desglosarCarritoPromos, totalesConPromos, promosParaFranja } = promoMod;
 
   const promos = indexarPromosPos({
@@ -222,6 +222,15 @@ describe("pantallaCliente", async () => {
     assert.equal(esTemporadaNavidad("2026-11-30"), false);
     assert.equal(esTemporadaNavidad("2026-07-15", "navidad"), true);
     assert.equal(esTemporadaNavidad("2026-12-15", "normal"), false);
+  });
+
+  it("Año Nuevo va del 26 de diciembre al 6 de enero y se puede forzar", () => {
+    assert.equal(esTemporadaAnioNuevo("2026-12-25"), false);
+    assert.equal(esTemporadaAnioNuevo("2026-12-26"), true);
+    assert.equal(esTemporadaAnioNuevo("2027-01-06"), true);
+    assert.equal(esTemporadaAnioNuevo("2027-01-07"), false);
+    assert.equal(esTemporadaAnioNuevo("2026-07-15", "anonuevo"), true);
+    assert.equal(esTemporadaAnioNuevo("2026-12-31", "navidad"), false);
   });
 
   it("consultorio en pantalla apagado: se reactiva con MOSTRAR_CONSULTORIO = true", () => {

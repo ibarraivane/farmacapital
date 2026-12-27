@@ -17,8 +17,10 @@ import {
   nombreMedicoPantalla,
   relojMexico,
   esTemporadaNavidad,
+  esTemporadaAnioNuevo,
 } from "../../lib/pantallaCliente";
 import { avisoHorarioFiestas } from "../../lib/horarioFiestasPantalla";
+import { CSS_TEMPORADA, PiezaAnioNuevo, PiezaSVR, PiezaSuplementos } from "./PiezasTemporada";
 
 /**
  * Pantalla del cliente: /pantalla-cliente
@@ -67,7 +69,7 @@ function Logo({ claro = false, size = 44 }) {
 function temaForzado() {
   try {
     const t = new URLSearchParams(window.location.search).get("tema");
-    return t === "navidad" || t === "normal" ? t : null;
+    return t === "navidad" || t === "normal" || t === "anonuevo" ? t : null;
   } catch (_) {
     return null;
   }
@@ -1335,10 +1337,11 @@ function FranjaHorarioFiestas({ aviso }) {
   );
 }
 
-function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, hoy }) {
+function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, anioNuevo, hoy }) {
   const avisoFiestas = useMemo(() => avisoHorarioFiestas(hoy), [hoy]);
   const lista = useMemo(() => {
     const out = [];
+    if (anioNuevo) out.push({ key: "p-anio-nuevo", tema: "oscuro", dur: 16000, pieza: () => <PiezaAnioNuevo /> });
     if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
     if (avisoFiestas) {
       out.push({
@@ -1352,6 +1355,8 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, hoy }) {
     if (MOSTRAR_CONSULTORIO) {
       out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
     }
+    out.push({ key: "p-svr", tema: "claro", dur: 17000, pieza: () => <PiezaSVR /> });
+    out.push({ key: "p-suplementos", tema: "oscuro", dur: 18000, pieza: () => <PiezaSuplementos /> });
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas navidad={navidad} /> });
     if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte navidad={navidad} /> });
     if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos navidad={navidad} /> });
@@ -1360,7 +1365,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, hoy }) {
     }
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
-  }, [extras, servicios, banners, navidad, avisoFiestas]);
+  }, [extras, servicios, banners, navidad, anioNuevo, avisoFiestas]);
 
   const [i, setI] = useState(0);
   const n = lista.length;
@@ -1763,7 +1768,7 @@ function LogoOficial({ claro = false, alto = 44 }) {
  * - Protector (reposo): tras REPOSO_MS sin escanear, la publicidad en pantalla completa.
  *   Al escanear algo regresa la base.
  */
-function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, servicio, gracias, venta, servicios, reposo, navidad }) {
+function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, servicio, gracias, venta, servicios, reposo, navidad, anioNuevo }) {
   const conServicio = Boolean(servicio) && !gracias;
   const conCuenta = (Boolean(carrito?.items?.length) || conServicio) && !gracias;
   const altoCuenta = conServicio ? 520 : 420;
@@ -1779,7 +1784,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, se
   return (
     <div style={{ position: "relative", width: VW, height: VH, background: T.tinta, overflow: "hidden" }}>
       <div className="fcpv-stage" style={{ position: "absolute", left: 0, top: 0, width: VW, height: altoAnuncios, overflow: "hidden", transition: `height .7s ${curva}` }}>
-        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} hoy={hoy} />
+        <EscenaAnuncios extras={extras} servicios={servicios} banners={diapositivas} onTema={setTema} navidad={navidad} anioNuevo={anioNuevo} hoy={hoy} />
         {navidad ? <Nevada /> : null}
       </div>
       {navidad ? (
@@ -1799,7 +1804,7 @@ function PantallaVertical({ diapositivas, extras, reloj, ahora, hoy, carrito, se
         <div style={{ height: conCuenta ? altoCuenta : 0, flexShrink: 0, overflow: "hidden", background: "#F7F9FC", borderTop: "1px solid #DBE4EF", transition: `height .7s ${curva}` }}>
           {conServicio ? <CobroServicioV estado={servicio} alto={altoCuenta} /> : carrito?.items?.length ? <CobroV estado={carrito} alto={420} maxLineas={4} /> : null}
         </div>
-        {MOSTRAR_CONSULTORIO ? <MedicoBase extras={extras} reloj={reloj} /> : null}
+        {MOSTRAR_CONSULTORIO ? <div style={anioNuevo ? { borderTop: "6px solid #e8b84b", flexShrink: 0 } : { flexShrink: 0 }}><MedicoBase extras={extras} reloj={reloj} /></div> : null}
       </div>
       {gracias ? <GraciasVerde venta={venta} vertical navidad={navidad} /> : null}
     </div>
@@ -2051,7 +2056,9 @@ export default function PantallaCliente() {
   const carrito = estadoV?.tipo === "carrito" ? estadoV : null;
   const servicioVivo = estadoV?.tipo === "servicio" ? estadoV : null;
   // Navidad: sola del 1 de diciembre al 6 de enero; ?tema=navidad o ?tema=normal para forzarla.
-  const navidad = useMemo(() => esTemporadaNavidad(hoy, temaForzado()), [hoy]);
+  // Año Nuevo (26-dic al 6-ene, o ?tema=anonuevo) reemplaza a Navidad.
+  const anioNuevo = useMemo(() => esTemporadaAnioNuevo(hoy, temaForzado()), [hoy]);
+  const navidad = useMemo(() => !anioNuevo && esTemporadaNavidad(hoy, temaForzado()), [hoy, anioNuevo]);
   useMusica(gracias ? "gracias" : carrito?.items?.length || servicioVivo ? "cobro" : "reposo");
 
   // Protector: después de REPOSO_MS sin actividad del POS (y sin cuenta abierta), pantalla completa.
@@ -2075,7 +2082,7 @@ export default function PantallaCliente() {
       onDoubleClick={entrarPantallaCompleta}
       style={{ position: "fixed", inset: 0, background: T.fondo, overflow: "hidden", cursor: punteroVisible ? "default" : "none", fontFamily: "Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" }}
     >
-      <style>{ANIM_CSS}</style>
+      <style>{ANIM_CSS + CSS_TEMPORADA}</style>
       {vertical ? (
         <div
           style={{
@@ -2103,6 +2110,7 @@ export default function PantallaCliente() {
             servicios={servicios}
             reposo={reposo}
             navidad={navidad}
+            anioNuevo={anioNuevo}
           />
         </div>
       ) : (
