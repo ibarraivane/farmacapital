@@ -57,9 +57,9 @@ export function PiezaAnioNuevo() {
         </div>
       ))}
       <div className="fcpv-safe">
-        <div className="saludo a1">{llego ? "FarmaCapital te desea" : `Gracias por acompañarnos en ${anio - 1}`}</div>
-        <div className="feliz a2">{llego ? "¡Feliz Año!" : "Ya casi llega"}</div>
-        <div className="anio a3">{anio}</div>
+        <div className="saludo a1">{llego ? "FarmaCapital te desea" : "Gracias por acompañarnos"}</div>
+        <div className="feliz a2">{llego ? "¡Feliz Año!" : "Despidamos juntos"}</div>
+        <div className="anio a3">{llego ? anio : anio - 1}</div>
         {llego ? null : (
           <div className="reloj a4">
             {partes.map(([n, nombre]) => (
@@ -67,7 +67,7 @@ export function PiezaAnioNuevo() {
             ))}
           </div>
         )}
-        <div className="deseo a4">Que {llego ? "este año" : anio} venga lleno de salud<br />para ti y tu familia.</div>
+        <div className="deseo a4">{llego ? "Que este año venga lleno de salud" : "Que cierres el año con mucha salud,"}<br />{llego ? "para ti y tu familia." : "junto a tu familia."}</div>
       </div>
     </div>
   );
