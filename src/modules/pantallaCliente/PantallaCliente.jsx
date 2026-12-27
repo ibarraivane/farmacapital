@@ -19,7 +19,7 @@ import {
   esTemporadaAnioNuevo,
 } from "../../lib/pantallaCliente";
 import { avisoHorarioFiestas } from "../../lib/horarioFiestasPantalla";
-import { CSS_TEMPORADA, PiezaAnioNuevo, PiezaSVR, PiezaSuplementos, SUPLEMENTOS, SVR, disponibles, useDestacados } from "./PiezasTemporada";
+import { CSS_TEMPORADA, PiezaAnioNuevo, PiezaSVR, PiezaSuplementos } from "./PiezasTemporada";
 
 /**
  * Pantalla del cliente: /pantalla-cliente
@@ -1336,11 +1336,10 @@ function FranjaHorarioFiestas({ aviso }) {
 }
 
 function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, anioNuevo, hoy }) {
-  const destacados = useDestacados();
   const avisoFiestas = useMemo(() => avisoHorarioFiestas(hoy), [hoy]);
   const lista = useMemo(() => {
     const out = [];
-    if (anioNuevo) out.push({ key: "p-anio-nuevo", tema: "oscuro", dur: 16000, pieza: () => <PiezaAnioNuevo hoy={hoy} /> });
+    if (anioNuevo) out.push({ key: "p-anio-nuevo", tema: "oscuro", dur: 16000, pieza: () => <PiezaAnioNuevo /> });
     if (navidad) out.push({ key: "p-navidad", tema: "oscuro", dur: 14000, pieza: () => <PiezaNavidad /> });
     if (avisoFiestas) {
       out.push({
@@ -1354,10 +1353,8 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, anioNuevo
     if (MOSTRAR_CONSULTORIO) {
       out.push({ key: "p-consulta", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaConsulta extras={extras} navidad={navidad} /> });
     }
-    const svr = disponibles(SVR, destacados);
-    if (svr.length) out.push({ key: "p-svr", tema: "claro", dur: 16000, pieza: () => <PiezaSVR productos={svr} /> });
-    const sup = disponibles(SUPLEMENTOS, destacados);
-    if (sup.length) out.push({ key: "p-suplementos", tema: "oscuro", dur: 16000, pieza: () => <PiezaSuplementos productos={sup} /> });
+    out.push({ key: "p-svr", tema: "claro", dur: 17000, pieza: () => <PiezaSVR /> });
+    out.push({ key: "p-suplementos", tema: "oscuro", dur: 18000, pieza: () => <PiezaSuplementos /> });
     if (COMPANIAS_RECARGA.length) out.push({ key: "p-recargas", tema: "oscuro", dur: DUR_PIEZA, pieza: () => <PiezaRecargas navidad={navidad} /> });
     if (HAY_MOVILIDAD) out.push({ key: "p-transporte", tema: "claro", dur: 16000, pieza: () => <PiezaTransporte navidad={navidad} /> });
     if (RECIBOS.length) out.push({ key: "p-pagos", tema: "claro", dur: DUR_PIEZA, pieza: () => <PiezaPagos navidad={navidad} /> });
@@ -1366,7 +1363,7 @@ function EscenaAnuncios({ extras, servicios, banners, onTema, navidad, anioNuevo
     }
     for (const d of banners || []) out.push({ key: `b-${d.key}`, tema: "video", banner: d });
     return out;
-  }, [extras, servicios, banners, navidad, anioNuevo, hoy, destacados, avisoFiestas]);
+  }, [extras, servicios, banners, navidad, anioNuevo, avisoFiestas]);
 
   const [i, setI] = useState(0);
   const n = lista.length;
