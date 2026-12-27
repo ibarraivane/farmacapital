@@ -57,17 +57,17 @@ export function PiezaAnioNuevo() {
         </div>
       ))}
       <div className="fcpv-safe">
-        <div className="saludo a1">FarmaCapital te desea</div>
-        <div className="feliz a2">Feliz Año</div>
+        <div className="saludo a1">{llego ? "FarmaCapital te desea" : `Gracias por acompañarnos en ${anio - 1}`}</div>
+        <div className="feliz a2">{llego ? "¡Feliz Año!" : "Ya casi llega"}</div>
         <div className="anio a3">{anio}</div>
-        {llego ? <div className="cuenta a4">¡Bienvenido, {anio}!</div> : (
+        {llego ? null : (
           <div className="reloj a4">
             {partes.map(([n, nombre]) => (
               <div key={nombre}><b>{String(n).padStart(2, "0")}</b><span>{nombre}</span></div>
             ))}
           </div>
         )}
-        <div className="deseo a4">Que este año venga lleno de salud<br />para ti y tu familia.</div>
+        <div className="deseo a4">Que {llego ? "este año" : anio} venga lleno de salud<br />para ti y tu familia.</div>
       </div>
     </div>
   );
@@ -139,7 +139,6 @@ export const CSS_TEMPORADA = `
 .fct-anio .feliz { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-size: calc(13 * var(--u)); margin-top: calc(3 * var(--u)); }
 .fct-anio .anio { font-family: Georgia, "Times New Roman", serif; font-weight: 700; font-size: calc(34 * var(--u)); line-height: 1.1; font-variant-numeric: lining-nums; }
 .fct-anio .anio { background: linear-gradient(100deg, #b9882f 20%, #fff3c4 40%, #e8b84b 55%, #b9882f 80%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fcpRise .75s .38s both, fctBrillo 4s linear infinite; }
-.fct-anio .cuenta { font-size: calc(6 * var(--u)); font-weight: 800; margin-top: calc(5 * var(--u)); }
 .fct-anio .reloj { display: flex; gap: calc(2 * var(--u)); margin-top: calc(5 * var(--u)); font-variant-numeric: tabular-nums; }
 .fct-anio .reloj div { width: calc(18 * var(--u)); padding: calc(2 * var(--u)) 0; border-radius: calc(2.4 * var(--u)); background: #ffffff14; border: calc(.3 * var(--u)) solid #e8b84b; display: flex; flex-direction: column; }
 .fct-anio .reloj b { font-size: calc(9 * var(--u)); font-weight: 900; line-height: 1; }
