@@ -9,9 +9,12 @@
 rollback;
 
 -- ========== Cityfarma Iztapalapa S04714 ==========
--- 26-dic-2026 13:33 · cliente Luis Angel · 19 renglones / 54 pzas · total 4668.98
+-- 26-dic-2026 13:33 · cliente Luis Angel · 18 renglones / 51 pzas · total 4505.42
 -- Costo = P.U. del ticket. Altas: Advil Max 400 mg, Clamoxin 12H C/14, kit HomeCare,
 -- Melox Plus cereza C/50, nifedipino Ultra 30 mg, salbutamol AMSA 10 ml, Terramicina 500 mg C/16.
+-- Ajolotius reforzado con propóleo × 3 no entra: fue devolución.
+-- Si S04714 ya se está recibiendo, NO volver a correr este bloque: usar
+-- sql/patch_quitar_ajolotius_s04714_SOLO_pegar_esto.sql
 
 
 begin;
@@ -46,24 +49,23 @@ insert into _fc_cf_s04714 (
   concentracion, receta, ya, imagen, lote
 ) values
   (1, '7501108767527', 'FC-08767527', 'Advil Max 400 mg', 'ADVIL MAX 400MG C10', 3, 86.46, 109, 'marca', 'Analgésico', null, 'Cápsulas', 'Advil', 'Haleon', 'Caja con 10 cápsulas', 'Ibuprofeno', '400 mg', false, false, 'https://www.farmacapital.mx/catalogo-propia/advil-max-400mg-10-7501108767527.jpg', null),
-  (2, '7500462746698', 'FC-62746698', 'Ajolotius reforzado con propóleo', 'AJOLOTIUS REFORZADO PROPOLEO 250 ML', 3, 54.52, 80, 'marca', 'Vitaminas', null, 'Jarabe', 'Ajolotius', 'Bioalimentos', 'Frasco 250 ml', 'Propóleo', null, false, true, null, null),
-  (3, '650240070839', 'FC-070839', 'Alliviax 550 mg', 'ALLIVIAX 550MG C/6 TAB GENOMMA LAB', 2, 60.51, 34, 'marca', 'Antiinflamatorio', null, 'Tabletas', 'Alliviax', 'Genomma Lab', 'Caja con 6 tabletas', 'Naproxeno', '550 mg', false, true, null, null),
-  (4, '7501299309629', 'FC-99309629', 'Analgen Forte Cólico', 'ANALGEN COLIC FORTE TAB C12', 3, 75.48, 105, 'marca', 'Medicamentos', null, 'Tabletas', 'Analgen Forte', 'Siegfried', 'Caja con 12 tabletas', 'Naproxeno / carisoprodol', '220/300 mg', false, true, null, null),
-  (5, '7501008433676', 'FC-08433676', 'Cafiaspirina', 'CAFIASPIRINA 40TAB', 3, 42.05, 60, 'marca', 'Medicamentos', null, 'Tabletas', 'Cafiaspirina', 'Bayer', 'Caja con 40 tabletas', 'Ácido acetilsalicílico / cafeína', null, false, true, null, null),
-  (6, '7501008433515', 'FC-08433515', 'Cafiaspirina', 'CAFIASPIRINA C100 TABS', 2, 134.12, 170, 'marca', 'Medicamentos', null, 'Tabletas', 'Cafiaspirina', 'Bayer', 'Caja con 100 tabletas', 'Ácido acetilsalicílico / cafeína', null, false, true, null, null),
-  (7, '7502009746055', 'FC-09746055', 'Clamoxin 12H 875/125 mg', 'CLAMOXIN 12H 875 125MG C14T', 3, 70.05, 113, 'generico', 'Antibiótico', null, 'Tabletas', 'Clamoxin', 'Maver', 'Caja con 14 tabletas', 'Amoxicilina / ácido clavulánico', '875/125 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/clamoxin-12h-14-7502009746055.jpg', null),
-  (8, '7502009740763', 'FC-F22C72BE', 'Clamoxin 12H', 'CLAMOXIN 12H 875 125MG C10 TBS', 10, 52.03, 89, 'generico', 'Antibiótico', null, 'Tabletas', 'Clamoxin', 'Maver', 'Caja con 10 tabletas', 'Amoxicilina / ácido clavulánico', '875/125 mg', true, true, null, null),
-  (9, '7502256723687', 'FC-56723687', 'Kit micronebulizador adulto HomeCare', 'KIT MICRONEBULIZADOR ADUL HOMECARE', 2, 28.35, 36, 'marca', 'Dispositivo médico', null, 'Kit', 'HomeCare', 'HomeCare', 'Kit adulto con mascarilla', null, null, false, false, 'https://www.farmacapital.mx/catalogo-propia/homecare-micronebulizador-adulto-7502256723687.jpg', null),
-  (10, '0736085278507', 'FC-85278507', 'Manzanilla Sophia', 'MANZANILLA SOPHIA GOTAS', 2, 62.1, 80, 'generico', 'Herbolario', null, 'Solución', 'Sophia', 'Sophia', 'Frasco 15 ml', 'Manzanilla', null, false, true, null, null),
-  (11, '7451079003523', 'FC-79003523', 'Mejoralito pediátrico', 'MEJORALITO PED 80MG C30 TABS', 4, 60.51, 79, 'marca', 'Medicamentos', null, 'Tabletas', 'Mejoralito', 'GSK', 'Caja con 30 tabletas', 'Paracetamol', '80 mg', false, true, null, null),
-  (12, '7891317048839', 'FC-17048839', 'Melox Plus cereza', 'MELOX PLUS C50 TABS CEREZA', 2, 128.79, 161, 'marca', 'Gastro', null, 'Tabletas masticables', 'Melox Plus', 'Eurofarma', 'Caja con 50 tabletas', 'Hidróxido de aluminio / hidróxido de magnesio / simeticona', '200/200/25 mg', false, false, 'https://www.farmacapital.mx/catalogo-propia/melox-plus-cereza-50-7891317048839.jpg', null),
-  (13, '7502216796331', 'FC-16796331', 'Nifedipino 30 mg', 'NIFEDIPINO 30MG C30 COMP ULTRA LIBERACION PROLONGADA', 3, 49.14, 79, 'generico', 'Hipertensión', null, 'Comprimidos', 'Nifedipino', 'Ultra', 'Caja con 30 comprimidos', 'Nifedipino', '30 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/nifedipino-ultra-30mg-30-7502216796331.jpg', null),
-  (14, '7501095467264', 'FC-95467264', 'Sal de Uvas', 'SAL DE UVAS EXHIBIDOR C 50 SOBRES', 1, 155.56, 220, 'marca', 'Gastro', null, 'Sobres', 'Sal de Uvas', 'Picot', 'Exhibidor con 50 sobres', null, null, false, true, null, null),
-  (15, '7501349028050', 'FC-49028050', 'Salbutamol 5 mg/ml', 'SALBUTAMOL 5MG SOL NEBUL 10ML AMSA', 2, 34.27, 55, 'generico', 'Respiratorio', null, 'Solución para nebulizar', 'Salbutamol', 'AMSA', 'Frasco 10 ml', 'Salbutamol', '5 mg/ml', true, false, 'https://www.farmacapital.mx/catalogo-propia/salbutamol-amsa-10ml-7501349028050.jpg', null),
-  (16, '7500435181402', 'FC-5181402', 'Sedalmerck', 'SEDALMERCK EXH C10 SBRS C4TAB', 3, 136.12, 190, 'marca', 'Analgésico', null, 'Tabletas', 'Sedalmerck', 'P&G', 'Exhibidor con 10 sobres de 4 tabletas', 'Paracetamol / cafeína / fenilefrina', null, false, true, null, null),
-  (17, '7501080954212', 'FC-80954212', 'Sterimar Infantil', 'STERIMAR INF 50ML', 2, 187.77, 199, 'marca', 'Respiratorio', null, 'Spray', 'Sterimar', 'Church & Dwight', 'Spray 50 ml', 'Agua de mar', null, false, true, null, null),
-  (18, '7501287630926', 'FC-87630926', 'Terramicina 500 mg', 'TERRAMICINA CAP C16', 2, 272.52, 341, 'marca', 'Antibiótico', null, 'Cápsulas', 'Terramicina', 'Pfizer', 'Caja con 16 cápsulas', 'Oxitetraciclina', '500 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/terramicina-500mg-16-7501287630926.jpg', null),
-  (19, '7501287630506', 'FC-87630506', 'Terramicina 125 mg', 'TERRAMICINA TROCIS 125 MG C 24', 2, 196.38, 245, 'marca', 'Medicamentos', null, 'Trociscos', 'Terramicina', 'Pfizer', 'Caja con 24 trociscos', 'Oxitetraciclina', '125 mg', true, true, null, null);
+  (2, '650240070839', 'FC-070839', 'Alliviax 550 mg', 'ALLIVIAX 550MG C/6 TAB GENOMMA LAB', 2, 60.51, 34, 'marca', 'Antiinflamatorio', null, 'Tabletas', 'Alliviax', 'Genomma Lab', 'Caja con 6 tabletas', 'Naproxeno', '550 mg', false, true, null, null),
+  (3, '7501299309629', 'FC-99309629', 'Analgen Forte Cólico', 'ANALGEN COLIC FORTE TAB C12', 3, 75.48, 105, 'marca', 'Medicamentos', null, 'Tabletas', 'Analgen Forte', 'Siegfried', 'Caja con 12 tabletas', 'Naproxeno / carisoprodol', '220/300 mg', false, true, null, null),
+  (4, '7501008433676', 'FC-08433676', 'Cafiaspirina', 'CAFIASPIRINA 40TAB', 3, 42.05, 60, 'marca', 'Medicamentos', null, 'Tabletas', 'Cafiaspirina', 'Bayer', 'Caja con 40 tabletas', 'Ácido acetilsalicílico / cafeína', null, false, true, null, null),
+  (5, '7501008433515', 'FC-08433515', 'Cafiaspirina', 'CAFIASPIRINA C100 TABS', 2, 134.12, 170, 'marca', 'Medicamentos', null, 'Tabletas', 'Cafiaspirina', 'Bayer', 'Caja con 100 tabletas', 'Ácido acetilsalicílico / cafeína', null, false, true, null, null),
+  (6, '7502009746055', 'FC-09746055', 'Clamoxin 12H 875/125 mg', 'CLAMOXIN 12H 875 125MG C14T', 3, 70.05, 113, 'generico', 'Antibiótico', null, 'Tabletas', 'Clamoxin', 'Maver', 'Caja con 14 tabletas', 'Amoxicilina / ácido clavulánico', '875/125 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/clamoxin-12h-14-7502009746055.jpg', null),
+  (7, '7502009740763', 'FC-F22C72BE', 'Clamoxin 12H', 'CLAMOXIN 12H 875 125MG C10 TBS', 10, 52.03, 89, 'generico', 'Antibiótico', null, 'Tabletas', 'Clamoxin', 'Maver', 'Caja con 10 tabletas', 'Amoxicilina / ácido clavulánico', '875/125 mg', true, true, null, null),
+  (8, '7502256723687', 'FC-56723687', 'Kit micronebulizador adulto HomeCare', 'KIT MICRONEBULIZADOR ADUL HOMECARE', 2, 28.35, 36, 'marca', 'Dispositivo médico', null, 'Kit', 'HomeCare', 'HomeCare', 'Kit adulto con mascarilla', null, null, false, false, 'https://www.farmacapital.mx/catalogo-propia/homecare-micronebulizador-adulto-7502256723687.jpg', null),
+  (9, '0736085278507', 'FC-85278507', 'Manzanilla Sophia', 'MANZANILLA SOPHIA GOTAS', 2, 62.1, 80, 'generico', 'Herbolario', null, 'Solución', 'Sophia', 'Sophia', 'Frasco 15 ml', 'Manzanilla', null, false, true, null, null),
+  (10, '7451079003523', 'FC-79003523', 'Mejoralito pediátrico', 'MEJORALITO PED 80MG C30 TABS', 4, 60.51, 79, 'marca', 'Medicamentos', null, 'Tabletas', 'Mejoralito', 'GSK', 'Caja con 30 tabletas', 'Paracetamol', '80 mg', false, true, null, null),
+  (11, '7891317048839', 'FC-17048839', 'Melox Plus cereza', 'MELOX PLUS C50 TABS CEREZA', 2, 128.79, 161, 'marca', 'Gastro', null, 'Tabletas masticables', 'Melox Plus', 'Eurofarma', 'Caja con 50 tabletas', 'Hidróxido de aluminio / hidróxido de magnesio / simeticona', '200/200/25 mg', false, false, 'https://www.farmacapital.mx/catalogo-propia/melox-plus-cereza-50-7891317048839.jpg', null),
+  (12, '7502216796331', 'FC-16796331', 'Nifedipino 30 mg', 'NIFEDIPINO 30MG C30 COMP ULTRA LIBERACION PROLONGADA', 3, 49.14, 79, 'generico', 'Hipertensión', null, 'Comprimidos', 'Nifedipino', 'Ultra', 'Caja con 30 comprimidos', 'Nifedipino', '30 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/nifedipino-ultra-30mg-30-7502216796331.jpg', null),
+  (13, '7501095467264', 'FC-95467264', 'Sal de Uvas', 'SAL DE UVAS EXHIBIDOR C 50 SOBRES', 1, 155.56, 220, 'marca', 'Gastro', null, 'Sobres', 'Sal de Uvas', 'Picot', 'Exhibidor con 50 sobres', null, null, false, true, null, null),
+  (14, '7501349028050', 'FC-49028050', 'Salbutamol 5 mg/ml', 'SALBUTAMOL 5MG SOL NEBUL 10ML AMSA', 2, 34.27, 55, 'generico', 'Respiratorio', null, 'Solución para nebulizar', 'Salbutamol', 'AMSA', 'Frasco 10 ml', 'Salbutamol', '5 mg/ml', true, false, 'https://www.farmacapital.mx/catalogo-propia/salbutamol-amsa-10ml-7501349028050.jpg', null),
+  (15, '7500435181402', 'FC-5181402', 'Sedalmerck', 'SEDALMERCK EXH C10 SBRS C4TAB', 3, 136.12, 190, 'marca', 'Analgésico', null, 'Tabletas', 'Sedalmerck', 'P&G', 'Exhibidor con 10 sobres de 4 tabletas', 'Paracetamol / cafeína / fenilefrina', null, false, true, null, null),
+  (16, '7501080954212', 'FC-80954212', 'Sterimar Infantil', 'STERIMAR INF 50ML', 2, 187.77, 199, 'marca', 'Respiratorio', null, 'Spray', 'Sterimar', 'Church & Dwight', 'Spray 50 ml', 'Agua de mar', null, false, true, null, null),
+  (17, '7501287630926', 'FC-87630926', 'Terramicina 500 mg', 'TERRAMICINA CAP C16', 2, 272.52, 341, 'marca', 'Antibiótico', null, 'Cápsulas', 'Terramicina', 'Pfizer', 'Caja con 16 cápsulas', 'Oxitetraciclina', '500 mg', true, false, 'https://www.farmacapital.mx/catalogo-propia/terramicina-500mg-16-7501287630926.jpg', null),
+  (18, '7501287630506', 'FC-87630506', 'Terramicina 125 mg', 'TERRAMICINA TROCIS 125 MG C 24', 2, 196.38, 245, 'marca', 'Medicamentos', null, 'Trociscos', 'Terramicina', 'Pfizer', 'Caja con 24 trociscos', 'Oxitetraciclina', '125 mg', true, true, null, null);
 
 insert into public.productos (
   nombre, sku, codigo_barras, categoria, subcategoria, tipo, descripcion,
@@ -162,14 +164,14 @@ where p.id = coalesce(
 );
 
 insert into public.recepciones (proveedor, folio, fecha, total_ticket, estado, notas)
-select 'Cityfarma Iztapalapa', 'S04714', '2026-12-26', 4668.98, 'borrador', 'Cityfarma Iztapalapa · Order S04714 · 26-dic-2026 13:33 · Berenice Dominguez · cliente Luis Angel · 19 renglones / 54 pzas · 4668.98 · MMAA de la caja · cola Recibir'
+select 'Cityfarma Iztapalapa', 'S04714', '2026-12-26', 4505.42, 'borrador', 'Cityfarma Iztapalapa · Order S04714 · 26-dic-2026 13:33 · Berenice Dominguez · cliente Luis Angel · 18 renglones / 51 pzas · 4505.42 · Ajolotius 250 ml × 3 no entra: devolución · MMAA de la caja · cola Recibir'
 where not exists (
   select 1 from public.recepciones
   where folio = 'S04714' and coalesce(proveedor, '') ilike '%cityfarma%'
 );
 
 update public.recepciones
-set total_ticket = 4668.98, fecha = '2026-12-26', proveedor = 'Cityfarma Iztapalapa', notas = 'Cityfarma Iztapalapa · Order S04714 · 26-dic-2026 13:33 · Berenice Dominguez · cliente Luis Angel · 19 renglones / 54 pzas · 4668.98 · MMAA de la caja · cola Recibir', updated_at = now()
+set total_ticket = 4505.42, fecha = '2026-12-26', proveedor = 'Cityfarma Iztapalapa', notas = 'Cityfarma Iztapalapa · Order S04714 · 26-dic-2026 13:33 · Berenice Dominguez · cliente Luis Angel · 18 renglones / 51 pzas · 4505.42 · Ajolotius 250 ml × 3 no entra: devolución · MMAA de la caja · cola Recibir', updated_at = now()
 where folio = 'S04714' and coalesce(proveedor, '') ilike '%cityfarma%' and estado = 'borrador';
 
 delete from public.recepcion_items i
