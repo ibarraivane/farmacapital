@@ -3820,6 +3820,10 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     return m;
   }, [productos, stockPorIdentidad, indiceSust, senalesCompra]);
 
+  // Al escribir en Agotados se busca en las cuatro pastillas: un agotado cubierto
+  // por equivalente no debe parecer que "no está agotado".
+  const buscaEnTodosAgotados = filtroAlerta === "agotados" && busqueda.trim().length >= 2;
+
   const poolSinBusqueda = useMemo(() => productos.filter(p => {
     if (!pasaVistaInventario(p, { mostrarVitrina, filtroAlerta })) return false;
     const cat = filtroAlerta === "servicios" ? true : pasaFiltroCategorias(p, filtroCategorias);
@@ -3829,7 +3833,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
     const estAg = estadoAgotadoPorId.get(String(p.id));
     const alerta =
       filtroAlerta === "todos"            ? true :
-      filtroAlerta === "agotados"         ? (estAg === filtroAgotadoSub) :
+      filtroAlerta === "agotados"         ? (buscaEnTodosAgotados ? !!estAg : estAg === filtroAgotadoSub) :
       filtroAlerta === "bajo_stock"       ? (!p.bajo_pedido && !p.no_resurtir && !cubierto && piezas > 0 && piezas <= (p.stock_minimo??0)) :
       filtroAlerta === "bajo_pedido"      ? (p.bajo_pedido === true) :
       filtroAlerta === "por_caducar"      ? esPorCaducar(dias) :
@@ -3839,7 +3843,7 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
       filtroAlerta === "margen_alto" ? esAlertaMargen(auditarMargenProducto(p)) :
       true;
     return cat && alerta;
-  }), [productos, filtroCategorias, filtroAlerta, filtroAgotadoSub, stockPorIdentidad, mostrarVitrina, estadoAgotadoPorId]);
+  }), [productos, filtroCategorias, filtroAlerta, filtroAgotadoSub, buscaEnTodosAgotados, stockPorIdentidad, mostrarVitrina, estadoAgotadoPorId]);
 
   const filtradosTodosInv = useMemo(() => {
     const q = busqueda.trim();
@@ -4798,13 +4802,13 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
             <button
               key={pill.id}
               type="button"
-              onClick={() => setFiltroAgotadoSub(pill.id)}
+              onClick={() => { setFiltroAgotadoSub(pill.id); if (buscaEnTodosAgotados) setBusqueda(""); }}
               style={{
                 padding: "6px 12px",
                 borderRadius: 999,
-                border: `1.5px solid ${filtroAgotadoSub === pill.id ? C.red : C.border}`,
-                background: filtroAgotadoSub === pill.id ? C.redDim : C.card,
-                color: filtroAgotadoSub === pill.id ? C.red : C.textMid,
+                border: `1.5px solid ${!buscaEnTodosAgotados && filtroAgotadoSub === pill.id ? C.red : C.border}`,
+                background: !buscaEnTodosAgotados && filtroAgotadoSub === pill.id ? C.redDim : C.card,
+                color: !buscaEnTodosAgotados && filtroAgotadoSub === pill.id ? C.red : C.textMid,
                 fontWeight: 700,
                 fontSize: 12,
                 cursor: "pointer",
@@ -4813,6 +4817,11 @@ export default function InventarioModule({ modoConsulta = false, conTabsHub = tr
               {pill.label}
             </button>
           ))}
+          {buscaEnTodosAgotados ? (
+            <span style={{ alignSelf: "center", fontSize: 12, color: C.textMid }}>
+              Buscando en todos los agotados
+            </span>
+          ) : null}
         </div>
       )}
 

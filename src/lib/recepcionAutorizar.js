@@ -63,16 +63,14 @@ function mesesEntre(desdeIso, hastaIso) {
   return (Number(b[1]) - Number(a[1])) * 12 + (Number(b[2]) - Number(a[2]));
 }
 
-/** Costo con el que se compraba antes (para "margen antes" y la alerta de costo). */
+/**
+ * Costo de la compra anterior (para "Compra ant.", "margen antes" y la alerta de costo).
+ * Sin compra anterior regresa null y la pantalla pone guion. No se usa el costo de la
+ * ficha: en un producto nuevo es el de esta misma compra y parecía que ya se había comprado.
+ */
 export function costoAnterior(item) {
   const ant = num(item?.costo_compra_anterior);
-  if (ant > 0) return ant;
-  // Flujo nuevo: el catálogo todavía tiene el costo anterior (aún no se autoriza).
-  if (!item?.en_inventario) {
-    const cat = num(item?.producto?.costo);
-    if (cat > 0) return cat;
-  }
-  return null;
+  return ant > 0 ? ant : null;
 }
 
 /** Valores editables iniciales del renglón. */

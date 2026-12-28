@@ -1,4 +1,4 @@
-import { claveSustancia, clasificarRelacionProducto, coincideConsultaDirecta, empaqueComparable, etiquetaTipoProducto, grupoOpcionesRelacionadas, grupoEquivalentesDeBusqueda } from "./equivalentesPos";
+import { claveSustancia, clasificarRelacionProducto, coincideConsultaDirecta, concentracionComparable, empaqueComparable, etiquetaTipoProducto, grupoOpcionesRelacionadas, grupoEquivalentesDeBusqueda } from "./equivalentesPos";
 
 const treda = { id: 1, nombre: "Treda antidiarreico C/20", marca: "Treda", tipo: "marca", principio_activo: "Neomicina + Caolin + Pectina", presentacion: "C/20", forma_farmaceutica: "Tabletas", concentracion: "129/280/30 mg", precio: 189, activo: true };
 const nineka = { id: 2, nombre: "Nineka 20 tabletas", marca: "Nineka", tipo: "generico", principio_activo: "Neomicina / Caolín y Pectina", presentacion: "C/20", forma_farmaceutica: "Tabletas", concentracion: "129/280/30 mg", precio: 61, activo: true };
@@ -442,5 +442,24 @@ describe("grupoEquivalentesDeBusqueda", () => {
     expect(idsDe(porNombre)).toEqual([1, 2, 3]);
     expect(clasificarRelacionProducto(bea, amsa)).toBe("misma_configuracion");
     expect(clasificarRelacionProducto(cina, amsa)).toBe("otra_forma");
+  });
+});
+
+describe("concentracionComparable", () => {
+  const c = (concentracion) => concentracionComparable({ concentracion });
+
+  it("la misma dosis escrita distinto es igual", () => {
+    expect(c("80 mg / 12.5 mg")).toBe(c("80/12.5 mg"));
+    expect(c("1 g")).toBe(c("1000 mg"));
+    expect(c("500 MG")).toBe(c("500 miligramos"));
+  });
+
+  it("no junta dosis distintas", () => {
+    expect(c("80/12.5 mg")).not.toBe(c("40/12.5 mg"));
+    expect(c("80/12.5 mg")).not.toBe(c("80/5 mg"));
+    expect(c("100 mg")).not.toBe(c("100 mcg"));
+    expect(c("80 mg")).not.toBe(c("80/12.5 mg"));
+    expect(c("250 mg/5 ml")).not.toBe(c("125 mg/5 ml"));
+    expect(c("100 mg")).not.toBe(c(""));
   });
 });

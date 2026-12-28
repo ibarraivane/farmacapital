@@ -74,9 +74,10 @@ describe("recepcionAutorizar", () => {
     expect_eq(m.validarEdicion({ ...e, precio: "" }), "Precio inválido");
   });
 
-  test("costo anterior: ya en inventario usa la compra anterior, no el catálogo", () => {
+  test("costo anterior: solo la compra anterior, nunca el costo de la ficha", () => {
     expect_eq(m.costoAnterior({ ...tarmin, costo_compra_anterior: null, en_inventario: true, producto: { costo: 8.6 } }), null);
-    expect_eq(m.costoAnterior({ ...tarmin, costo_compra_anterior: null }), 6.22);
+    expect_eq(m.costoAnterior({ ...tarmin, costo_compra_anterior: null }), null);
+    expect_eq(m.costoAnterior(tarmin), 6.22);
   });
 
   test("cuadre del ticket sin rechazados", () => {
