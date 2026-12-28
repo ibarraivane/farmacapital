@@ -57,3 +57,15 @@ test("sin pendientes muestra 'Todo autorizado'", async () => {
   render(<PorAutorizarPanel />);
   expect(await screen.findByText("Todo autorizado")).toBeInTheDocument();
 });
+
+test("producto nuevo sin compra anterior: guion en Compra ant. y en margen antes", async () => {
+  const nuevo = {
+    ...TICKET.items[0], id: 12, nombre: "Melox Plus cereza", costo: 128.79, costo_compra_anterior: null, cantidad_usual: null,
+    producto: { id: 20737, nombre: "Melox Plus cereza", tipo: "marca", precio: 161, costo: 128.79 },
+  };
+  supabase.rpc.mockImplementation(() => Promise.resolve({ data: [{ ...TICKET, items: [nuevo] }], error: null }));
+  render(<PorAutorizarPanel />);
+  const celdas = (await screen.findByText("Melox Plus cereza")).closest("tr").querySelectorAll("td");
+  expect(celdas[5]).toHaveTextContent(/^—$/);
+  expect(celdas[7]).toHaveTextContent(/^— → 20%$/);
+});
