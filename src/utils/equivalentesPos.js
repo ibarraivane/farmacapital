@@ -52,9 +52,25 @@ function viaDe(producto) {
 // Si falta un atributo en uno de los dos, no afirmamos compatibilidad.
 // Dos valores vacíos sí son iguales; vacío frente a un dato declarado, no.
 function igualSiDeclarado(a, b) { return a === b; }
-function concentracionDe(p) {
-  const s = norm(p?.concentracion).replace(/\s+/g, "");
-  return s.replace(/miligramos?/g, "mg");
+/**
+ * Misma dosis aunque la ficha la escriba distinto:
+ * "80 mg / 12.5 mg" = "80/12.5 mg", "1 g" = "1000 mg".
+ * Si algún pedazo no es número + unidad, compara el texto tal cual.
+ */
+export function concentracionComparable(p) {
+  const s = norm(p?.concentracion).replace(/\s+/g, "").replace(/miligramos?/g, "mg").replace(/,(?=\d)/g, ".");
+  const partes = s.split(/[/+]/).map((x) => /^(\d*\.?\d+)([a-z%]*)$/.exec(x));
+  if (!s || partes.some((m) => !m)) return s;
+  let unidad = "";
+  const salida = [];
+  // De derecha a izquierda: en "80/12.5 mg" el 80 toma la unidad que sigue.
+  for (let i = partes.length - 1; i >= 0; i -= 1) {
+    unidad = partes[i][2] || unidad;
+    const n = Number(partes[i][1]);
+    const gramos = unidad === "g" || unidad === "gr";
+    salida.unshift(gramos ? `${Number((n * 1000).toFixed(6))}mg` : `${n}${unidad}`);
+  }
+  return salida.join("/");
 }
 function presentacionDe(p) { return norm(p?.contenido || p?.presentacion); }
 
@@ -72,7 +88,7 @@ export function empaqueComparable(producto) {
 
 export function clasificarRelacionProducto(producto, ancla) {
   if (claveSustancia(producto) !== claveSustancia(ancla)) return "ninguna";
-  if (!igualSiDeclarado(formaDe(producto), formaDe(ancla)) || !igualSiDeclarado(viaDe(producto), viaDe(ancla)) || !igualSiDeclarado(concentracionDe(producto), concentracionDe(ancla))) return "otra_forma";
+  if (!igualSiDeclarado(formaDe(producto), formaDe(ancla)) || !igualSiDeclarado(viaDe(producto), viaDe(ancla)) || !igualSiDeclarado(concentracionComparable(producto), concentracionComparable(ancla))) return "otra_forma";
   return igualSiDeclarado(empaqueComparable(producto), empaqueComparable(ancla)) ? "misma_configuracion" : "otro_contenido";
 }
 

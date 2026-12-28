@@ -327,4 +327,13 @@ describe("estadoAgotado / cobertura por sustancia", () => {
     expect(claveSustancia({ principio_activo: "amoxicilina/ac. clavulanico" }))
       .toBe(claveSustancia({ principio_activo: "amoxicilina / ácido clavulánico" }));
   });
+
+  test("telmisartán/HCTZ: 80 mg / 12.5 mg agotado queda cubierto por 80/12.5 mg", () => {
+    const base = { principio_activo: "Telmisartán / Hidroclorotiazida", presentacion: "Caja con 14 tabletas", forma_farmaceutica: "Tableta" };
+    const ultra = prod({ ...base, id: 50, nombre: "Telmisartán/HCTZ Ultra", stock: 0, concentracion: "80 mg / 12.5 mg" });
+    const amsa = prod({ ...base, id: 51, nombre: "Telmisartán/HCTZ AMSA", stock: 13, concentracion: "80/12.5 mg" });
+    const stockPorIdentidad = stockVisiblePorIdentidad([ultra, amsa]);
+    const indice = indiceSustanciaConStock([ultra, amsa], stockPorIdentidad);
+    expect(estadoAgotado(ultra, { stockPorIdentidad, indice, senal: [true, 1, "2026-11-06"] })).toBe("cubierto");
+  });
 });
