@@ -6,6 +6,7 @@
 
 import { supabase } from "../supabase";
 import { aplicarModoCatalogo } from "./catalogoConsulta";
+import { agregarCostos, separarCosto } from "./costosProductos";
 
 export const PRODUCTOS_POR_PAGINA = 1000;
 
@@ -133,11 +134,14 @@ export async function fetchProductosPaginados({
   order = "nombre",
   incluirVitrina = false,
 } = {}) {
+  // El costo no se lee con la llave pública: se pide sin él y se pega con la
+  // sesión de empleado (src/lib/costosProductos.js).
+  const { select: selectSinCosto, costo: columnasCosto } = separarCosto(select);
   const filas = [];
   for (let desde = 0; ; desde += PRODUCTOS_POR_PAGINA) {
     let q = supabase
       .from("productos")
-      .select(select)
+      .select(selectSinCosto)
       .order(order)
       .order("id");
     if (activosSolo) q = q.eq("activo", true);
@@ -147,6 +151,7 @@ export async function fetchProductosPaginados({
     filas.push(...(data || []));
     if ((data || []).length < PRODUCTOS_POR_PAGINA) break;
   }
+  if (columnasCosto.length) return { data: await agregarCostos(filas, columnasCosto), error: null };
   return { data: filas, error: null };
 }
 
