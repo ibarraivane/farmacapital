@@ -509,9 +509,11 @@ export const TEMAS = [
     moduloId: "cof",
     roles: ["admin", "gerente"],
     titulo: "COFEPRIS",
-    resumen: "Licencias y bitácora sanitaria.",
+    resumen: "Pendientes, documentos, procedimientos y ventas reguladas.",
     pasos: [
-      "Módulo COFEPRIS del dueño.",
+      "Pendientes: marca lo que ya quedó listo.",
+      "Procedimientos: se marcan cuando el responsable sanitario los firma.",
+      "Antibióticos y Controlados: ventas reales de la caja, con o sin receta registrada.",
       "La receta al vender controlados se pide en el POS, no sustituye esta bitácora.",
     ],
   },
