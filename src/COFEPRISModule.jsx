@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { ClipboardList, Pill, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ClipboardList, FileText, ListChecks, Pill, ShieldCheck, TriangleAlert } from "lucide-react";
 import { C_LIGHT } from "./constants";
 import { SegmentedNav } from "./components/SegmentedNav";
 import { PageHero } from "./components/AdminChrome";
@@ -8,12 +8,12 @@ import { productMatchesSearchQuery } from "./utils/fuzzySearch";
 import { fixLegacyFarmaxBrand } from "./utils/brandText";
 import { showToast } from "./ui";
 import { hoyISOMexico } from "./lib/fecha";
+import { TEXTO_PNO } from "./lib/cofeprisProcedimientos";
 
 const BRAND = { primary:"#0D1B2A", secondary:"#1E3ABA", gradient:"linear-gradient(135deg,#0D1B2A,#1E3ABA)" };
 
 const fmtDate  = (s) => s ? new Date(s).toLocaleDateString("es-MX",{day:"2-digit",month:"short",year:"numeric"}) : "Sin fecha";
 const mkInputStyle = (C) => ({ width:"100%", padding:"8px 11px", borderRadius:7, border:`1px solid ${C.border}`, background:C.bg, color:C.text, fontSize:12, outline:"none", boxSizing:"border-box" });
-const mkLabelStyle = (C) => ({ color:C.textMid, fontSize:10, fontWeight:700, marginBottom:3, display:"block" });
 const mkBtnPrimary = (C) => ({ padding:"9px 18px", borderRadius:8, border:"none", cursor:"pointer", background:BRAND.gradient, color:"#fff", fontWeight:700, fontSize:12 });
 const mkBtnSecondary = (C) => ({ padding:"8px 14px", borderRadius:8, cursor:"pointer", fontWeight:700, fontSize:12, border:`1px solid ${C.border}`, background:"transparent", color:C.textMid });
 const mkBtnSmBlue  = (C) => ({ padding:"5px 12px", borderRadius:6, cursor:"pointer", background:C.blueDim, color:C.blue, fontWeight:700, fontSize:11, border:`1px solid ${C.blue}30` });
@@ -21,7 +21,7 @@ const mkBtnSmBlue  = (C) => ({ padding:"5px 12px", borderRadius:6, cursor:"point
 const ALERTAS_DEFAULT = [
   { nombre:"Aviso de funcionamiento COFEPRIS", descripcion:"Aviso de funcionamiento farmacia" },
   { nombre:"Licencia sanitaria", descripcion:"Licencia sanitaria del establecimiento" },
-  { nombre:"ALFA médico - Dra. Lourdes Lucio Falcón", descripcion:"Certificación médica responsable sanitario" },
+  { nombre:"Responsable sanitario - Q.F.B. Luis Ángel Palillero Ventura", descripcion:"Registrado en el aviso de funcionamiento" },
   { nombre:"Registro de marca FarmaCapital (IMPI)", descripcion:"IMPI - clase 44" },
   { nombre:"Alta SAT / RFC", descripcion:"Régimen fiscal activo" },
 ];
@@ -54,7 +54,6 @@ const exportarCSV = (rows, cols, filename) => {
 function AlertasLegales() {
   const C = C_LIGHT;
   const inputStyle = mkInputStyle(C);
-  const labelStyle = mkLabelStyle(C);
   const btnSecondary = mkBtnSecondary(C);
   const btnPrimary = mkBtnPrimary(C);
   const btnSmBlue = mkBtnSmBlue(C);
@@ -157,192 +156,268 @@ function AlertasLegales() {
   );
 }
 
-function BitacoraAntibioticos() {
+const fmtDiaHora = (s) => s
+  ? new Date(s).toLocaleString("es-MX", { day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })
+  : "—";
+/** Fechas sin hora (YYYY-MM-DD): se arman a mano para que no se recorran un día. */
+const fmtDia = (s) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "—";
+};
+const folioVenta = (id) => id ? `VTA-${String(id).padStart(8,"0")}` : "—";
+
+const TEXTOS_VENTAS = {
+  antibiotico: {
+    archivo: "antibioticos",
+    aviso: "Todas las ventas de antibióticos, tomadas de la caja, incluidas cremas y gotas. La lista se arma por sustancia activa; el responsable sanitario confirma los casos dudosos.",
+    vacio: "Sin ventas de antibióticos en este periodo",
+  },
+  controlado: {
+    archivo: "controlados",
+    aviso: "Solo productos marcados como controlados. Para venderlos se necesita Licencia Sanitaria.",
+    vacio: "Sin ventas de controlados en este periodo",
+  },
+};
+
+function Dato({ label, children, C }) {
+  return (
+    <div style={{minWidth:0}}>
+      <div style={{color:C.textMid,fontSize:10,fontWeight:700}}>{label}</div>
+      <div style={{color:C.text,fontSize:12,overflowWrap:"anywhere"}}>{children || "—"}</div>
+    </div>
+  );
+}
+
+/** Ventas reales de antibióticos o controlados, con la receta registrada si la hay. */
+function VentasReguladas({ tipo }) {
   const C = C_LIGHT;
   const inputStyle = mkInputStyle(C);
   const btnSecondary = mkBtnSecondary(C);
-  const [registros,   setRegistros]   = useState([]);
-  const [loading,     setLoading]     = useState(true);
-  const [busqueda,    setBusqueda]    = useState("");
+  const textos = TEXTOS_VENTAS[tipo];
+  const [ventas, setVentas] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busqueda, setBusqueda] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("todos");
+  const [soloFaltan, setSoloFaltan] = useState(false);
 
-  const fetchRegistros = useCallback(async () => {
+  const cargar = useCallback(async () => {
     setLoading(true);
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    const rango = getRangoFecha(filtroFecha);
-    const { data, error } = tok
-      ? await supabase.rpc("empleado_listar_bitacora_cofepris", {
-          p_session_token: tok,
-          p_limite: 800,
-          p_created_desde: rango?.desde ?? null,
-          p_created_hasta: rango?.hasta ?? null,
-        })
-      : { data: [], error: null };
-    if (!error) setRegistros(Array.isArray(data) ? data : []);
-    setLoading(false);
-  }, [filtroFecha]);
+    setError("");
+    try {
+      const { data, error: err } = await supabase.rpc("admin_cofepris_ventas", {
+        p_session_token: sessionStorage.getItem("farmacapital_session_token"),
+        p_tipo: tipo,
+        p_limite: 2000,
+      });
+      if (err) throw err;
+      setVentas(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setError(e?.message || "No se pudo cargar la lista.");
+    } finally {
+      setLoading(false);
+    }
+  }, [tipo]);
 
-  useEffect(() => { fetchRegistros(); }, [fetchRegistros]);
+  useEffect(() => { cargar(); }, [cargar]);
 
-  const filtrados = registros.filter(r =>
-    !busqueda.trim() || productMatchesSearchQuery(r, busqueda, [(x) => x.medicamento, (x) => x.paciente])
+  const rango = getRangoFecha(filtroFecha);
+  const enPeriodo = ventas.filter((v) => {
+    if (!rango) return true;
+    const t = new Date(v.created_at).getTime();
+    return t >= new Date(rango.desde).getTime() && t <= new Date(rango.hasta).getTime();
+  });
+  const faltan = enPeriodo.filter((v) => !v.con_receta).length;
+  const filtradas = enPeriodo.filter((v) =>
+    (!soloFaltan || !v.con_receta) &&
+    (!busqueda.trim() || productMatchesSearchQuery(v, busqueda, [(x) => x.medicamento, (x) => x.paciente]))
   );
 
-  const cols = [
-    {key:"fecha_str",label:"Fecha"},{key:"medicamento",label:"Medicamento"},
-    {key:"cantidad",label:"Cantidad"},{key:"lote",label:"Lote"},
-    {key:"caducidad",label:"Caducidad"},{key:"medico",label:"Médico"},
-    {key:"cedula_medico",label:"Cédula"},{key:"paciente",label:"Paciente"},
-    {key:"receta",label:"Folio Rx"},
-  ];
+  const exportar = () => exportarCSV(
+    filtradas.map((v) => ({
+      ...v,
+      fecha_venta: fmtDiaHora(v.created_at),
+      folio: folioVenta(v.pedido_id),
+      adquisicion: fmtDia(v.fecha_adquisicion),
+      cad: fmtDia(v.caducidad),
+      estado: v.con_receta ? "Con receta" : "Sin receta registrada",
+    })),
+    [
+      {key:"fecha_venta",label:"Fecha de venta"},{key:"folio",label:"Venta"},
+      {key:"medicamento",label:"Medicamento"},{key:"presentacion",label:"Presentación"},
+      {key:"cantidad",label:"Cantidad"},{key:"lote",label:"Lote"},{key:"cad",label:"Caducidad"},
+      {key:"adquisicion",label:"Fecha de adquisición"},{key:"estado",label:"Receta"},
+      {key:"receta",label:"Folio de receta"},{key:"medico",label:"Médico"},
+      {key:"cedula_medico",label:"Cédula"},{key:"paciente",label:"Paciente"},
+    ],
+    `${textos.archivo}_${hoyISOMexico()}.csv`
+  );
 
-  const handleExport = () => {
-    const rows = filtrados.map(r=>({...r, fecha_str:r.created_at?new Date(r.created_at).toLocaleString("es-MX"):""}));
-    exportarCSV(rows, cols, `bitacora_cofepris_${hoyISOMexico()}.csv`);
-  };
+  if (loading) return <div style={{color:C.textMid,textAlign:"center",padding:40}}>Cargando…</div>;
+  if (error) return (
+    <div role="alert" style={{color:C.red,textAlign:"center",padding:40,fontSize:13}}>
+      {error} <button onClick={cargar} style={{...btnSecondary,marginLeft:8}}>Reintentar</button>
+    </div>
+  );
 
   return (
     <div>
-      <div style={{display:"flex",gap:10,marginBottom:16,flexWrap:"wrap",alignItems:"center"}}>
-        <input placeholder="🔍 Medicamento o paciente…" value={busqueda} onChange={e=>setBusqueda(e.target.value)} style={{...inputStyle,maxWidth:220}}/>
-        <select value={filtroFecha} onChange={e=>setFiltroFecha(e.target.value)} style={{...inputStyle,maxWidth:160}}>
+      <div style={{color:C.textMid,fontSize:12,lineHeight:1.45,marginBottom:14}}>{textos.aviso}</div>
+      <div style={{display:"flex",gap:12,marginBottom:14,flexWrap:"wrap"}}>
+        {[["Ventas",enPeriodo.length,C.text],["Con receta",enPeriodo.length-faltan,C.green],["Sin receta registrada",faltan,faltan?C.red:C.text]].map(([l,n,col])=>(
+          <div key={l} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 14px",flex:"1 1 90px"}}>
+            <div style={{color:col,fontWeight:800,fontSize:20}}>{n}</div>
+            <div style={{color:C.textMid,fontSize:11}}>{l}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:10,marginBottom:14,flexWrap:"wrap",alignItems:"center"}}>
+        <input aria-label="Buscar medicamento o paciente" className="farmacapital-field-input" placeholder="Medicamento o paciente…" value={busqueda} onChange={e=>setBusqueda(e.target.value)} style={{...inputStyle,background:"#ffffff",colorScheme:"light",maxWidth:220}}/>
+        <select aria-label="Periodo" className="farmacapital-field-input farmacapital-field-select" value={filtroFecha} onChange={e=>setFiltroFecha(e.target.value)} style={{...inputStyle,background:"#ffffff",colorScheme:"light",maxWidth:160}}>
           <option value="todos">Todo el tiempo</option>
           <option value="hoy">Hoy</option>
           <option value="semana">Esta semana</option>
           <option value="mes">Este mes</option>
         </select>
-        <button onClick={handleExport} style={{...btnSecondary,marginLeft:"auto"}}>⬇ Exportar CSV</button>
-        <span style={{color:C.textMid,fontSize:11}}>{filtrados.length} registro{filtrados.length!==1?"s":""}</span>
+        <label style={{display:"flex",gap:8,alignItems:"center",color:C.text,fontSize:12,minHeight:36}}>
+          <input type="checkbox" checked={soloFaltan} onChange={e=>setSoloFaltan(e.target.checked)}/> Solo sin receta
+        </label>
+        <button onClick={exportar} disabled={!filtradas.length} style={{...btnSecondary,marginLeft:"auto"}}>Exportar CSV</button>
       </div>
-      {loading ? <div style={{color:C.textMid,textAlign:"center",padding:40}}>Cargando…</div> : (
-        <div style={{overflowX:"auto",borderRadius:12,border:`1px solid ${C.border}`}}>
-          <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
-            <thead>
-              <tr style={{background:C.card}}>
-                {["Fecha","Medicamento","Cant.","Lote","Caducidad","Médico","Cédula","Paciente","Folio Rx"].map(h=>(
-                  <th key={h} style={{padding:"9px 12px",textAlign:"left",color:C.textMid,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtrados.length===0&&<tr><td colSpan={9} style={{textAlign:"center",padding:40,color:C.textMid}}>{busqueda?"Sin resultados":"Sin registros en la bitácora"}</td></tr>}
-              {filtrados.map((r,i)=>(
-                <tr key={r.id||i} style={{background:i%2===0?"transparent":C.card+"60"}}>
-                  <td data-label="Fecha" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>
-                    {r.created_at?new Date(r.created_at).toLocaleDateString("es-MX"):"—"}
-                    <div style={{fontSize:9,color:C.textDim}}>{r.created_at?new Date(r.created_at).toLocaleTimeString("es-MX",{hour:"2-digit",minute:"2-digit"}):""}</div>
-                  </td>
-                  <td data-label="Medicamento" data-primary style={{padding:"8px 12px",color:C.text,fontWeight:600,borderBottom:`1px solid ${C.border}`}}>{r.medicamento||"—"}</td>
-                  <td data-label="Cant." style={{padding:"8px 12px",color:C.amber,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{r.cantidad||"—"}</td>
-                  <td data-label="Lote" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.lote||"—"}</td>
-                  <td data-label="Caducidad" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.caducidad||"—"}</td>
-                  <td data-label="Médico" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.medico||"—"}</td>
-                  <td data-label="Cédula" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.cedula_medico||"—"}</td>
-                  <td data-label="Paciente" data-wide style={{padding:"8px 12px",color:C.text,borderBottom:`1px solid ${C.border}`}}>{r.paciente||"—"}</td>
-                  <td data-label="Folio Rx" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.receta||"—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {filtradas.length===0
+        ? <div style={{color:C.textMid,textAlign:"center",padding:32,fontSize:13}}>{busqueda||soloFaltan?"Sin resultados":textos.vacio}</div>
+        : <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,320px),1fr))",gap:12}}>
+            {filtradas.map((v)=>(
+              <article key={v.id} style={{background:"#ffffff",border:`1px solid ${C.border}`,borderRadius:12,padding:14}}>
+                <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"flex-start",marginBottom:10}}>
+                  <strong style={{color:C.text,fontSize:14,overflowWrap:"anywhere"}}>{v.medicamento}</strong>
+                  <span style={{flexShrink:0,fontSize:10,fontWeight:700,color:v.con_receta?C.green:C.red,border:`1px solid ${v.con_receta?C.green:C.red}`,borderRadius:20,padding:"2px 8px"}}>
+                    {v.con_receta?"Con receta":"Sin receta"}
+                  </span>
+                </div>
+                <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"8px 12px"}}>
+                  <Dato C={C} label="Fecha de venta">{fmtDiaHora(v.created_at)}</Dato>
+                  <Dato C={C} label="Venta">{folioVenta(v.pedido_id)}</Dato>
+                  <Dato C={C} label="Cantidad">{v.cantidad}</Dato>
+                  <Dato C={C} label="Lote">{v.lote}</Dato>
+                  <Dato C={C} label="Caducidad">{fmtDia(v.caducidad)}</Dato>
+                  <Dato C={C} label="Adquisición">{fmtDia(v.fecha_adquisicion)}</Dato>
+                  {v.con_receta && <>
+                    <Dato C={C} label="Médico">{v.medico}</Dato>
+                    <Dato C={C} label="Cédula">{v.cedula_medico}</Dato>
+                    <Dato C={C} label="Paciente">{v.paciente}</Dato>
+                    <Dato C={C} label="Folio de receta">{v.receta}</Dato>
+                  </>}
+                </div>
+              </article>
+            ))}
+          </div>}
     </div>
   );
 }
 
-function Controlados() {
+/** Lista de pendientes para cumplir: la ruta de trámites o los procedimientos. */
+function Pendientes({ procedimientos = false }) {
   const C = C_LIGHT;
   const btnSecondary = mkBtnSecondary(C);
-  const [registros, setRegistros] = useState([]);
-  const [loading,   setLoading]   = useState(true);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(null);
 
-  const fetchControlados = useCallback(async () => {
+  const cargar = useCallback(async () => {
     setLoading(true);
-    const tok = sessionStorage.getItem("farmacapital_session_token");
-    const { data, error } = tok
-      ? await supabase.rpc("empleado_listar_bitacora_cofepris", {
-          p_session_token: tok,
-          p_limite: 800,
-          p_created_desde: null,
-          p_created_hasta: null,
-        })
-      : { data: [], error: null };
-    if (!error) setRegistros(Array.isArray(data) ? data : []);
-    setLoading(false);
+    setError("");
+    try {
+      const { data, error: err } = await supabase.rpc("admin_cofepris_pendientes", {
+        p_session_token: sessionStorage.getItem("farmacapital_session_token"),
+      });
+      if (err) throw err;
+      setItems(Array.isArray(data) ? data : []);
+    } catch (e) {
+      setError(e?.message || "No se pudo cargar la lista.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => { fetchControlados(); }, [fetchControlados]);
+  useEffect(() => { cargar(); }, [cargar]);
 
-  const hoy = new Date();
-  const mesActual = registros.filter(r=>{
-    if(!r.created_at) return false;
-    const d=new Date(r.created_at);
-    return d.getMonth()===hoy.getMonth()&&d.getFullYear()===hoy.getFullYear();
-  });
-  const ultimo = registros[0];
-
-  const exportMes = () => {
-    const cols=[{key:"fecha_str",label:"Fecha"},{key:"medicamento",label:"Medicamento"},{key:"cantidad",label:"Cantidad"},{key:"medico",label:"Médico"},{key:"cedula_medico",label:"Cédula"},{key:"paciente",label:"Paciente"},{key:"receta",label:"Folio Rx"}];
-    exportarCSV(mesActual.map(r=>({...r,fecha_str:r.created_at?new Date(r.created_at).toLocaleString("es-MX"):""})),cols,`controlados_${hoy.getFullYear()}_${String(hoy.getMonth()+1).padStart(2,"0")}.csv`);
+  const marcar = async (item) => {
+    setGuardando(item.id);
+    try {
+      const { error: err } = await supabase.rpc("admin_cofepris_marcar_pendiente", {
+        p_session_token: sessionStorage.getItem("farmacapital_session_token"),
+        p_id: item.id,
+        p_hecho: !item.hecho,
+      });
+      if (err) throw err;
+      setItems((prev) => prev.map((x) => x.id === item.id
+        ? { ...x, hecho: !item.hecho, hecho_at: item.hecho ? null : new Date().toISOString() }
+        : x));
+    } catch (e) {
+      showToast(e?.message || "No se guardó. Intenta de nuevo.", "error");
+    } finally {
+      setGuardando(null);
+    }
   };
 
+  if (loading) return <div style={{color:C.textMid,textAlign:"center",padding:40}}>Cargando…</div>;
+  if (error) return (
+    <div role="alert" style={{color:C.red,textAlign:"center",padding:40,fontSize:13}}>
+      {error} <button onClick={cargar} style={{...btnSecondary,marginLeft:8}}>Reintentar</button>
+    </div>
+  );
+
+  const visibles = items.filter((x) => Boolean(TEXTO_PNO[x.titulo]) === procedimientos);
+  const grupos = [...new Set(visibles.map((x) => x.grupo))];
+  const hechos = visibles.filter((x) => x.hecho).length;
+
   return (
-    <div>
-      <div style={{display:"flex",gap:12,marginBottom:20,flexWrap:"wrap"}}>
-        {[{label:"Total registros",val:registros.length,col:C.blue},{label:"Este mes",val:mesActual.length,col:C.amber},{label:"Último registro",val:ultimo?new Date(ultimo.created_at).toLocaleDateString("es-MX"):"—",col:C.green}].map(s=>(
-          <div key={s.label} style={{background:C.card,border:`1px solid ${C.border}`,borderRadius:10,padding:"10px 18px",minWidth:140}}>
-            <div style={{color:s.col,fontWeight:800,fontSize:s.label==="Último registro"?13:22}}>{s.val}</div>
-            <div style={{color:C.textMid,fontSize:11}}>{s.label}</div>
+    <div style={{maxWidth:760}}>
+      <div style={{color:C.textMid,fontSize:12,lineHeight:1.45,marginBottom:10}}>
+        {procedimientos
+          ? "Borradores. Marca cada uno solo cuando el responsable sanitario lo haya revisado y firmado. RS significa responsable sanitario."
+          : "Lo que falta para estar en regla y poder vender controlados."}
+      </div>
+      <div style={{color:C.text,fontSize:13,fontWeight:700,marginBottom:16}}>
+        {hechos} de {visibles.length} {procedimientos?"firmados":"listos"}
+      </div>
+      {grupos.map((g)=>(
+        <section key={g} style={{marginBottom:20}}>
+          {!procedimientos && <h2 style={{color:C.text,fontSize:14,fontWeight:800,margin:"0 0 8px"}}>{g}</h2>}
+          <div style={{background:"#ffffff",border:`1px solid ${C.border}`,borderRadius:12,overflow:"hidden"}}>
+            {visibles.filter((x)=>x.grupo===g).map((x,i)=>(
+              <div key={x.id} style={{padding:"12px 14px",borderTop:i?`1px solid ${C.border}`:"none"}}>
+                <label style={{display:"flex",gap:12,alignItems:"flex-start",cursor:"pointer"}}>
+                  <input type="checkbox" checked={x.hecho} disabled={guardando===x.id} onChange={()=>marcar(x)} style={{width:20,height:20,flexShrink:0,margin:0}}/>
+                  <span style={{fontSize:13,lineHeight:1.45,color:x.hecho?C.textMid:C.text}}>
+                    {x.titulo}
+                    {x.hecho&&x.hecho_at&&<span style={{display:"block",fontSize:11,color:C.green}}>{procedimientos?"Firmado":"Listo"} el {fmtDate(x.hecho_at)}</span>}
+                  </span>
+                </label>
+                {TEXTO_PNO[x.titulo]&&(
+                  <details style={{margin:"8px 0 0 32px"}}>
+                    <summary style={{color:C.blue,fontSize:12,fontWeight:700,cursor:"pointer",padding:"4px 0"}}>Ver procedimiento</summary>
+                    <div style={{whiteSpace:"pre-line",color:C.text,fontSize:13,lineHeight:1.55,paddingTop:6}}>{TEXTO_PNO[x.titulo]}</div>
+                  </details>
+                )}
+              </div>
+            ))}
           </div>
-        ))}
-        <button onClick={exportMes} style={{...btnSecondary,alignSelf:"center",marginLeft:"auto"}}>📄 Reporte mensual</button>
-      </div>
-      <div style={{background:C.amberDim,border:`1px solid ${C.amber}30`,borderRadius:10,padding:"10px 16px",marginBottom:16,fontSize:12,color:C.amber,fontWeight:600}}>
-        ⚠ Mostrando todos los registros con receta médica de la bitácora COFEPRIS.
-      </div>
-      {loading ? <div style={{color:C.textMid,textAlign:"center",padding:40}}>Cargando…</div> : (
-        <div style={{overflowX:"auto",borderRadius:12,border:`1px solid ${C.border}`}}>
-          <table className="fc-tabla-cards" style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
-            <thead>
-              <tr style={{background:C.card}}>
-                {["Fecha","Medicamento","Cantidad","Médico","Cédula","Paciente","Folio Rx"].map(h=>(
-                  <th key={h} style={{padding:"9px 12px",textAlign:"left",color:C.textMid,fontWeight:700,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {registros.length===0&&<tr><td colSpan={7} style={{textAlign:"center",padding:40,color:C.textMid}}>Sin registros de medicamentos controlados</td></tr>}
-              {registros.map((r,i)=>(
-                <tr key={r.id||i} style={{background:i%2===0?"transparent":C.card+"60"}}>
-                  <td data-label="Fecha" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`,whiteSpace:"nowrap"}}>{r.created_at?new Date(r.created_at).toLocaleDateString("es-MX"):"—"}</td>
-                  <td data-label="Medicamento" data-primary style={{padding:"8px 12px",color:C.text,fontWeight:600,borderBottom:`1px solid ${C.border}`}}>{r.medicamento||"—"}</td>
-                  <td data-label="Cantidad" style={{padding:"8px 12px",color:C.amber,fontWeight:700,borderBottom:`1px solid ${C.border}`}}>{r.cantidad||"—"}</td>
-                  <td data-label="Médico" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.medico||"—"}</td>
-                  <td data-label="Cédula" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.cedula_medico||"—"}</td>
-                  <td data-label="Paciente" data-wide style={{padding:"8px 12px",color:C.text,borderBottom:`1px solid ${C.border}`}}>{r.paciente||"—"}</td>
-                  <td data-label="Folio Rx" style={{padding:"8px 12px",color:C.textMid,borderBottom:`1px solid ${C.border}`}}>{r.receta||"—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        </section>
+      ))}
     </div>
   );
 }
 
 export default function COFEPRISModule() {
   const C = C_LIGHT;
-  const inputStyle = mkInputStyle(C);
-  const labelStyle = mkLabelStyle(C);
-  const btnPrimary = mkBtnPrimary(C);
-  const btnSecondary = mkBtnSecondary(C);
-  const btnSmBlue = mkBtnSmBlue(C);
-  const [tab, setTab] = useState("alertas");
+  const [tab, setTab] = useState("pendientes");
   return (
     <div style={{padding:24,background:C.bg,minHeight:"100dvh",fontFamily:"var(--fc-body)"}}>
       <div style={{marginBottom:20}}>
-        <PageHero Icon={ShieldCheck} sub="Cumplimiento regulatorio · FarmaCapital">COFEPRIS</PageHero>
+        <PageHero Icon={ShieldCheck}>COFEPRIS</PageHero>
       </div>
       <div style={{ marginBottom: 24 }}>
         <SegmentedNav
@@ -352,15 +427,19 @@ export default function COFEPRISModule() {
           value={tab}
           onChange={setTab}
           items={[
-            { id: "alertas", label: "Alertas legales", Icon: TriangleAlert },
-            { id: "bitacora", label: "Bitácora antibióticos", Icon: ClipboardList },
+            { id: "pendientes", label: "Pendientes", Icon: ListChecks },
+            { id: "alertas", label: "Documentos", Icon: TriangleAlert },
+            { id: "procedimientos", label: "Procedimientos", Icon: FileText },
+            { id: "antibioticos", label: "Antibióticos", Icon: ClipboardList },
             { id: "controlados", label: "Controlados", Icon: Pill },
           ]}
         />
       </div>
-      {tab==="alertas"     && <AlertasLegales/>}
-      {tab==="bitacora"    && <BitacoraAntibioticos/>}
-      {tab==="controlados" && <Controlados/>}
+      {tab==="pendientes"     && <Pendientes key="ruta"/>}
+      {tab==="alertas"        && <AlertasLegales/>}
+      {tab==="procedimientos" && <Pendientes key="pno" procedimientos/>}
+      {tab==="antibioticos"   && <VentasReguladas key="antibiotico" tipo="antibiotico"/>}
+      {tab==="controlados"    && <VentasReguladas key="controlado" tipo="controlado"/>}
     </div>
   );
 }
